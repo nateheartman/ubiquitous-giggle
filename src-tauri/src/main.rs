@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod auth;
+mod automations;
 mod cards;
 mod commands;
 mod cowork;
@@ -231,6 +232,13 @@ fn main() {
             commands::delete_view,
             commands::save_automation,
             commands::delete_automation,
+            commands::log_automation_run,
+            commands::list_automation_runs,
+            commands::automation_post,
+            commands::add_inbox,
+            commands::list_inbox,
+            commands::read_inbox,
+            commands::clear_inbox,
             commands::create_rows,
             commands::update_rows,
             commands::trash_item,

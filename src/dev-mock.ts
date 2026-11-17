@@ -453,6 +453,17 @@ const dbData: MockDb = (() => {
   }
 })();
 const persistDb = () => localStorage.setItem(DB_KEY, JSON.stringify(dbData));
+
+/** Automation run history and the inbox (SQLite tables in the app), kept across reloads like the rest. */
+const AUTO_KEY = 'thoughtdesk.devmock.automate';
+function autoStand(): { runs: any[]; inbox: any[] } {
+  try {
+    return { runs: [], inbox: [], ...JSON.parse(localStorage.getItem(AUTO_KEY) ?? '{}') };
+  } catch {
+    return { runs: [], inbox: [] };
+  }
+}
+const saveAutoStand = (st: { runs: any[]; inbox: any[] }) => localStorage.setItem(AUTO_KEY, JSON.stringify(st));
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 const mockRow = (id: string, known?: Row): DbRow => {
   const r = dbData.rows[id];
@@ -1564,6 +1575,46 @@ mockIPC((cmd, payload) => {
         return null;
       case 'auth_listen':
         return 0;
+      case 'log_automation_run': {
+        const st = autoStand();
+        st.runs = [...st.runs.filter((r: any) => r.id !== a.run.id), clone(a.run)];
+        saveAutoStand(st);
+        return null;
+      }
+      case 'list_automation_runs':
+        return autoStand()
+          .runs.filter((r: any) => r.dbId === a.dbId && (!a.ruleId || r.ruleId === a.ruleId))
+          .sort((x: any, y: any) => y.startedAt - x.startedAt)
+          .slice(0, a.limit ?? 50);
+      case 'automation_post': {
+        // Webhooks and Slack in the browser stand-in: kept for tests to read (window.__posts); "fail" in the address answers 500, "down" can't be reached.
+        const w = window as any;
+        w.__posts = [...(w.__posts ?? []), { url: a.url, body: JSON.parse(a.body) }];
+        if (/down/.test(a.url)) throw `Couldn't reach ${a.url}: connection refused`;
+        return /fail/.test(a.url) ? { status: 500, body: 'error' } : { status: 200, body: 'ok' };
+      }
+      case 'add_inbox': {
+        const st = autoStand();
+        const item = { id: crypto.randomUUID(), createdAt: Date.now(), title: a.title, body: a.body, pageId: a.pageId ?? null, readAt: null };
+        st.inbox = [item, ...st.inbox];
+        saveAutoStand(st);
+        return item;
+      }
+      case 'list_inbox':
+        return autoStand().inbox.slice(0, a.limit ?? 100);
+      case 'read_inbox': {
+        const st = autoStand();
+        const ids: string[] = a.ids ?? [];
+        for (const x of st.inbox) if (!ids.length || ids.includes(x.id)) x.readAt ??= Date.now();
+        saveAutoStand(st);
+        return null;
+      }
+      case 'clear_inbox': {
+        const st = autoStand();
+        st.inbox = [];
+        saveAutoStand(st);
+        return null;
+      }
       case 'notify':
         (window as any).__notifications = [...((window as any).__notifications ?? []), { title: a.title, body: a.body }];
         return null;

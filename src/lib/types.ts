@@ -388,14 +388,46 @@ export interface PropertyConfig {
 
 /** Something a button or an automation does. */
 export type DbAction =
-  /** Sets a property of the row. */
+  /** Sets a property of the row (the trigger page, for an automation). */
   | { type: 'set'; prop: string; value: ActionValue }
-  /** Adds a row to a database (this one or another), maybe linked back to this row. */
-  | { type: 'add'; db: string; title?: string; link?: string | null; open?: boolean }
+  /** Adds a row to a database (this one or another), maybe linked back to this row, with values of its own. */
+  | { type: 'add'; db: string; title?: string; link?: string | null; open?: boolean; cells?: CellAction[] }
   /** Opens the row as a page. */
   | { type: 'open' }
   /** Opens a web address. */
-  | { type: 'url'; url: string };
+  | { type: 'url'; url: string }
+  /** Automations: changes rows of a database, those a filter finds or those a variable holds. */
+  | { type: 'edit'; db: string; target: EditTarget; sets: CellAction[] }
+  /** Automations: a notification here (system and inbox), naming people. */
+  | { type: 'notify'; to: Recipient[]; message: string }
+  /** Automations: an email draft in the mail app (a mailto: link; nothing is sent by the app). */
+  | { type: 'mail'; to: Recipient[]; cc?: Recipient[]; bcc?: Recipient[]; subject: string; message: string; replyTo?: string }
+  /** Automations: JSON about the trigger page POSTed to an address. */
+  | { type: 'webhook'; url: string }
+  /** Automations: a message to the Slack incoming webhook set in Settings. */
+  | { type: 'slack'; message: string }
+  /** Automations: named values (formulas) later actions can use. */
+  | { type: 'vars'; vars: AutoVar[] };
+
+/** A property and what to put in it. */
+export interface CellAction {
+  prop: string;
+  value: ActionValue;
+}
+
+/** The rows an "edit pages in" action changes. */
+export type EditTarget = { mode: 'filter'; filters: FilterRule[]; match: 'all' | 'any' } | { mode: 'var'; name: string };
+
+/** Who a notification or email is for: a row (of a People database, say), the rows (or address) in a property of the trigger page, or an address. */
+export type Recipient = { kind: 'row'; id: string } | { kind: 'prop'; prop: string } | { kind: 'email'; email: string };
+
+/** A variable: its name (used in later formulas as is) and its value: a formula, or the pages a filter finds in a database. */
+export interface AutoVar {
+  name: string;
+  formula: string;
+  /** Instead of the formula: these pages (a list of rows, like a relation's). */
+  query?: { db: string; filters: FilterRule[]; match: 'all' | 'any' } | null;
+}
 
 /** The value a "set" action gives. */
 export type ActionValue =
@@ -408,22 +440,96 @@ export type ActionValue =
   /** A checkbox: flipped. */
   | { mode: 'toggle' }
   /** A number: raised (or lowered) by an amount. */
-  | { mode: 'add'; by: number };
+  | { mode: 'add'; by: number }
+  /** A list (multi-select, relation, tags): these added, the rest kept. `@trigger` is the trigger page, `$Name` a variable's rows. */
+  | { mode: 'include'; ids: string[] }
+  /** A list: these taken out, the rest kept. */
+  | { mode: 'exclude'; ids: string[] }
+  /** Text with mentions and formulas ("{Name}", "{@today}", "{=…}", "{$Variable}"), read as the property's kind of value. */
+  | { mode: 'text'; text: string };
 
-/** A rule: when a row is added or a value changes, do something. */
+/** How a "property edited" trigger looks at the change. */
+export type ChangeOp = 'edited' | 'is' | 'contains' | 'added' | 'removed';
+
+/** What starts an automation. */
+export type AutoTrigger =
+  /** A page (row) is added to the database. */
+  | { kind: 'added' }
+  /** A property (or any, when `prop` is null) is edited; `value` narrows it for `is`, `contains`, `added` and `removed`. */
+  | { kind: 'changed'; prop: string | null; op: ChangeOp; value?: string | number | boolean | null }
+  /** A clock: every day, weekday, week (on `days`, 0 = Sunday) or month (on `monthDay`) at `time` ("09:00") in `tz`, between optional dates. */
+  | {
+      kind: 'schedule';
+      every: 'day' | 'weekday' | 'week' | 'month';
+      time: string;
+      tz: string;
+      days?: number[];
+      monthDay?: number;
+      start?: string | null;
+      end?: string | null;
+    };
+
+/** A rule: when something happens, do something. */
 export interface Automation {
   id: string;
   name: string;
-  type: 'added' | 'changed';
+  /** Its first trigger's kind (storage checks it); the triggers themselves are in `config.triggers`. */
+  type: 'added' | 'changed' | 'schedule';
   config: {
     /** Off rules are kept but don't run. */
     off?: boolean;
-    /** "changed": which property, and (optionally) the value it changed to. */
+    /** Older rules: "changed" watched this property, and (optionally) the value it changed to. */
     prop?: string;
     to?: string | boolean | null;
+    /** What starts it; with several, any of them (or all within a few seconds, with `match: 'all'`). */
+    triggers?: AutoTrigger[];
+    match?: 'any' | 'all';
+    /** Only when the trigger page also matches these. */
+    conditions?: FilterRule[];
+    conditionMatch?: 'all' | 'any';
     actions: DbAction[];
+    /** Set when a run failed: the rule waits until it's resumed by hand. */
+    paused?: { at: number; reason: string } | null;
   };
   sortKey: string;
+}
+
+/** One run of an automation, as its history shows it. */
+export interface AutomationRun {
+  id: string;
+  dbId: string;
+  ruleId: string;
+  ruleName: string;
+  trigger: 'added' | 'changed' | 'schedule' | 'manual';
+  pageId: string | null;
+  startedAt: number;
+  finishedAt: number | null;
+  status: 'ok' | 'failed';
+  error: string | null;
+  steps: RunStep[];
+}
+
+/** What one action of a run did. */
+export interface RunStep {
+  type: DbAction['type'];
+  ok: boolean;
+  /** In words: "Set Status", "Added Task", "POST https://… → 200". */
+  text: string;
+  /** For webhooks and Slack: what was sent and what came back. */
+  sent?: unknown;
+  status?: number;
+  reply?: string;
+  error?: string;
+}
+
+/** A notification an automation left in the inbox. */
+export interface InboxItem {
+  id: string;
+  createdAt: number;
+  title: string;
+  body: string;
+  pageId: string | null;
+  readAt: number | null;
 }
 
 export interface Property {

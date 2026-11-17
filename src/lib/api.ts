@@ -28,6 +28,8 @@ import type {
   DatabaseSchema,
   DbRow,
   Automation,
+  AutomationRun,
+  InboxItem,
   DbView,
   NewRow,
   Property,
@@ -173,6 +175,14 @@ export const api = {
   deleteView: (dbId: string, id: string) => invoke<void>('delete_view', { dbId, id }),
   saveAutomation: (dbId: string, automation: Automation) => invoke<void>('save_automation', { dbId, automation }),
   deleteAutomation: (dbId: string, id: string) => invoke<void>('delete_automation', { dbId, id }),
+  logAutomationRun: (run: AutomationRun) => invoke<void>('log_automation_run', { run }),
+  listAutomationRuns: (dbId: string, ruleId: string | null, limit = 50) => invoke<AutomationRun[]>('list_automation_runs', { dbId, ruleId, limit }),
+  /** POSTs JSON to an address an automation names (its webhook, or Slack's); any status comes back, an unreachable address throws. */
+  automationPost: (url: string, body: string) => invoke<{ status: number; body: string }>('automation_post', { url, body }),
+  addInbox: (title: string, body: string, pageId: string | null) => invoke<InboxItem>('add_inbox', { title, body, pageId }),
+  listInbox: (limit = 100) => invoke<InboxItem[]>('list_inbox', { limit }),
+  readInbox: (ids: string[]) => invoke<void>('read_inbox', { ids }),
+  clearInbox: () => invoke<void>('clear_inbox'),
   createRows: (dbId: string, rows: NewRow[]) => invoke<CreatedRow[]>('create_rows', { dbId, rows }),
   /** Sets row values (null clears one) and order; returns the time edited. */
   updateRows: (changes: { id: string; cells?: Record<string, CellValue>; sortKey?: string }[]) =>

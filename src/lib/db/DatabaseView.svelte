@@ -495,7 +495,7 @@
     <Popover
       anchor={open.anchor}
       align="end"
-      width={open.kind === 'settings' ? 300 : open.kind === 'filter' ? 440 : open.kind === 'templates' ? 280 : open.kind === 'automations' ? 420 : 360}
+      width={open.kind === 'settings' ? 300 : open.kind === 'filter' ? 440 : open.kind === 'templates' ? 280 : open.kind === 'automations' ? 560 : 360}
       onclose={() => (panel = null)}
       label={t(PANEL_LABELS[open.kind])}
     >

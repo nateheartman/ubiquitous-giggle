@@ -1,68 +1,6 @@
 <script lang="ts" module>
-  import { databases, ACTION_TYPES } from '../databases.svelte';
-  import { planner } from '../planner.svelte';
-  import { store } from '../store.svelte';
-  import { option } from './schema';
-  import { t } from '../i18n';
-  import { fmt } from '../i18n/format';
-  import type { ActionValue, DbAction, Property } from '../types';
-
-  /**
-   * An action in words, for an automation's sentence ("When …, set Status
-   * to Done, then add a row to Reading list"): one whole message for each
-   * kind of action and value.
-   */
-  export function describeAction(dbId: string, a: DbAction): string {
-    switch (a.type) {
-      case 'set': {
-        const p = databases.prop(dbId, a.prop);
-        if (!p) return t('dbAuto.actions.describe.setProperty');
-        return describeSet(p, a.value);
-      }
-      case 'add': {
-        if (a.db === dbId) return t('dbAuto.actions.describe.addRowHere');
-        const title = store.byId.get(a.db)?.title;
-        return title ? t('dbAuto.actions.describe.addRowTo', { database: title }) : t('dbAuto.actions.describe.addRowSomewhere');
-      }
-      case 'open':
-        return t('dbAuto.actions.describe.openPage');
-      case 'url':
-        return a.url ? t('dbAuto.actions.describe.openUrl', { url: a.url }) : t('dbAuto.actions.describe.openLink');
-    }
-  }
-
-  /** A "set" action in words: "set Status to Done". */
-  function describeSet(p: Property, v: ActionValue): string {
-    const property = p.name;
-    switch (v.mode) {
-      case 'clear':
-        return p.type === 'checkbox' ? t('dbAuto.actions.describe.setUnchecked', { property }) : t('dbAuto.actions.describe.setEmpty', { property });
-      case 'today':
-        if (!v.days) return t('dbAuto.actions.describe.setToday', { property });
-        if (v.days === 1) return t('dbAuto.actions.describe.setTomorrow', { property });
-        return t('dbAuto.actions.describe.setDaysFromToday', { property, count: v.days });
-      case 'now':
-        return t('dbAuto.actions.describe.setNow', { property });
-      case 'toggle':
-        return t('dbAuto.actions.describe.setOpposite', { property });
-      case 'add': {
-        // Every decimal the amount has, as it was typed (a plain number parameter would keep three).
-        const amount = fmt.number(Math.abs(v.by), { maximumFractionDigits: 20 });
-        return v.by < 0 ? t('dbAuto.actions.describe.setMinus', { property, amount }) : t('dbAuto.actions.describe.setPlus', { property, amount });
-      }
-      case 'value': {
-        const x = v.value;
-        if (p.type === 'checkbox') return x ? t('dbAuto.actions.describe.setChecked', { property }) : t('dbAuto.actions.describe.setUnchecked', { property });
-        const missing = t('dbAuto.missingOption');
-        if (p.type === 'select' || p.type === 'status') return t('dbAuto.actions.describe.setTo', { property, value: option(p, x)?.name ?? missing });
-        // Several choices, listed the locale's short way ("A, B" in English, as before).
-        if (p.type === 'multiSelect')
-          return t('dbAuto.actions.describe.setTo', { property, value: fmt.list((Array.isArray(x) ? x : []).map((id) => option(p, id)?.name ?? missing), 'conjunction', 'narrow') });
-        if (p.type === 'course') return t('dbAuto.actions.describe.setTo', { property, value: planner.courseById.get(String(x))?.name ?? missing });
-        return t('dbAuto.actions.describe.setText', { property, text: String(x ?? '') });
-      }
-    }
-  }
+  /** An action in words, for a rule's or a button's sentence (see auto/describe.ts). */
+  export { describeAutoAction as describeAction } from './auto/describe';
 </script>
 
 <script lang="ts">
@@ -73,6 +11,10 @@
   import Icon from '../components/Icon.svelte';
   import Rich from '../i18n/Rich.svelte';
   import { options } from './schema';
+  import { databases, ACTION_TYPES } from '../databases.svelte';
+  import { planner } from '../planner.svelte';
+  import { t } from '../i18n';
+  import type { ActionValue, DbAction, Property } from '../types';
 
   let {
     dbId,
@@ -128,6 +70,9 @@
         return { type: 'open' };
       case 'url':
         return { type: 'url', url: '' };
+      default:
+        // Automation-only actions aren't offered to buttons.
+        return { type: 'open' };
     }
   }
 
@@ -140,7 +85,7 @@
       return 'set';
     }
     if (v.mode === 'today') return `today:${v.days ?? 0}`;
-    return v.mode;
+    return v.mode === 'include' || v.mode === 'exclude' || v.mode === 'text' ? 'set' : v.mode;
   }
 
   function fromKey(p: Property, key: string, cur: ActionValue): ActionValue {

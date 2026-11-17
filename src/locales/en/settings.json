@@ -720,5 +720,35 @@
     "@school": "Settings → General: the mode with courses, assignments and grades (one word)",
     "work": "Work",
     "@work": "Settings → General: the mode with areas, projects and tasks (one word)"
+  },
+  "automations": {
+    "title": "Automations",
+    "@title": "Settings: the pane about database automations (rules that run on their own), in its list and as its title",
+    "slack": {
+      "label": "Slack webhook",
+      "@label": "Settings › Automations: the Slack incoming webhook address that automations post to",
+      "hint": "Paste an incoming webhook address from Slack. It's kept on this computer and only ever sent to Slack, by your automations.",
+      "@hint": "explains the Slack webhook field",
+      "test": "Send a test",
+      "@test": "button that posts a test message to the Slack webhook",
+      "testMessage": "ThoughtNotes automations can post here.",
+      "@testMessage": "the test message posted to Slack",
+      "testOk": "Slack accepted the test message.",
+      "@testOk": "toast after the Slack test worked",
+      "testFailed": "Slack answered {status}. Check the address.",
+      "@testFailed": "error after the Slack test failed; {status} is the HTTP status number"
+    },
+    "schedule": {
+      "label": "Scheduled automations",
+      "@label": "Settings › Automations: a heading about recurring automations",
+      "hint": "They run while ThoughtNotes is open. A desktop app has no background service, so a time missed while it was closed isn't made up.",
+      "@hint": "honest note: scheduled automations need the app open"
+    },
+    "privacy": {
+      "label": "Stays on this computer",
+      "@label": "Settings › Automations: a heading about privacy",
+      "hint": "Automations only reach the network when a rule you made sends a webhook or a Slack message. There's no telemetry.",
+      "@hint": "privacy note: no network use except webhooks and Slack the person set up"
+    }
   }
 }

@@ -10,6 +10,7 @@
 import { untrack } from 'svelte';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { api } from './api';
+import { automate } from './automate.svelte';
 import { clock } from './clock.svelte';
 import { colorVar } from './colors';
 import { library } from './library.svelte';
@@ -119,7 +120,7 @@ const isDateValue = (v: unknown): v is DateValue =>
  *  sync merge), and every list is drawn keyed by id. */
 const asList = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : []);
 const pad = (n: number) => String(n).padStart(2, '0');
-const stamp = (ms: number) => {
+export const stamp = (ms: number) => {
   const d = new Date(ms);
   return `${isoDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
@@ -245,6 +246,7 @@ class Databases {
     this.#ready = Object.fromEntries(have.map((db) => [db, true] as const));
     await this.ensure(calendarDatabases(next));
     this.loaded = true;
+    automate.start();
     // The databases opened lately are read once start-up has settled, so
     // the one you use opens at once; the rest wait until they're shown.
     setTimeout(() => this.readRecent(), 1500);
@@ -1023,24 +1025,31 @@ class Databases {
 
   /**
    * Sets values (one cell, a pasted block, a column fill…) as one undo step.
-   * Edits made by hand run the database's automations, whose changes join
-   * the same undo step.
+   * Edits made by hand (typing, a button, a command) run the database's
+   * automations; what they set on the edited row first joins the same undo
+   * step, the rest runs after (see automate.svelte.ts). Automations' own
+   * edits pass `automate: false`, so they never start other automations.
    */
-  set(changes: CellSet[], { undo = true, label = { undone: t('database.history.editUndone'), redone: t('database.history.editRedone') }, automate = undo }: { undo?: boolean; label?: UndoLabel; automate?: boolean } = {}) {
+  set(changes: CellSet[], { undo = true, label = { undone: t('database.history.editUndone'), redone: t('database.history.editRedone') }, automate: run = undo }: { undo?: boolean; label?: UndoLabel; automate?: boolean } = {}) {
     if (!changes.length) return;
-    let later: (() => unknown)[] = [];
-    if (automate) {
-      const fired = this.#triggered(changes);
-      changes = [...changes, ...fired.sets];
-      later = fired.later;
-    }
     const before: CellSet[] = changes.map((c) => ({ row: c.row, prop: c.prop, value: this.raw(c.row, c.prop) }));
     for (const c of changes) this.#write(c.row, c.prop, c.value, true);
-    if (undo) {
-      const after = changes.map((c) => ({ ...c }));
-      this.#push({ label, undo: () => this.set(before, { undo: false }), redo: () => this.set(after, { undo: false }) });
+    let all = changes;
+    let was = before;
+    if (run) {
+      const extra = automate.handle(changes.map((c, i) => ({ kind: 'changed' as const, row: c.row, prop: c.prop, before: before[i].value, after: c.value })));
+      if (extra.length) {
+        const extraBefore = extra.map((c) => ({ row: c.row, prop: c.prop, value: this.raw(c.row, c.prop) }));
+        for (const c of extra) this.#write(c.row, c.prop, c.value, true);
+        all = [...changes, ...extra];
+        was = [...before, ...extraBefore];
+      }
     }
-    for (const run of later) void run();
+    if (undo) {
+      const after = all.map((c) => ({ ...c }));
+      const prior = [...was].reverse();
+      this.#push({ label, undo: () => this.set(prior, { undo: false }), redo: () => this.set(after, { undo: false }) });
+    }
   }
 
   setOne(row: DbRow, prop: Property, value: CellValue) {
@@ -1449,6 +1458,15 @@ class Databases {
       }
       case 'value':
         return structuredClone($state.snapshot(v.value)) as CellValue;
+      // A button's list edits (automations work these out themselves, variables and all; see automate.svelte.ts).
+      case 'include':
+      case 'exclude': {
+        const ids = v.ids.map((id) => (id === '@trigger' ? row.id : id)).filter((id) => !id.startsWith('$'));
+        const cur = asList(this.raw(row, p));
+        return v.mode === 'exclude' ? cur.filter((x) => !ids.includes(x)) : [...new Set([...cur, ...ids])];
+      }
+      case 'text':
+        return this.parse(this.fill(v.text, row), p);
     }
   }
 
@@ -1508,54 +1526,10 @@ class Databases {
     for (const run of later) void run();
   }
 
-  /** Whether a change of a value starts an automation. */
-  #fires(a: Automation, p: Property, before: CellValue, after: CellValue): boolean {
-    const norm = (v: CellValue) => (v === undefined || v === '' || v === false || (Array.isArray(v) && !v.length) ? null : v);
-    if (JSON.stringify(norm(before)) === JSON.stringify(norm(after))) return false;
-    const to = a.config.to;
-    if (to === undefined || to === null) return true;
-    if (p.type === 'checkbox') return (after === true) === to;
-    if (p.type === 'multiSelect') return asList(after).includes(to as string) && !asList(before).includes(to as string);
-    return after === to;
-  }
-
-  /** Changes that automations make in answer to `changes`. */
-  #triggered(changes: CellSet[]): { sets: CellSet[]; later: (() => unknown)[] } {
-    const sets: CellSet[] = [];
-    const later: (() => unknown)[] = [];
-    // What's set by hand wins over what a rule would set.
-    const touched = new Set(changes.map((c) => `${c.row.id}|${c.prop.id}`));
-    for (const c of changes) {
-      if (c.row.template) continue;
-      for (const a of this.automations(c.row.dbId)) {
-        if (a.config.off || a.type !== 'changed' || a.config.prop !== c.prop.id) continue;
-        if (!this.#fires(a, c.prop, this.raw(c.row, c.prop), c.value)) continue;
-        const plan = this.#plan(c.row, a.config.actions ?? []);
-        for (const s of plan.sets) {
-          const key = `${s.row.id}|${s.prop.id}`;
-          if (touched.has(key)) continue;
-          touched.add(key);
-          sets.push(s);
-        }
-        later.push(...plan.later);
-      }
-    }
-    return { sets, later };
-  }
-
-  /** Runs "row added" automations on new rows. */
+  /** Runs "page added" automations on new rows (their first edits to the row are written with it). */
   #added(rows: DbRow[]) {
-    const later: (() => unknown)[] = [];
-    for (const row of rows) {
-      if (row.template) continue;
-      for (const a of this.automations(row.dbId)) {
-        if (a.config.off || a.type !== 'added') continue;
-        const plan = this.#plan(row, a.config.actions ?? []);
-        for (const s of plan.sets) this.#write(s.row, s.prop, s.value, true);
-        later.push(...plan.later);
-      }
-    }
-    for (const run of later) void run();
+    const extra = automate.handle(rows.filter((r) => !r.template).map((row) => ({ kind: 'added' as const, row })));
+    for (const c of extra) this.#write(c.row, c.prop, c.value, true);
   }
 
   #autoTimers = new Map<string, ReturnType<typeof setTimeout>>();

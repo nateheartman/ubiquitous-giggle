@@ -821,6 +821,44 @@ pub fn delete_automation(db: State<Db>, db_id: String, id: String) -> Result<()>
     db.delete_automation(&db_id, &id)
 }
 
+/// Records (or updates) one run of an automation, for its history.
+#[tauri::command(async)]
+pub fn log_automation_run(db: State<Db>, run: crate::automations::AutomationRun) -> Result<()> {
+    db.log_automation_run(&run)
+}
+
+#[tauri::command(async)]
+pub fn list_automation_runs(db: State<Db>, db_id: String, rule_id: Option<String>, limit: Option<i64>) -> Result<Vec<crate::automations::AutomationRun>> {
+    db.list_automation_runs(&db_id, rule_id.as_deref(), limit.unwrap_or(50))
+}
+
+/// An automation's webhook or Slack message: JSON POSTed to the address the
+/// person typed into the rule (or Settings), and nowhere else.
+#[tauri::command(async)]
+pub fn automation_post(url: String, body: String) -> Result<crate::automations::PostReply> {
+    crate::automations::post_json(&url, &body)
+}
+
+#[tauri::command(async)]
+pub fn add_inbox(db: State<Db>, title: String, body: String, page_id: Option<String>) -> Result<crate::automations::InboxItem> {
+    db.add_inbox(&title, &body, page_id.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn list_inbox(db: State<Db>, limit: Option<i64>) -> Result<Vec<crate::automations::InboxItem>> {
+    db.list_inbox(limit.unwrap_or(100))
+}
+
+#[tauri::command(async)]
+pub fn read_inbox(db: State<Db>, ids: Vec<String>) -> Result<()> {
+    db.read_inbox(&ids)
+}
+
+#[tauri::command(async)]
+pub fn clear_inbox(db: State<Db>) -> Result<()> {
+    db.clear_inbox()
+}
+
 #[tauri::command(async)]
 pub fn create_rows(db: State<Db>, db_id: String, rows: Vec<NewRow>) -> Result<Vec<CreatedRow>> {
     db.create_rows(&db_id, rows)

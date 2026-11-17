@@ -50,7 +50,8 @@ const PROPERTY_TYPES: &[&str] = &[
 const VIEW_TYPES: &[&str] = &["table", "board", "gallery", "list", "calendar", "chart", "timeline", "form"];
 
 /// What starts an automation: a row being added, or a value changing.
-const AUTOMATION_TYPES: &[&str] = &["added", "changed"];
+/// "schedule" runs on a clock (every day, weekday, week or month) while the app is open.
+const AUTOMATION_TYPES: &[&str] = &["added", "changed", "schedule"];
 
 /// The title property's fixed id (its values are the row pages' titles).
 const TITLE: &str = "title";

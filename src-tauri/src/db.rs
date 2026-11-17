@@ -524,6 +524,33 @@ ALTER TABLE assignments ADD COLUMN project_id TEXT REFERENCES projects(id) ON DE
 ALTER TABLE courses ADD COLUMN archived_at INTEGER;
 ";
 
+/// v15: database automations' run history (every run, kept for a while) and
+/// an inbox for the notifications they send. Both stay on this computer.
+const SCHEMA_V15: &str = "
+CREATE TABLE automation_runs (
+  id          TEXT PRIMARY KEY,
+  db_id       TEXT NOT NULL,
+  rule_id     TEXT NOT NULL,
+  rule_name   TEXT NOT NULL DEFAULT '',
+  trigger     TEXT NOT NULL DEFAULT '',
+  page_id     TEXT,
+  started_at  INTEGER NOT NULL,
+  finished_at INTEGER,
+  status      TEXT NOT NULL,
+  error       TEXT,
+  steps       TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX automation_runs_rule ON automation_runs (db_id, rule_id, started_at DESC);
+CREATE TABLE inbox (
+  id         TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  page_id    TEXT,
+  read_at    INTEGER
+);
+";
+
 const WELCOME_HTML: &str = r#"<p>ThoughtNotes is a quiet place to write. Everything stays on this computer, in a single local database.</p>
 <h2>The basics</h2>
 <ul data-type="taskList">
@@ -737,6 +764,12 @@ impl Db {
             let tx = conn.transaction()?;
             tx.execute_batch(SCHEMA_V14)?;
             tx.execute_batch("PRAGMA user_version = 14;")?;
+            tx.commit()?;
+        }
+        if version < 15 {
+            let tx = conn.transaction()?;
+            tx.execute_batch(SCHEMA_V15)?;
+            tx.execute_batch("PRAGMA user_version = 15;")?;
             tx.commit()?;
         }
         Ok(())

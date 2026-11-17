@@ -13,16 +13,32 @@
   import { shortId, typeInfo } from './schema';
   import { t } from '../i18n';
   import Rich from '../i18n/Rich.svelte';
-  import type { DbView, FilterRule, Property } from '../types';
+  import type { DbView, FilterRule, Property, ViewConfig } from '../types';
 
-  let { dbId, view, host = null }: { dbId: string; view: DbView; host?: string | null } = $props();
+  let {
+    dbId,
+    view,
+    host = null,
+    onchange,
+  }: {
+    dbId: string;
+    view: DbView;
+    host?: string | null;
+    /** Where changes go instead of the view (an automation's conditions use the same panel). */
+    onchange?: (patch: Partial<ViewConfig>) => void;
+  } = $props();
   const scope = useViewScope();
+
+  function update(patch: Partial<ViewConfig>) {
+    if (onchange) onchange(patch);
+    else scope.updateView(dbId, view.id, patch);
+  }
 
   const rules = $derived(view.config.filters ?? []);
   const allProps = $derived(databases.props(dbId).filter((p) => p.type !== 'button'));
 
   function save(next: FilterRule[]) {
-    scope.updateView(dbId, view.id, { filters: next });
+    update({ filters: next });
   }
 
   function patch(id: string, p: Partial<FilterRule>) {
@@ -137,7 +153,7 @@
           { value: 'all', label: t('dbEdit.filter.matchAll') },
           { value: 'any', label: t('dbEdit.filter.matchAny') },
         ]}
-        onchange={(v) => scope.updateView(dbId, view.id, { match: v as 'all' | 'any' })}
+        onchange={(v) => update({ match: v as 'all' | 'any' })}
       />
     {/if}
   </div>

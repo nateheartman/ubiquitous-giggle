@@ -2,6 +2,8 @@
   import Logo from './Logo.svelte';
   import PageIcon from './PageIcon.svelte';
   import Icon from './Icon.svelte';
+  import InboxPanel from './InboxPanel.svelte';
+  import { automate } from '../automate.svelte';
   import TreeItem, { drag, pageDragImage } from './TreeItem.svelte';
   import { prefs } from '../prefs.svelte';
   import { shownInSidebar, sidebarItemMenu } from '../sidebar-items';
@@ -221,6 +223,8 @@
     else ui.openMenu({ x: e.clientX, y: e.clientY, items });
   }
 
+  /** The automations' notification inbox, open under its button. */
+  let inboxOpen = $state(false);
 </script>
 
 <aside class="sidebar" class:resizing style:width="{prefs.sidebarWidth}px">
@@ -233,10 +237,17 @@
       <button class="icon-btn collapse" onclick={() => (prefs.sidebarOpen = false)} data-tip={t('shell.sidebar.hide')} data-tip-key={shortcuts.label('sidebar')}>
         <Icon name="sidebar-left" />
       </button>
+      {#if automate.inbox.length}
+        <button class="icon-btn inbox-btn" onclick={() => (inboxOpen = !inboxOpen)} data-tip={t('automate.inbox.open')} aria-label={t('automate.inbox.open')}>
+          <Icon name="inbox" />
+          {#if automate.unread}<span class="badge">{automate.unread > 9 ? '9+' : automate.unread}</span>{/if}
+        </button>
+      {/if}
       <button class="icon-btn" onclick={() => void store.create(null)} data-tip={t('shell.newPage')} data-tip-key={shortcuts.label('newPage')}>
         <Icon name="compose" />
       </button>
     </div>
+  {#if inboxOpen}<InboxPanel onclose={() => (inboxOpen = false)} />{/if}
   </div>
 
   <button class="search" onclick={() => (ui.searchOpen = true)}>
@@ -884,5 +895,23 @@
   .resizing .resizer::after {
     opacity: 1;
     transition-delay: 80ms;
+  }
+  .inbox-btn {
+    position: relative;
+  }
+  .badge {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    border-radius: 7px;
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+    font-size: 9px;
+    line-height: 14px;
+    font-weight: 700;
+    text-align: center;
   }
 </style>

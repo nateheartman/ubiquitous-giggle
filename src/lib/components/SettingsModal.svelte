@@ -32,6 +32,7 @@
   import SyncMeter from '../ui/SyncMeter.svelte';
   import SyncSettings from '../ui/SyncSettings.svelte';
   import MeetingSettings from '../ui/MeetingSettings.svelte';
+  import AutomationSettings from '../ui/AutomationSettings.svelte';
   import { meeting } from '../meeting.svelte';
   import { syncAvailable } from '../sync/flag';
   import Avatar from './Avatar.svelte';
@@ -66,6 +67,7 @@
     { id: 'courses', label: t('settings.courses.title'), icon: 'book', group: 1 },
     { id: 'keyboard', label: t('settings.keyboard.title'), icon: 'keyboard', group: 2 },
     ...(meeting.supported ? [{ id: 'meetings' as SettingsPane, label: t('settings.meetings.title'), icon: 'users', group: 1 }] : []),
+    { id: 'automations', label: t('settings.automations.title'), icon: 'bolt', group: 1 },
     { id: 'storage', label: t('settings.storage.title'), icon: 'folder', group: 2 },
   ];
   const ORDER: SettingsPane[] = [...(CLOUD_FEATURES ? (['account'] as SettingsPane[]) : []), ...PANES.map((p) => p.id)];
@@ -812,6 +814,8 @@
             <ShortcutsEditor />
           {:else if pane === 'meetings'}
             <MeetingSettings />
+          {:else if pane === 'automations'}
+            <AutomationSettings />
           {:else if pane === 'storage'}
             <div class="group">
               {#if info}

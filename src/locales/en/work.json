@@ -55,13 +55,6 @@
       }
     }
   },
-  "dbAuto": {
-    "automations": {
-      "watchOption": {
-        "course": "{property} (area)"
-      }
-    }
-  },
   "dbEdit": {
     "cell": {
       "noCourses": "No areas yet.",
