@@ -10,6 +10,7 @@
   "sidebar": {
     "hide": "Ocultar barra lateral",
     "views": "Vistas",
+    "tasks": "Tareas",
     "sections": {
       "favorites": "Favoritos",
       "databases": "Bases de datos",
@@ -37,6 +38,7 @@
     "customize": "Personalizar barra lateral…",
     "hidden": {
       "home": "Inicio está oculto. Ajustes → Barra lateral lo muestra de nuevo.",
+      "tasks": "Tareas está oculto. Ajustes → Barra lateral lo muestra de nuevo.",
       "calendar": "Calendario está oculto. Ajustes → Barra lateral lo muestra de nuevo.",
       "files": "Archivos está oculto. Ajustes → Barra lateral lo muestra de nuevo.",
       "flashcards": "Tarjetas está oculto. Ajustes → Barra lateral lo muestra de nuevo.",

@@ -169,3 +169,6 @@ class Builtins {
 }
 
 export const builtins = new Builtins();
+
+// Opening an Areas row shows its Area's screen; a template stays a page.
+store.opensAsArea = (id) => databases.dbOf(id) === ROLE_IDS.areas && !databases.isTemplate(id);

@@ -112,8 +112,9 @@ class Tabs {
     return this.list.find((x) => x.id === tab.id)!;
   }
 
-  openPage(id: string, opts?: { focus?: boolean; live?: string | null }): Tab {
-    return this.open({ view: 'page', id }, opts);
+  /** A page in a new tab: an Areas row shows its Area's screen, unless `asPage`. */
+  openPage(id: string, opts?: { focus?: boolean; live?: string | null; asPage?: boolean }): Tab {
+    return this.open(!opts?.asPage && store.opensAsArea(id) ? { view: 'area', id } : { view: 'page', id }, opts);
   }
 
   /** A new tab on Home. */

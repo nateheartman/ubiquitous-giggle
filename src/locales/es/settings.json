@@ -214,6 +214,7 @@
     "@title": "Configuración: el panel que elige qué muestra la barra lateral, en su lista y como título de ese panel (que sea corto)",
     "show": {
       "home": "Mostrar Inicio en la barra lateral",
+      "tasks": "Mostrar tareas en la barra lateral",
       "calendar": "Mostrar Calendario en la barra lateral",
       "files": "Mostrar Archivos en la barra lateral",
       "cards": "Mostrar Flashcards en la barra lateral",

@@ -36,7 +36,8 @@
   // Thousands of top-level pages render as you scroll to them.
   const lazyRoots = new Progressive(100, 200);
   // Archived pages (and what's under them) are out of sight until restored.
-  const liveRoots = $derived(store.treeChildren(null).filter((p) => !builtins.roleOf(p.id) && !builtins.isArchived(p.id)));
+  // Databases at the top level are listed under Databases only; one inside a page shows in both.
+  const liveRoots = $derived(store.roots.filter((p) => !builtins.isArchived(p.id)));
   const roots = $derived(sliceKeeping(liveRoots, lazyRoots.limit, (p) => store.openPath.has(p.id)));
   const favorites = $derived(store.favorites.filter((p) => !builtins.isArchived(p.id)));
 
@@ -136,6 +137,26 @@
   );
   // Titles from byId: liveAreas() keeps up with where pages are, not with what they're called.
   const areas = $derived(builtins.liveAreas().flatMap((a) => store.byId.get(a.id) ?? []));
+
+  /** Opens a project's or Area's screen, in a new background tab with ⌘/Ctrl or the middle button. */
+  function openPlace(view: 'project' | 'area', id: string, e: MouseEvent, background = e.ctrlKey || e.metaKey) {
+    if (background) tabs.open({ view, id }, { focus: false });
+    else if (view === 'project') store.openProject(id);
+    else store.openArea(id);
+  }
+
+  /** Right-click on a project or Area: the page's own menu (Favorite, Archive…). */
+  let rowMenuFor = $state<string | null>(null);
+  function rowMenu(e: MouseEvent, id: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    rowMenuFor = id;
+    const items = pageMenuItems(id, { sidebar: true });
+    const onClose = () => (rowMenuFor = null);
+    // From the keyboard (the menu key) there's no pointer to open at.
+    if (!e.clientX && !e.clientY) ui.openMenuAt(e.currentTarget as Element, items, { onClose });
+    else ui.openMenu({ x: e.clientX, y: e.clientY, items, onClose });
+  }
 
   /** Asks for a name and adds a row to a built-in (a project or an Area), then opens it. */
   async function addTo(role: 'projects' | 'areas') {
@@ -269,8 +290,8 @@
         {#if !prefs.sections.projects}
           <div class="tag-list" role="list">
             {#each projects as { page: p, done } (p.id)}
-              <div class="nav-row" role="listitem" class:active={store.view === 'project' && store.projectId === p.id}>
-                <button class="nav-main" class:finished={done} onclick={() => store.openProject(p.id)}>
+              <div class="nav-row" role="listitem" class:active={store.view === 'project' && store.projectId === p.id} class:menu-open={rowMenuFor === p.id}>
+                <button class="nav-main" class:finished={done} onclick={(e) => openPlace('project', p.id, e)} onmousedown={(e) => e.button === 1 && e.preventDefault()} onauxclick={(e) => e.button === 1 && (e.preventDefault(), openPlace('project', p.id, e, true))} oncontextmenu={(e) => rowMenu(e, p.id)}>
                   <span class="lead">{#if p.icon}<span class="emoji"><PageIcon icon={p.icon} /></span>{:else}<Icon name="flag" />{/if}</span>
                   <span class="label">{p.title || t('common.untitled')}</span>
                 </button>
@@ -299,8 +320,8 @@
         {#if !prefs.sections.areas}
           <div class="tag-list" role="list">
             {#each areas as a (a.id)}
-              <div class="nav-row" role="listitem" class:active={store.view === 'area' && store.areaId === a.id}>
-                <button class="nav-main" onclick={() => store.openArea(a.id)}>
+              <div class="nav-row" role="listitem" class:active={store.view === 'area' && store.areaId === a.id} class:menu-open={rowMenuFor === a.id}>
+                <button class="nav-main" onclick={(e) => openPlace('area', a.id, e)} onmousedown={(e) => e.button === 1 && e.preventDefault()} onauxclick={(e) => e.button === 1 && (e.preventDefault(), openPlace('area', a.id, e, true))} oncontextmenu={(e) => rowMenu(e, a.id)}>
                   <span class="lead"><span class="dot" style:--dot={builtins.areaColor(a.id)}></span></span>
                   <span class="label">{a.title || t('common.untitled')}</span>
                 </button>
@@ -693,7 +714,8 @@
     background: var(--fill-2);
     color: var(--text);
   }
-  .db-row.menu-open {
+  .db-row.menu-open,
+  .nav-row.menu-open {
     background: var(--fill);
   }
   .count.news {

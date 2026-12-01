@@ -187,42 +187,37 @@ class Store {
   // turned into the pages' current versions when read: typing a title in a
   // workspace of 50,000 pages doesn't redo them.
 
-  /** Live page ids grouped by parent id ('' = top level), in sibling order.
-   * Databases and their rows aren't part of the tree (the sidebar lists
-   * databases on their own). */
+  /**
+   * Live page ids grouped by parent id ('' = top level), in sibling order.
+   * Database rows are never part of the tree; databases themselves only when
+   * `withDatabases` (the sidebar's tree shows them, other callers don't).
+   */
+  #group(withDatabases: boolean): Map<string, string[]> {
+    const pages = untrack(() => this.pages);
+    const map = new Map<string, PageMeta[]>();
+    const databases = new Set(pages.filter((p) => p.kind === 'database').map((p) => p.id));
+    for (const p of pages) {
+      if (p.deletedAt || (!withDatabases && p.kind === 'database') || (p.parentId && databases.has(p.parentId))) continue;
+      const key = p.parentId ?? '';
+      let list = map.get(key);
+      if (!list) map.set(key, (list = []));
+      list.push(p);
+    }
+    const ids = new Map<string, string[]>();
+    for (const [key, list] of map) ids.set(key, list.sort((a, b) => a.position - b.position).map((p) => p.id));
+    return ids;
+  }
+
+  /** Pages under each page, without databases. */
   #childIds = $derived.by(() => {
     void this.#place;
-    const pages = untrack(() => this.pages);
-    const map = new Map<string, PageMeta[]>();
-    const databases = new Set(pages.filter((p) => p.kind === 'database').map((p) => p.id));
-    for (const p of pages) {
-      if (p.deletedAt || p.kind === 'database' || (p.parentId && databases.has(p.parentId))) continue;
-      const key = p.parentId ?? '';
-      let list = map.get(key);
-      if (!list) map.set(key, (list = []));
-      list.push(p);
-    }
-    const ids = new Map<string, string[]>();
-    for (const [key, list] of map) ids.set(key, list.sort((a, b) => a.position - b.position).map((p) => p.id));
-    return ids;
+    return this.#group(false);
   });
 
-  /** The sidebar tree's rows under each page: its pages and the databases in it (not their rows). */
+  /** The sidebar tree's rows under each page: its pages and the databases in it. */
   #treeIds = $derived.by(() => {
     void this.#place;
-    const pages = untrack(() => this.pages);
-    const databases = new Set(pages.filter((p) => p.kind === 'database').map((p) => p.id));
-    const map = new Map<string, PageMeta[]>();
-    for (const p of pages) {
-      if (p.deletedAt || (p.parentId && databases.has(p.parentId))) continue;
-      const key = p.parentId ?? '';
-      let list = map.get(key);
-      if (!list) map.set(key, (list = []));
-      list.push(p);
-    }
-    const ids = new Map<string, string[]>();
-    for (const [key, list] of map) ids.set(key, list.sort((a, b) => a.position - b.position).map((p) => p.id));
-    return ids;
+    return this.#group(true);
   });
 
   #favoriteIds = $derived.by(() => {
@@ -295,9 +290,9 @@ class Store {
     return this.#pagesOf(this.#treeIds.get(id ?? '') ?? []);
   }
 
-  /** Whether a page has pages under it in the tree (follows only moves, not edits). */
+  /** Whether a page has pages or databases under it in the tree (follows only moves, not edits). */
   hasChildren(id: string): boolean {
-    return !!this.#childIds.get(id)?.length;
+    return !!this.#treeIds.get(id)?.length;
   }
 
   /** The line icon of a page without one of its own: a page with pages under it shows a branch. */
@@ -395,13 +390,19 @@ class Store {
   // ------------------------------------------------------------- navigation
 
   /**
+   * Whether a page opens as an Area's screen: a row of Areas, not a template.
+   * builtins.svelte.ts fills this in (it knows the rows); until then, any page in Areas.
+   */
+  opensAsArea: (id: string) => boolean = (id) => this.byId.get(id)?.parentId === ROLE_IDS.areas;
+
+  /**
    * Opens a page. A row of the Areas database opens the Area's screen
    * instead, unless `asPage` asks for the row's own page.
    */
   open(id: string, { push = true, asPage = false }: { push?: boolean; asPage?: boolean } = {}) {
     const page = this.byId.get(id);
     if (!page || page.deletedAt) return;
-    if (!asPage && page.parentId === ROLE_IDS.areas) return this.openArea(id, { push });
+    if (!asPage && this.opensAsArea(id)) return this.openArea(id, { push });
     if (this.view === 'page' && this.currentId === id) return;
     this.view = 'page';
     this.tag = null;

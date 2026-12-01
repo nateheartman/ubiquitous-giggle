@@ -8,17 +8,17 @@ const row = (page: Page, title: string) => page.locator('[role=tree][aria-label=
 const icons = (page: Page, title: string) => row(page, title).locator('.glyph [data-icon]').evaluateAll((els) => els.map((el) => el.getAttribute('data-icon')));
 
 /**
- * Drags `source` with the mouse onto the middle of `target` (into it) or its
- * top edge (just before it), the way a person would.
+ * Drags `source` with the mouse onto the middle of `target` (into it), its
+ * top edge (just before it) or its bottom edge (just after it), the way a person would.
  */
-async function dropOn(page: Page, source: Locator, target: Locator, where: 'inside' | 'before' = 'inside') {
+async function dropOn(page: Page, source: Locator, target: Locator, where: 'inside' | 'before' | 'after' = 'inside') {
   await source.scrollIntoViewIfNeeded();
   const b = (await source.boundingBox())!;
   const t = (await target.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2 + 30, b.y + b.height / 2 + 6, { steps: 4 });
-  await page.mouse.move(t.x + t.width / 2, where === 'inside' ? t.y + t.height / 2 : t.y + 4, { steps: 12 });
+  await page.mouse.move(t.x + t.width / 2, where === 'inside' ? t.y + t.height / 2 : where === 'before' ? t.y + 4 : t.y + t.height - 4, { steps: 12 });
   await page.waitForTimeout(300);
   await page.mouse.up();
 }
@@ -72,5 +72,34 @@ test('a page with pages under it shows a branch until the last one leaves', asyn
     await expect(row(page, 'Design review')).toHaveAttribute('aria-expanded', 'true');
     await expect(row(page, 'Design review').locator('.glyph .emoji')).toHaveCount(1);
     await expect(row(page, 'Design review').locator('.glyph [data-icon]')).toHaveCount(0);
+  });
+});
+
+test('a database inside a page is in the tree: the page branches, and a page dropped after it lands there', async ({ page }) => {
+  await open(page);
+  const invoke = <T>(cmd: string, args: object = {}) =>
+    page.evaluate(([cmd, args]) => (window as any).__TAURI_INTERNALS__.invoke(cmd, args) as Promise<T>, [cmd, args] as const);
+  const shelf = await invoke<{ id: string }>('create_page', { parentId: null, index: null, title: 'Shelf', icon: '' });
+  await invoke('create_database', { parentId: shelf.id, title: 'Shelf books', icon: '', input: { properties: [], views: [] } });
+  await page.reload();
+  await page.locator('.sidebar').waitFor();
+
+  await test.step('a page whose only child is a database shows a branch', async () => {
+    await expect.poll(() => icons(page, 'Shelf')).toEqual(['page-tree']);
+  });
+
+  await test.step('a page dropped just after the database goes after it, not before', async () => {
+    await invoke('create_page', { parentId: shelf.id, index: 0, title: 'Shelf notes', icon: '' });
+    await invoke('create_page', { parentId: null, index: null, title: 'Loose page', icon: '' });
+    await page.reload();
+    await page.locator('.sidebar').waitFor();
+    await row(page, 'Shelf').locator('.chev').click();
+    const kids = page.locator('[role=tree][aria-label=Pages] .row[style*="padding-left: 24px"] .title');
+    await expect(kids).toHaveText(['Shelf notes', 'Shelf books']);
+    await dropOn(page, row(page, 'Loose page'), row(page, 'Shelf books'), 'after');
+    await expect(kids).toHaveText(['Shelf notes', 'Shelf books', 'Loose page']);
+    await page.reload();
+    await page.locator('.sidebar').waitFor();
+    await expect(kids).toHaveText(['Shelf notes', 'Shelf books', 'Loose page']);
   });
 });
