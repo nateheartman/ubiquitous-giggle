@@ -736,6 +736,8 @@ fn migrate_conn(conn: &mut Connection, files_dir: &Path, target: i64) -> Result<
     if version < 16 && target >= 16 {
         let tx = conn.transaction()?;
         tx.execute_batch(SCHEMA_V16)?;
+        // Before any sync trigger exists, so nothing of this is noted or sent.
+        crate::sync::records::retire(&tx)?;
         tx.execute_batch("PRAGMA user_version = 16;")?;
         tx.commit()?;
     }
@@ -1863,6 +1865,44 @@ mod tests {
         assert_eq!(page.meta.title, "Biology");
         assert_eq!((page.meta.area_id, page.meta.archived_at), (None, None));
         assert_eq!(db.list_events().unwrap().len(), 1, "events stay");
+    }
+
+    #[test]
+    fn v16_forgets_what_sync_knew_of_the_school_planner_without_sending_it() {
+        let dir = TempDir::new("td-test");
+        std::fs::create_dir_all(dir.join("files")).unwrap();
+        v15_fixture(&dir);
+        {
+            // As a synced copy left it, with some of it still to send.
+            let conn = Connection::open(dir.join("thoughtdesk.db")).unwrap();
+            conn.execute_batch(
+                r#"INSERT INTO sync_meta (key, value) VALUES ('enabled', '1');
+                   INSERT INTO sync_record (entity, id, stamps, seq, unsent) VALUES
+                     ('course', 'c1', '{"name":["0000000000001-0000-aa",""]}', 3, 1),
+                     ('assignment', 'a1', '{"title":["0000000000001-0000-aa",""]}', 0, 1),
+                     ('attachment', 'a1/f1', '{"position":["0000000000001-0000-aa",""]}', 4, 0),
+                     ('event', 'e1', '{"title":["0000000000001-0000-aa",""],"course_id":["0000000000001-0000-aa",""]}', 5, 0);
+                   INSERT INTO sync_changed (entity, id) VALUES ('course', 'c1'), ('assignment', 'a1');
+                   INSERT INTO sync_parked (entity, id, field, logical, shown) VALUES ('course', 'c1', 'page_id', '"x"', 'null');
+                   INSERT INTO sync_quarantine (seq, key, kind, data, reason) VALUES (9, 'assignment/a2', 'r', x'00', 'merge');"#,
+            )
+            .unwrap();
+        }
+        let db = Db::open(&dir).unwrap();
+        let retired = |sql: &str| -> i64 { db.conn().query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(retired("SELECT COUNT(*) FROM sync_record WHERE entity IN ('course', 'assignment', 'attachment')"), 0);
+        assert_eq!(retired("SELECT COUNT(*) FROM sync_changed WHERE entity IN ('course', 'assignment', 'attachment')"), 0);
+        assert_eq!(retired("SELECT COUNT(*) FROM sync_parked WHERE entity IN ('course', 'assignment', 'attachment')"), 0);
+        assert_eq!(retired("SELECT COUNT(*) FROM sync_quarantine"), 0);
+        let stamps: String = db.conn().query_row("SELECT stamps FROM sync_record WHERE entity = 'event'", [], |r| r.get(0)).unwrap();
+        assert!(!stamps.contains("course_id") && stamps.contains("title"), "{stamps}");
+        // What's left goes as usual, and none of it is the school planner's.
+        let out = db.sync_outgoing(1 << 20).unwrap();
+        assert!(out.iter().all(|o| o.entity == "page"), "{:?}", out.iter().map(|o| &o.entity).collect::<Vec<_>>());
+        let sent: Vec<crate::sync::records::Sent> =
+            out.iter().map(|o| serde_json::from_value(serde_json::json!({ "entity": o.entity, "id": o.id, "seq": 10 })).unwrap()).collect();
+        db.sync_sent(&sent).unwrap();
+        assert!(db.sync_idle().unwrap(), "nothing of it holds sync up");
     }
 
     #[test]

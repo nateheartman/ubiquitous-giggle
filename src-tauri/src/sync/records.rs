@@ -40,8 +40,11 @@ pub(crate) const SPECS: &[Spec] = &[
         entity: "page",
         table: "pages",
         key: &["id"],
-        fields: &["parent_id", "title", "icon", "favorite", "full_width", "tags", "kind", "created_at", "updated_at", "deleted_at"],
-        refs: &[("parent_id", "pages")],
+        fields: &[
+            "parent_id", "title", "icon", "favorite", "full_width", "tags", "kind", "area_id", "archived_at", "created_at",
+            "updated_at", "deleted_at",
+        ],
+        refs: &[("parent_id", "pages"), ("area_id", "pages")],
         needs: &[],
         ordered: true,
         trashable: true,
@@ -140,6 +143,11 @@ pub(crate) const SPECS: &[Spec] = &[
     },
 ];
 
+/// Entities that synced once and no longer do (the school planner went in v16).
+/// Records of them are ignored as they come, and nothing is sent for them: a
+/// copy that hasn't upgraded keeps what it has (docs/sync.md, "Retired entities").
+pub(crate) const RETIRED: &[&str] = &["course", "assignment", "attachment"];
+
 fn spec_of(entity: &str) -> Option<(usize, &'static Spec)> {
     SPECS.iter().enumerate().find(|(_, s)| s.entity == entity)
 }
@@ -148,7 +156,7 @@ fn spec_of(entity: &str) -> Option<(usize, &'static Spec)> {
 const MAX_ITEMS: usize = 1000;
 
 /// What a database or row adds to its page's record (besides `c.<property>`).
-const PAGE_PARTS: &[&str] = &["db.description", "db.next_number", "row.sort_key", "row.number", "row.template"];
+const PAGE_PARTS: &[&str] = &["db.description", "db.next_number", "db.role", "row.sort_key", "row.number", "row.template"];
 const CELL: &str = "c.";
 const ORDER: &str = "order";
 const NEXT_NUMBER: &str = "db.next_number";
@@ -217,6 +225,7 @@ fn column_of(spec: &Spec, field: &str) -> Option<(&'static str, &'static str)> {
     match field {
         "db.description" => Some(("databases", "description")),
         "db.next_number" => Some(("databases", "next_number")),
+        "db.role" => Some(("databases", "role")),
         "row.sort_key" => Some(("db_rows", "sort_key")),
         "row.number" => Some(("db_rows", "number")),
         "row.template" => Some(("db_rows", "template")),
@@ -422,9 +431,10 @@ fn key_where(spec: &Spec) -> String {
 }
 
 const PAGE_SELECT: &str = "SELECT json_object('parent_id', p.parent_id, 'title', p.title, 'icon', p.icon, 'favorite', p.favorite,
-    'full_width', p.full_width, 'tags', p.tags, 'kind', p.kind, 'created_at', p.created_at, 'updated_at', p.updated_at,
-    'deleted_at', p.deleted_at),
-  CASE WHEN d.page_id IS NULL THEN NULL ELSE json_object('db.description', d.description, 'db.next_number', d.next_number) END,
+    'full_width', p.full_width, 'tags', p.tags, 'kind', p.kind, 'area_id', p.area_id, 'archived_at', p.archived_at,
+    'created_at', p.created_at, 'updated_at', p.updated_at, 'deleted_at', p.deleted_at),
+  CASE WHEN d.page_id IS NULL THEN NULL
+    ELSE json_object('db.description', d.description, 'db.next_number', d.next_number, 'db.role', d.role) END,
   CASE WHEN r.page_id IS NULL THEN NULL ELSE json_object('row.sort_key', r.sort_key, 'row.number', r.number, 'row.template', r.template) END,
   r.cells
   FROM pages p LEFT JOIN databases d ON d.page_id = p.id LEFT JOIN db_rows r ON r.page_id = p.id WHERE p.id = ?1";
@@ -534,6 +544,9 @@ fn write_database_part(tx: &Transaction, id: &str, changed: &Fields) -> Result<(
     }
     if let Some(v) = changed.get(NEXT_NUMBER) {
         tx.prepare_cached("UPDATE databases SET next_number = ?2 WHERE page_id = ?1")?.execute(params![id, to_sql(v)])?;
+    }
+    if let Some(v) = changed.get("db.role") {
+        tx.prepare_cached("UPDATE databases SET role = ?2 WHERE page_id = ?1")?.execute(params![id, to_sql(v)])?;
     }
     Ok(())
 }
@@ -1016,7 +1029,6 @@ fn assign_order(tx: &Transaction, group: &str, pass: &mut PassStamp) -> Result<(
     if sibs.is_empty() {
         return Ok(());
     }
-    let entity = "page";
     let keys: Vec<Option<&str>> = sibs.iter().map(|(_, k)| k.as_deref()).collect();
     let kept = keep_in_order(&keys);
     let mut next_kept = kept.iter().copied().peekable();
@@ -1035,12 +1047,12 @@ fn assign_order(tx: &Transaction, group: &str, pass: &mut PassStamp) -> Result<(
         let fresh = order::keys_between(lower.as_deref(), upper, end - i);
         for (j, key) in fresh.into_iter().enumerate() {
             let id = &sibs[i + j].0;
-            let mut state = load_state(tx, entity, id)?;
+            let mut state = load_state(tx, "page", id)?;
             state.stamps.insert(ORDER.to_string(), (pass.get()?, String::new()));
             lower = Some(key.clone());
             state.sort_key = Some(key);
             state.unsent = true;
-            save_state(tx, entity, id, &state)?;
+            save_state(tx, "page", id, &state)?;
         }
         i = end;
     }
@@ -1135,6 +1147,10 @@ fn group_of(spec: &Spec, fields: &Fields, current: Option<&Fields>) -> Vec<Strin
 }
 
 fn merge(tx: &Transaction, rec: &Record, seq: i64, run: &mut Run) -> Result<()> {
+    if RETIRED.contains(&rec.e.as_str()) {
+        // Not checked, kept or answered: a copy that hasn't upgraded keeps its own.
+        return Ok(());
+    }
     let Some((_, spec)) = spec_of(&rec.e) else {
         return Ok(());
     };
@@ -1533,7 +1549,9 @@ pub struct Applied {
 
 fn record_from(spec: &Spec, id: &str, state: &State, fields: &Fields) -> Record {
     let mut f = BTreeMap::new();
-    for (field, (stamp, _)) in &state.stamps {
+    // A stamp left from a field this version no longer has (an event's course)
+    // would go out as NULL, and could win over the real value on an older copy.
+    for (field, (stamp, _)) in state.stamps.iter().filter(|(f, _)| *f == ORDER || accepts(spec, f)) {
         let value = if field == ORDER { Value::from(state.sort_key.clone()) } else { fields.get(field).cloned().unwrap_or(Value::Null) };
         f.insert(field.clone(), (value, stamp.clone()));
     }
@@ -1621,6 +1639,38 @@ fn stale(state: &State, fields: Option<&Fields>) -> bool {
     let null = hash(&Value::Null);
     cleared.into_iter().any(|f| state.stamps.get(f).is_some_and(|(_, h)| *h != null))
         || fields.iter().any(|(f, v)| state.stamps.get(f).is_none_or(|(_, h)| *h != hash(v)))
+}
+
+/// Forgets, without a word to the mailbox, what sync knew of retired entities
+/// and of fields this version no longer has. Run once, by the v16 migration:
+/// a tombstone or a NULL from here would reach copies that haven't upgraded.
+pub(crate) fn retire(tx: &Transaction) -> Result<()> {
+    for entity in RETIRED {
+        for table in ["sync_record", "sync_changed", "sync_parked"] {
+            tx.execute(&format!("DELETE FROM {table} WHERE entity = ?1"), [entity])?;
+        }
+        tx.execute("DELETE FROM sync_quarantine WHERE key LIKE ?1 || '/%'", [entity])?;
+    }
+    let all: Vec<(String, String, String)> = {
+        let mut stmt = tx.prepare("SELECT entity, id, stamps FROM sync_record WHERE gone IS NULL")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    for (entity, id, stamps) in all {
+        let Some((_, spec)) = spec_of(&entity) else {
+            continue;
+        };
+        let mut stamps: BTreeMap<String, Value> = serde_json::from_str(&stamps).unwrap_or_default();
+        let before = stamps.len();
+        stamps.retain(|field, _| field == ORDER || accepts(spec, field));
+        if stamps.len() != before {
+            tx.execute(
+                "UPDATE sync_record SET stamps = ?3 WHERE entity = ?1 AND id = ?2",
+                params![entity, id, serde_json::to_string(&stamps)?],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 impl Db {

@@ -154,7 +154,7 @@ fn dump(db: &Db) -> BTreeMap<String, Vec<String>> {
     };
     query(
         "pages",
-        "SELECT json_array(id, parent_id, title, icon, favorite, full_width, tags, kind, created_at, updated_at, deleted_at) FROM pages ORDER BY id",
+        "SELECT json_array(id, parent_id, title, icon, favorite, full_width, tags, kind, created_at, updated_at, deleted_at, area_id, archived_at) FROM pages ORDER BY id",
     );
     query(
         "page order",
@@ -171,7 +171,7 @@ fn dump(db: &Db) -> BTreeMap<String, Vec<String>> {
     query("occurrences", "SELECT json_array(event_id, date, page_id) FROM occurrence_pages ORDER BY 1");
     query("tags", "SELECT json_array(name, color, created_at) FROM tags ORDER BY name");
     query("reviews", "SELECT json_array(page_id, card_id, due, interval, ease, reps, lapses, reviewed_at) FROM card_reviews ORDER BY 1");
-    query("databases", "SELECT json_array(page_id, description, next_number) FROM databases ORDER BY page_id");
+    query("databases", "SELECT json_array(page_id, description, next_number, role) FROM databases ORDER BY page_id");
     query("rows", "SELECT json_array(page_id, sort_key, number, template, cells) FROM db_rows ORDER BY page_id");
     for table in ["db_properties", "db_views", "db_automations"] {
         query(table, &format!("SELECT json_array(db_id, id, name, type, config, sort_key, deleted) FROM {table} ORDER BY db_id, id"));
@@ -996,19 +996,18 @@ fn a_body_written_without_sync_is_noticed_by_the_audit() {
 }
 
 #[test]
-#[ignore = "Task 5"]
 fn a_value_of_the_wrong_type_is_passed_over_and_the_rest_goes_on() {
     let (a, b, mut mail) = two();
     let id = page(&a, "Fine");
     push(&a, &mut mail, 1 << 20);
     let now = stamp_now();
-    // Text where a time goes would break listing pages; an assignment's priority is a number.
+    // Text where a time goes would break listing pages; an event's times are numbers too.
     let page_bad = format!(
         r#"{{"e":"page","id":"5d0c3b0e-0d0a-4c6e-9d77-1b7d0f2c9a11","f":{{"title":["x","{now}"],"created_at":["yesterday","{now}"],"updated_at":[1,"{now}"]}}}}"#
     );
     plant(&mut mail, "page/bad", &page_bad);
-    let assignment_bad = format!(r#"{{"e":"assignment","id":"a1","f":{{"title":["x","{now}"],"priority":["high","{now}"]}}}}"#);
-    plant(&mut mail, "assignment/a1", &assignment_bad);
+    let event_bad = format!(r#"{{"e":"event","id":"e1","f":{{"title":["x","{now}"],"created_at":["yesterday","{now}"]}}}}"#);
+    plant(&mut mail, "event/e1", &event_bad);
     assert_eq!(pull_skipping(&b, &mail), 2);
     assert_eq!(title(&b, &id), "Fine");
     assert!(b.list_pages().is_ok(), "listing pages still works");
@@ -1123,7 +1122,6 @@ fn a_delete_after_a_lost_answer_still_reaches_the_mailbox() {
 }
 
 #[test]
-#[ignore = "Task 5"]
 fn a_record_that_makes_no_sense_holds_nothing_up() {
     let (a, b, mut mail) = two();
     let id = page(&a, "Fine");
@@ -1131,14 +1129,14 @@ fn a_record_that_makes_no_sense_holds_nothing_up() {
     mail.seq += 1;
     let bad = [
         r#"{"e":"nonsense","id":"x","f":{}}"#,
-        r#"{"e":"assignment","id":"y","f":{"due_date":["2026-01-01","0000000000001-0000-aa"]}}"#,
-        r#"{"e":"attachment","id":"no-slash","f":{"position":[1,"0000000000001-0000-aa"]}}"#,
+        r#"{"e":"event","id":"y","f":{"title":["x","0000000000001-0000-aa"]}}"#,
+        r#"{"e":"occurrence","id":"no-slash","f":{"page_id":["p","0000000000001-0000-aa"]}}"#,
         r#"{"e":"page","id":"z","f":{"title; DROP TABLE pages":["x","0000000000001-0000-aa"]}}"#,
         "not json at all",
     ];
     let items: Vec<Incoming> = bad.iter().enumerate().map(|(i, r)| Incoming { seq: 1000 + i as i64, record: r.to_string() }).collect();
     b.sync_receive(&items, 0).unwrap();
-    assert_eq!(b.sync_apply().unwrap().skipped, 3, "the assignment with no dates, the id with no slash, and what isn't JSON");
+    assert_eq!(b.sync_apply().unwrap().skipped, 3, "the event with no dates, the id with no slash, and what isn't JSON");
     pull(&b, &mail, 100);
     assert_eq!(title(&b, &id), "Fine");
 }
@@ -1168,4 +1166,92 @@ fn triggers_come_back_when_the_database_reopens() {
     db.sync_sent(&before.iter().map(|o| Sent { entity: o.entity.clone(), id: o.id.clone(), seq: 1 }).collect::<Vec<_>>()).unwrap();
     page(&db, "After reopening");
     assert_eq!(db.sync_outgoing(1 << 20).unwrap().len(), 1);
+}
+
+/// The school planner's entities, as a copy that hasn't upgraded still sends them.
+fn plant_school(mail: &mut Mailbox) {
+    let now = stamp_now();
+    plant(mail, "course/c1", &format!(r#"{{"e":"course","id":"c1","f":{{"name":["Biology","{now}"],"created_at":[1,"{now}"]}}}}"#));
+    plant(mail, "assignment/a1", &format!(r#"{{"e":"assignment","id":"a1","f":{{"title":["Essay","{now}"]}}}}"#));
+    plant(mail, "attachment/a1/f1", &format!(r#"{{"e":"attachment","id":"a1/f1","f":{{"position":[0,"{now}"]}}}}"#));
+    plant(mail, "course/c2", &format!(r#"{{"e":"course","id":"c2","gone":"{now}"}}"#));
+}
+
+fn retired_rows(db: &Db) -> i64 {
+    db.conn()
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM sync_record WHERE entity IN ('course', 'assignment', 'attachment'))
+                  + (SELECT COUNT(*) FROM sync_changed WHERE entity IN ('course', 'assignment', 'attachment'))",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap()
+}
+
+#[test]
+fn retired_entities_are_ignored_not_tombstoned() {
+    let (a, b, mut mail) = two();
+    let id = page(&a, "Fine");
+    exchange(&a, &b, &mut mail);
+    plant_school(&mut mail);
+    assert_eq!(pull_skipping(&b, &mail), 0, "nothing is passed over: they're ignored");
+    assert_eq!(retired_rows(&b), 0, "and nothing is kept about them");
+    let out = b.sync_outgoing(1 << 20).unwrap();
+    assert!(out.iter().all(|o| !["course", "assignment", "attachment"].contains(&o.entity.as_str())), "no tombstone goes out");
+    assert_eq!(title(&b, &id), "Fine");
+    let still: i64 = b.conn().query_row("SELECT COUNT(*) FROM sync_quarantine", [], |r| r.get(0)).unwrap();
+    assert_eq!(still, 0, "nor kept for a later version");
+}
+
+#[test]
+fn area_and_archive_converge() {
+    let (a, b, mut mail) = two();
+    let area = page(&a, "Health");
+    let id = page(&a, "Run plan");
+    exchange(&a, &b, &mut mail);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    a.conn().execute("UPDATE pages SET area_id = ?1 WHERE id = ?2", [&area, &id]).unwrap();
+    b.conn().execute("UPDATE pages SET archived_at = 1794000000000 WHERE id = ?1", [&id]).unwrap();
+    exchange(&a, &b, &mut mail);
+    for db in [&a, &b] {
+        let meta = db.get_page(&id).unwrap().meta;
+        assert_eq!((meta.area_id.as_deref(), meta.archived_at), (Some(area.as_str()), Some(1794000000000)));
+    }
+    assert_same(&[a, b], "area and archive");
+}
+
+#[test]
+fn role_syncs_with_database() {
+    let (a, b, mut mail) = two();
+    let input = DatabaseInput { description: String::new(), properties: vec![], views: vec![], automations: vec![], rows: vec![] };
+    let db_id = a.create_database(None, "Tasks", "", input).unwrap().page.id;
+    exchange(&a, &b, &mut mail);
+    a.conn().execute("UPDATE databases SET role = 'tasks' WHERE page_id = ?1", [&db_id]).unwrap();
+    exchange(&a, &b, &mut mail);
+    let role = |db: &Db| db.list_databases().unwrap().into_iter().find(|d| d.id == db_id).unwrap().role;
+    assert_eq!(role(&b), "tasks");
+    b.conn().execute("UPDATE databases SET role = '' WHERE page_id = ?1", [&db_id]).unwrap();
+    exchange(&a, &b, &mut mail);
+    assert_eq!(role(&a), "");
+    assert_same(&[a, b], "role");
+}
+
+#[test]
+fn a_stamp_for_a_field_no_longer_synced_is_never_sent() {
+    let (a, _b, mut mail) = two();
+    let patch = json!({ "title": "Lab", "startDate": "2026-11-08" });
+    let event = a.create_event(serde_json::from_value(patch).unwrap()).unwrap().id;
+    push(&a, &mut mail, 1 << 20);
+    // As an event synced before v16 is left: its course still stamped.
+    a.conn()
+        .execute(
+            "UPDATE sync_record SET stamps = json_set(stamps, '$.course_id', json_array('0000000000001-0000-aa', '')) WHERE entity = 'event' AND id = ?1",
+            [&event],
+        )
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    a.update_event(&event, serde_json::from_value(json!({ "title": "Lab, moved" })).unwrap()).unwrap();
+    let out = a.sync_outgoing(1 << 20).unwrap();
+    let sent = &out.iter().find(|o| o.entity == "event").expect("the edit goes").record;
+    assert!(sent.contains("Lab, moved") && !sent.contains("course_id"), "{sent}");
 }
