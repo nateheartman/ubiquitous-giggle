@@ -16,6 +16,7 @@
   import { firstValue } from './values';
   import { t, type TextKey } from '../../i18n';
   import { toTree } from '../filter-tree';
+  import { queryTree, targetTree } from '../automation';
   import type { DbAction } from '../../types';
 
   let {
@@ -145,7 +146,7 @@
           {#if target.mode === 'var' && !vars.includes(target.name)}<option value={`$${target.name}`}>{t('automate.ui.pagesInVariable', { name: target.name })}</option>{/if}
         </select>
         {#if target.mode === 'filter'}
-          <Filters db={a.db} filter={toTree(target.filters, target.match, target.filter)} onchange={(filter) => update(i, { ...a, target: { mode: 'filter', filter } })} />
+          <Filters db={a.db} filter={targetTree(target)} onchange={(filter) => update(i, { ...a, target: { mode: 'filter', filter } })} />
         {/if}
         <CellsEditor db={a.db} cells={a.sets} onchange={(sets) => update(i, { ...a, sets })} {triggerDb} {vars} addLabel={t('automate.ui.editProperty')} />
       {:else if a.type === 'notify'}
@@ -200,7 +201,7 @@
               <select class="pop-input small" value={q.db} onchange={(e) => update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? { ...x, query: { db: (e.currentTarget as HTMLSelectElement).value, filter: toTree() } } : x)) })} aria-label={t('dbAuto.actions.database')}>
                 {#each databases.list as d (d.id)}<option value={d.id}>{d.title || t('common.untitled')}</option>{/each}
               </select>
-              <Filters db={q.db} filter={toTree(q.filters, q.match, q.filter)} onchange={(filter) => update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? { ...x, query: { db: q.db, filter } } : x)) })} />
+              <Filters db={q.db} filter={queryTree(q)} onchange={(filter) => update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? { ...x, query: { db: q.db, filter } } : x)) })} />
             {:else if !/^prop\("[^"]*"\)$/.test(v.formula) || !triggerDb}
               <input class="pop-input small mono" value={v.formula} placeholder={'prop("Sub-items").filter(current.prop("Done") == false)'} aria-label={t('automate.ui.formulaText')} oninput={(e) => update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? { ...x, formula: (e.currentTarget as HTMLInputElement).value } : x)) })} />
             {/if}

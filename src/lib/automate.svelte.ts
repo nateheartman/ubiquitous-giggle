@@ -22,9 +22,9 @@ import { ui } from './ui.svelte';
 import { t } from './i18n';
 import { FRow, FormulaError, parse as parseFormula, run, toText, type FValue, type Scope, type Vars } from './db/formula';
 import { filterRows } from './db/query';
-import { rulesOf, toTree } from './db/filter-tree';
+import { rulesOf } from './db/filter-tree';
 import { formatDay, formatTimestamp, isoDate } from './db/schema';
-import { LIST_TYPES, VAR_NAME, changeFires, conditionTree, conditionsHold, dueBetween, listOf, mailtoUrl, okStatus, pieces, triggersOf, validWebUrl, validZone, webhookPayload } from './db/automation';
+import { LIST_TYPES, VAR_NAME, changeFires, conditionTree, conditionsHold, dueBetween, listOf, mailtoUrl, okStatus, pieces, queryTree, targetTree, triggersOf, validWebUrl, validZone, webhookPayload } from './db/automation';
 import type {
   ActionValue,
   AutoTrigger,
@@ -449,7 +449,7 @@ class Automate {
   /** The rows an "edit pages in" action changes. */
   #targets(ctx: RunCtx, a: Extract<DbAction, { type: 'edit' }>): DbRow[] {
     if (a.target.mode === 'var') return this.#rowsOf(this.#var(ctx, a.target.name)).filter((r) => r.dbId === a.db);
-    return filterRows(databases.rowsOf(a.db), toTree(a.target.filters, a.target.match, a.target.filter), databases.propMap(a.db), databases.ctx(a.db));
+    return filterRows(databases.rowsOf(a.db), targetTree(a.target), databases.propMap(a.db), databases.ctx(a.db));
   }
 
   /** Rows a value holds (a variable's, a relation's). */
@@ -468,7 +468,7 @@ class Automate {
     if (v.query) {
       if (!databases.schemas[v.query.db]) throw new RunError(t('automate.error.noDatabase'));
       await databases.ensure([v.query.db]);
-      const rows = filterRows(databases.rowsOf(v.query.db), toTree(v.query.filters, v.query.match, v.query.filter), databases.propMap(v.query.db), databases.ctx(v.query.db));
+      const rows = filterRows(databases.rowsOf(v.query.db), queryTree(v.query), databases.propMap(v.query.db), databases.ctx(v.query.db));
       return rows.map((r) => new FRow(r.id, databases.title(r)));
     }
     return this.#formula(ctx, v.formula);
@@ -660,7 +660,7 @@ class Automate {
             break;
           }
           if (act.target.mode === 'var' && !vars.has(act.target.name.toLowerCase())) out.push(t('automate.problem.unknownVariable', { name: act.target.name }));
-          if (act.target.mode === 'filter') for (const f of rulesOf(toTree(act.target.filters, act.target.match, act.target.filter))) if (!databases.prop(act.db, f.prop)) out.push(t('automate.problem.filterProperty'));
+          if (act.target.mode === 'filter') for (const f of rulesOf(targetTree(act.target))) if (!databases.prop(act.db, f.prop)) out.push(t('automate.problem.filterProperty'));
           if (!act.sets.length) out.push(t('automate.problem.nothingToEdit'));
           cells(act.db, act.sets);
           break;
@@ -690,7 +690,7 @@ class Automate {
             else if (vars.has(v.name.toLowerCase())) out.push(t('automate.problem.variableTwice', { name: v.name }));
             if (v.query) {
               if (!databases.schemas[v.query.db]) out.push(t('automate.problem.database'));
-              else for (const f of rulesOf(toTree(v.query.filters, v.query.match, v.query.filter))) if (!databases.prop(v.query.db, f.prop)) out.push(t('automate.problem.filterProperty'));
+              else for (const f of rulesOf(queryTree(v.query))) if (!databases.prop(v.query.db, f.prop)) out.push(t('automate.problem.filterProperty'));
             } else this.#formulaProblem(dbId, v.formula, scheduled, out);
             vars.add(v.name.toLowerCase());
           }

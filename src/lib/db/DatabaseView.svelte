@@ -29,7 +29,7 @@
   import { randomIcon } from '../page-icon';
   import { ViewScope, provideViewScope } from './view-scope.svelte';
   import { OPS, THIS_PAGE, ruleActive, ruleText } from './query';
-  import { rulesOf, toTree, viewTree } from './filter-tree';
+  import { isGroup, rulesOf, toTree, viewTree } from './filter-tree';
   import { option } from './schema';
   import type { DbView, FilterRule, Property, ViewType } from '../types';
   import { t, type TextKey } from '../i18n';
@@ -160,7 +160,10 @@
   const activeRules = $derived(databases.automations(id).filter((a) => !a.config.off).length);
   const templateCount = $derived(databases.templatesOf(id).length);
 
-  const activeFilters = $derived(rulesOf(view ? viewTree(view.config) : toTree()).filter((r) => ruleActive(r, databases.prop(id, r.prop), databases.ctx(id))));
+  const filterTree = $derived(view ? viewTree(view.config) : toTree());
+  const activeFilters = $derived(rulesOf(filterTree).filter((r) => ruleActive(r, databases.prop(id, r.prop), databases.ctx(id))));
+  /** One "and" group of rules keeps a chip per rule; groups or "or" show one "Advanced filter" chip instead. */
+  const simpleFilter = $derived(!filterTree.items.some(isGroup) && (filterTree.match === 'and' || filterTree.items.length < 2));
   const sorts = $derived((view?.config.sorts ?? []).filter((s) => databases.prop(id, s.prop)));
 
   async function filterOn(p: Property) {
@@ -449,9 +452,13 @@
             {databases.prop(id, s.prop)?.name}
           </button>
         {/each}
-        {#each activeFilters as r (r.id)}
-          <button class="chip small" onclick={(e) => (panel = { kind: 'filter', anchor: e.currentTarget as Element })}><Icon name="filter" size={12} /> {describe(r)}</button>
-        {/each}
+        {#if simpleFilter}
+          {#each activeFilters as r (r.id)}
+            <button class="chip small" onclick={(e) => (panel = { kind: 'filter', anchor: e.currentTarget as Element })}><Icon name="filter" size={12} /> {describe(r)}</button>
+          {/each}
+        {:else if activeFilters.length}
+          <button class="chip small" onclick={(e) => (panel = { kind: 'filter', anchor: e.currentTarget as Element })}><Icon name="filter" size={12} /> {t('database.filter.advanced', { count: activeFilters.length })}</button>
+        {/if}
         {#if activeFilters.length || search}<span class="count">{t('dbTable.shownOfTotal', { shown: result.rows.length, count: total })}</span>{/if}
         <button
           class="clear"

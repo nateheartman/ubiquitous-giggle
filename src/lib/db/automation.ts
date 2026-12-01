@@ -7,7 +7,7 @@
 
 import { toTree } from './filter-tree';
 import { filterRows, type Ctx } from './query';
-import type { AutoTrigger, Automation, CellValue, DateValue, DbRow, FilterGroup, Property, PropertyType } from '../types';
+import type { AutoTrigger, AutoVar, Automation, CellValue, DateValue, DbRow, EditTarget, FilterGroup, Property, PropertyType } from '../types';
 
 // ------------------------------------------------------------------ triggers
 
@@ -29,6 +29,16 @@ export function triggersOf(a: Automation, propOf: (id: string | undefined) => Pr
 /** The rule's condition as a tree: the stored one, else its older flat conditions. */
 export function conditionTree(a: Automation): FilterGroup {
   return toTree(a.config.conditions, a.config.conditionMatch, a.config.condition);
+}
+
+/** The pages an "edit pages in" action finds, as a tree: the stored one, else its older flat rules. */
+export function targetTree(t: Extract<EditTarget, { mode: 'filter' }>): FilterGroup {
+  return toTree(t.filters, t.match, t.filter);
+}
+
+/** A variable's query as a tree: the stored one, else its older flat rules. */
+export function queryTree(q: NonNullable<AutoVar['query']>): FilterGroup {
+  return toTree(q.filters, q.match, q.filter);
 }
 
 /** Whether the trigger page passes the rule's condition (a rule without one always does). */

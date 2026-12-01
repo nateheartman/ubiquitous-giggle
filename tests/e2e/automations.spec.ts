@@ -271,7 +271,7 @@ test('a scheduled rule notifies people with the pages a filter finds (Run now), 
   await expect(ed.locator('select.add-action option[value="set"]')).toBeDisabled();
   const vars = await addAction(page, 'vars');
   await vars.locator('select[aria-label="Value"]').selectOption('query');
-  await vars.locator('button:has-text("Add a filter")').click();
+  await vars.locator('button:has-text("Add filter rule")').click();
   await vars.locator('.filters select').first().selectOption({ label: 'Status' });
   await vars.locator('.filters .choice:has-text("Want to read")').click();
   const note = await addAction(page, 'notify');

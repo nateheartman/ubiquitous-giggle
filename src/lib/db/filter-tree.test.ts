@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
-import type { FilterGroup, FilterNode, FilterRule } from '../types';
+import { describe, expect, test } from 'vitest';
+import type { DbRow, FilterGroup, FilterNode, FilterRule, Property } from '../types';
+import { filterRows, type Ctx } from './query';
 import { certainRules, depthOf, mapRules, rulesOf, testTree, toTree, viewTree, withFilter } from './filter-tree';
 import { patchedConfig } from './view-ops';
 
@@ -54,4 +55,33 @@ test('saving a tree drops the legacy fields', () => {
   expect(withFilter({ filters: [r('z')], match: 'any' as const, group: 'x' }, g)).toEqual({ filter: g, group: 'x' });
   expect(patchedConfig({ filters: [r('z')], match: 'any', group: 'x' }, { filter: g })).toEqual({ filter: g, group: 'x' });
   expect(patchedConfig({ filters: [r('z')] }, { group: 'y' })).toEqual({ filters: [r('z')], group: 'y' });
+});
+
+describe('filterRows over a tree', () => {
+  const prop = (id: string, type: Property['type']): Property => ({ id, name: id, type, config: {}, sortKey: 'a' });
+  const props = new Map([
+    ['name', prop('name', 'text')],
+    ['done', prop('done', 'checkbox')],
+  ]);
+  const ctx = {
+    get: (row: DbRow, p: Property) => (p.type === 'checkbox' ? row.cells[p.id] === true : String(row.cells[p.id] ?? '')),
+    text: (row: DbRow, p: Property) => String(row.cells[p.id] ?? ''),
+    kind: (p: Property) => (p.type === 'checkbox' ? 'checkbox' : 'text'),
+  } as unknown as Ctx;
+  const row = (id: string, cells: DbRow['cells']): DbRow => ({ id, dbId: 'd', sortKey: 'a', number: 1, cells });
+  const rows = [row('a', { name: 'x' }), row('b', { name: 'y', done: true }), row('c', { name: 'y' })];
+  const is = (value: string): FilterRule => ({ id: 'n' + value, prop: 'name', op: 'is', value });
+  const checked: FilterRule = { id: 'c', prop: 'done', op: 'checked' };
+  const ids = (g: FilterGroup) => filterRows(rows, g, props, ctx).map((x) => x.id);
+
+  test('a legacy match:any view keeps rows passing either rule', () => {
+    expect(ids(viewTree({ filters: [is('x'), checked], match: 'any' }))).toEqual(['a', 'b']);
+  });
+  test('an inactive rule inside a nested group is skipped, not failed', () => {
+    // name is x OR (done AND name is "" — inactive): the group reads as just "done".
+    const g = grp('or', [is('x'), grp('and', [checked, is('')])]);
+    expect(ids(g)).toEqual(['a', 'b']);
+    // A group whose only rule is inactive drops out entirely.
+    expect(ids(grp('and', [is('y'), grp('or', [is('')])]))).toEqual(['b', 'c']);
+  });
 });

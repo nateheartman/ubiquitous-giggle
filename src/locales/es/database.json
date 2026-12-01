@@ -616,5 +616,17 @@
         "snack": "Merienda"
       }
     }
+  },
+  "filter": {
+    "where": "Donde",
+    "and": "Y",
+    "or": "O",
+    "addRule": "Añadir regla de filtro",
+    "addGroup": "Añadir grupo de filtros",
+    "turnIntoGroup": "Convertir en grupo",
+    "advanced": {
+      "one": "Filtro avanzado ({count} regla)",
+      "other": "Filtro avanzado ({count} reglas)"
+    }
   }
 }
