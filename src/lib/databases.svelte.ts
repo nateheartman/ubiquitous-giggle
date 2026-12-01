@@ -435,7 +435,16 @@ class Databases {
    * "Archived": a property no database stores, there to filter and sort by.
    * A view leaves archived rows out unless one of its filters asks about it.
    */
-  readonly archived: Property = { id: ARCHIVED, name: t('database.archived'), type: 'checkbox', config: {}, sortKey: '' };
+  readonly archived: Property = {
+    id: ARCHIVED,
+    // Read when shown, so it follows the interface's language.
+    get name() {
+      return t('database.archived');
+    },
+    type: 'checkbox',
+    config: {},
+    sortKey: '',
+  };
 
   /** The properties a view can filter or sort by: those people see, and Archived. */
   filterProps(dbId: string): Property[] {

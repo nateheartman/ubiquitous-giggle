@@ -252,6 +252,8 @@
     "@areas": "chip over the Archives table that shows only archived Areas; one word",
     "resources": "Resources",
     "@resources": "chip over the Archives table that shows everything archived that isn't a project or an Area (pages, tasks, notes, databases); one word",
+    "sortBy": "Sort by {column}",
+    "@sortBy": "tooltip on a column heading of the Archives table, which sorts by it (clicked again, the other way round); {column} is the heading (Name, Type…)",
     "search": "Filter archives",
     "@search": "placeholder of the box that narrows the Archives table by name",
     "columns": {

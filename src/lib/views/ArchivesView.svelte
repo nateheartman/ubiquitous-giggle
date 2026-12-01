@@ -44,6 +44,10 @@
   let chip = $state<Chip>('all');
   let query = $state('');
   let open = $state<Record<string, boolean>>({});
+  /** The column the items are sorted by (what went with each stays under it). */
+  type SortBy = 'name' | 'type' | 'area' | 'archivedOn';
+  let sort = $state<{ by: SortBy; desc: boolean }>({ by: 'archivedOn', desc: true });
+  const collator = fmt.collator({ numeric: true, sensitivity: 'base' });
 
   function kindOf(p: PageMeta): Kind {
     if (p.kind === 'database') return 'database';
@@ -77,8 +81,28 @@
 
   const rows = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    return archived.roots.filter((p) => fits(kindOf(p), chip) && (!q || (p.title || '').toLowerCase().includes(q)));
+    const shown = archived.roots.filter((p) => fits(kindOf(p), chip) && (!q || (p.title || '').toLowerCase().includes(q)));
+    const { by, desc } = sort;
+    const key = (p: PageMeta): string | number => (by === 'archivedOn' ? (p.archivedAt ?? 0) : by === 'type' ? TYPES[kindOf(p)] : by === 'area' ? areaOf(p) : p.title || '');
+    const keyed = shown.map((p) => ({ p, k: key(p) }));
+    keyed.sort((a, b) => {
+      const c = typeof a.k === 'number' && typeof b.k === 'number' ? a.k - b.k : collator.compare(String(a.k), String(b.k));
+      return desc ? -c : c;
+    });
+    return keyed.map((x) => x.p);
   });
+
+  const COLUMNS: { by: SortBy; label: string }[] = [
+    { by: 'name', label: t('pages.archives.columns.name') },
+    { by: 'type', label: t('pages.archives.columns.type') },
+    { by: 'area', label: t('pages.archives.columns.area') },
+    { by: 'archivedOn', label: t('pages.archives.columns.archivedOn') },
+  ];
+
+  /** Sorts by a column; its second click turns the order round. Dates start newest first. */
+  function sortBy(by: SortBy) {
+    sort = sort.by === by ? { by, desc: !sort.desc } : { by, desc: by === 'archivedOn' };
+  }
 
   /** The Area a page is in: its own or its project's (even an archived one, which it went with). */
   function areaOf(p: PageMeta): string {
@@ -164,10 +188,14 @@
     <table class="table">
       <thead>
         <tr>
-          <th>{t('pages.archives.columns.name')}</th>
-          <th>{t('pages.archives.columns.type')}</th>
-          <th>{t('pages.archives.columns.area')}</th>
-          <th>{t('pages.archives.columns.archivedOn')}</th>
+          {#each COLUMNS as col (col.by)}
+            <th aria-sort={sort.by === col.by ? (sort.desc ? 'descending' : 'ascending') : undefined}>
+              <button class="sort" class:on={sort.by === col.by} onclick={() => sortBy(col.by)} data-tip={t('pages.archives.sortBy', { column: col.label })}>
+                {col.label}
+                {#if sort.by === col.by}<Icon name={sort.desc ? 'arrow-down' : 'arrow-up'} size={11} stroke={2.4} />{/if}
+              </button>
+            </th>
+          {/each}
           <th>{t('pages.archives.columns.location')}</th>
           <th><span class="sr-only">{t('pages.archives.columns.actions')}</span></th>
         </tr>
@@ -213,6 +241,23 @@
     color: var(--text-3);
     border-bottom: 1px solid var(--separator);
     white-space: nowrap;
+  }
+  .sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: -2px -4px;
+    padding: 2px 4px;
+    border-radius: var(--r-sm);
+    font: inherit;
+    color: inherit;
+  }
+  .sort:hover {
+    background: var(--fill);
+    color: var(--text-2);
+  }
+  .sort.on {
+    color: var(--text-2);
   }
   td {
     padding: 4px 8px;

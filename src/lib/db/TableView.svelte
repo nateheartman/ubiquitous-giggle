@@ -16,6 +16,7 @@
   import CellEditor, { type Move } from './CellEditor.svelte';
   import PropertyMenu from './PropertyMenu.svelte';
   import { databases, type CellSet } from '../databases.svelte';
+  import { builtins } from '../builtins.svelte';
   import { useViewScope } from './view-scope.svelte';
   import { colorVar } from '../colors';
   import { store } from '../store.svelte';
@@ -575,6 +576,15 @@
     picked = picked.size === flat.length ? new Set() : new Set(flat.map((r) => r.id));
   }
 
+  /** Picked rows can be archived unless one is (or holds) a built-in. */
+  const canArchive = $derived(pickedRows.every((r) => !builtins.holdsBuiltin(r.id)));
+
+  async function archivePicked() {
+    const ids = pickedRows.map((r) => r.id);
+    picked = new Set();
+    await store.archive(ids);
+  }
+
   async function deletePicked() {
     const ids = pickedRows.map((r) => r.id);
     picked = new Set();
@@ -867,6 +877,7 @@
       <span class="count">{t('dbTable.selection.count', { count: picked.size })}</span>
       <button class="btn small raised" onclick={bulkEdit}><Icon name="pencil" size={13} /> {t('dbTable.selection.setProperty')}</button>
       <button class="btn small raised" onclick={() => void databases.duplicateRows(pickedRows.map((r) => r.id)).then(() => (picked = new Set()))}><Icon name="copy" size={13} /> {t('common.actions.duplicate')}</button>
+      {#if canArchive}<button class="btn small raised" onclick={archivePicked}><Icon name="archive" size={13} /> {t('pages.menu.archive')}</button>{/if}
       <button class="btn small raised destructive" onclick={deletePicked}><Icon name="trash" size={13} /> {t('common.actions.delete')}</button>
       <button class="icon-btn" onclick={() => (picked = new Set())} aria-label={t('dbTable.selection.clear')}><Icon name="x" size={14} /></button>
     </div>

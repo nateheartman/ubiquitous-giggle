@@ -694,6 +694,17 @@ class Store {
     }
   }
 
+  /** Archives pages, saying so with a way to undo it. */
+  async archive(ids: string[]) {
+    if (!ids.length) return;
+    const title = this.byId.get(ids[0])?.title || t('common.untitled');
+    for (const id of ids) await this.setArchived(id, true);
+    ui.toast(t('app.archived', { count: ids.length, title }), {
+      label: t('common.actions.undo'),
+      run: () => void Promise.all(ids.map((id) => this.setArchived(id, false))),
+    });
+  }
+
   toggleFavorite(id: string) {
     const page = this.byId.get(id);
     if (page) this.update(id, { favorite: !page.favorite }, { immediate: true });

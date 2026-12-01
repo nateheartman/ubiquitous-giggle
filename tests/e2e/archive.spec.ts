@@ -2,264 +2,236 @@
 // (the sidebar, search, database views; Home and Calendar once they read the
 // built-ins) until it's restored from the Archives table. Archiving a project
 // takes its tasks with it.
-import type { Page } from "@playwright/test";
-import { test, expect, open } from "./fixtures";
+import type { Page } from '@playwright/test';
+import { test, expect, open } from './fixtures';
 
-const tree = (page: Page, name: string) =>
-  page.locator("[role=tree][aria-label=Pages] .row", { hasText: name });
-const title = (page: Page) => page.locator(".scroller h1.title");
-const rowOf = (page: Page, name: string) =>
-  page.locator(".tr", { hasText: name });
-const colOf = async (page: Page, name: string) =>
-  (await page.locator(".head .th").allTextContents()).findIndex((t) =>
-    t.trim().startsWith(name),
-  );
-const cellOf = async (page: Page, row: string, col: string) =>
-  rowOf(page, row).locator(`.td[data-c="${await colOf(page, col)}"]`);
-const archives = (page: Page) => page.getByTestId("archives-view");
-const archived = (page: Page, name: string) =>
-  archives(page).locator(".a-item", { hasText: name });
+const tree = (page: Page, name: string) => page.locator('[role=tree][aria-label=Pages] .row', { hasText: name });
+const title = (page: Page) => page.locator('.scroller h1.title');
+const rowOf = (page: Page, name: string) => page.locator('.tr', { hasText: name });
+const colOf = async (page: Page, name: string) => (await page.locator('.head .th').allTextContents()).findIndex((t) => t.trim().startsWith(name));
+const cellOf = async (page: Page, row: string, col: string) => rowOf(page, row).locator(`.td[data-c="${await colOf(page, col)}"]`);
+const archives = (page: Page) => page.getByTestId('archives-view');
+const archived = (page: Page, name: string) => archives(page).locator('.a-item', { hasText: name });
+/** The names of the Archives table's items, top to bottom. */
+const archivedNames = (page: Page) => archives(page).locator('.a-item .title').allTextContents();
 
 const invoke = <T>(p: Page, cmd: string, args: object = {}) =>
-  p.evaluate(
-    ([cmd, args]) =>
-      (window as any).__TAURI_INTERNALS__.invoke(cmd, args) as Promise<T>,
-    [cmd, args] as const,
-  );
+  p.evaluate(([cmd, args]) => (window as any).__TAURI_INTERNALS__.invoke(cmd, args) as Promise<T>, [cmd, args] as const);
 
 /** Opens a built-in database from the sidebar's Databases. */
-async function openDatabase(page: Page, name: "Projects" | "Tasks") {
-  await page.locator(".sidebar .db-row", { hasText: name }).click();
+async function openDatabase(page: Page, name: 'Projects' | 'Tasks') {
+  await page.locator('.sidebar .db-row', { hasText: name }).click();
   await expect(title(page)).toHaveText(name);
 }
 
 /** Opens the Tasks view that lists every open task. */
 async function openTasks(page: Page) {
-  await openDatabase(page, "Tasks");
+  await openDatabase(page, 'Tasks');
   await page.click('.tab:has-text("By due date")');
-  await expect(page.locator(".grid")).toBeVisible();
+  await expect(page.locator('.grid')).toBeVisible();
 }
 
 /** Adds a row to the open table, named `name`. */
 async function addRow(page: Page, name: string) {
-  await page.click("button.new");
+  await page.click('button.new');
   await page.waitForTimeout(300);
   await page.keyboard.type(name);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press('Enter');
   await expect(rowOf(page, name)).toHaveCount(1);
 }
 
 /** Runs a Go To command from the search palette. */
 async function goTo(page: Page, command: string) {
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press('Control+k');
   await page.keyboard.type(command);
-  await page.locator(".hit", { hasText: command }).first().click();
+  await page.locator('.hit', { hasText: command }).first().click();
+}
+
+/** Archives a page from its row in the sidebar's tree. */
+async function archiveInTree(page: Page, name: string) {
+  await tree(page, name).first().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Archive' }).click();
+  await expect(tree(page, name)).toHaveCount(0);
 }
 
 /** A project "Launch" with a task "Write brief" in it, due today. */
 async function setUp(page: Page) {
-  await openDatabase(page, "Projects");
-  await addRow(page, "Launch");
+  await openDatabase(page, 'Projects');
+  await addRow(page, 'Launch');
   await openTasks(page);
-  await addRow(page, "Write brief");
-  await (await cellOf(page, "Write brief", "Project")).click();
-  await page.locator(".db-pop").getByText("Launch", { exact: true }).click();
-  await page.keyboard.press("Escape");
-  await expect(await cellOf(page, "Write brief", "Project")).toContainText(
-    "Launch",
-  );
+  await addRow(page, 'Write brief');
+  await (await cellOf(page, 'Write brief', 'Project')).click();
+  await page.locator('.db-pop').getByText('Launch', { exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(await cellOf(page, 'Write brief', 'Project')).toContainText('Launch');
   // Due today, set the way the app stores it.
-  const find = async () =>
-    (await invoke<{ id: string; title: string }[]>(page, "list_pages")).find(
-      (p) => p.title === "Write brief",
-    );
-  await expect.poll(find, { message: "the title is saved" }).toBeTruthy();
+  const find = async () => (await invoke<{ id: string; title: string }[]>(page, 'list_pages')).find((p) => p.title === 'Write brief');
+  await expect.poll(find, { message: 'the title is saved' }).toBeTruthy();
   const task = (await find())!;
   const today = await page.evaluate(() => {
     const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   });
-  await invoke(page, "update_rows", {
-    changes: [{ id: task.id, cells: { due: { start: today } } }],
-  });
+  await invoke(page, 'update_rows', { changes: [{ id: task.id, cells: { due: { start: today } } }] });
   await page.reload();
-  await page.locator(".sidebar").waitFor();
+  await page.locator('.sidebar').waitFor();
 }
 
 /** Archives the project "Launch" from its page's menu. */
 async function archiveLaunch(page: Page) {
-  await openDatabase(page, "Projects");
-  await rowOf(page, "Launch").hover();
-  await rowOf(page, "Launch")
-    .locator('.open[data-tip="Open as a page"]')
-    .click();
-  await expect(title(page)).toHaveText("Launch");
+  await openDatabase(page, 'Projects');
+  await rowOf(page, 'Launch').hover();
+  await rowOf(page, 'Launch').locator('.open[data-tip="Open as a page"]').click();
+  await expect(title(page)).toHaveText('Launch');
   await page.locator('.titlebar .icon-btn[data-tip="More"]').click();
-  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await page.getByRole('menuitem', { name: 'Archive' }).click();
 }
 
-test("archiving a project hides its tasks, and Archives brings them back (Review Focus 3)", async ({
-  page,
-}) => {
+test('archiving a project hides its tasks, and Archives brings them back (Review Focus 3)', async ({ page }) => {
   await open(page);
   await setUp(page);
   await openTasks(page);
-  await expect(rowOf(page, "Write brief")).toHaveCount(1);
+  await expect(rowOf(page, 'Write brief')).toHaveCount(1);
 
   await archiveLaunch(page);
 
-  await test.step("the task is gone from the Tasks views", async () => {
+  await test.step('the task is gone from the Tasks views', async () => {
     await openTasks(page);
-    await expect(rowOf(page, "Write brief")).toHaveCount(0);
+    await expect(rowOf(page, 'Write brief')).toHaveCount(0);
     await page.click('.tab:has-text("Board")');
-    await expect(page.locator(".card", { hasText: "Write brief" })).toHaveCount(
-      0,
-    );
+    await expect(page.locator('.card', { hasText: 'Write brief' })).toHaveCount(0);
   });
 
-  await test.step("and the project from the Projects view", async () => {
-    await openDatabase(page, "Projects");
-    await expect(rowOf(page, "Launch")).toHaveCount(0);
+  await test.step('and the project from the Projects view', async () => {
+    await openDatabase(page, 'Projects');
+    await expect(rowOf(page, 'Launch')).toHaveCount(0);
   });
 
-  await test.step("a filter on Archived shows them again", async () => {
+  await test.step('a filter on Archived shows them again', async () => {
     await openTasks(page);
     await page.click('.tools .icon-btn[aria-label="Filter"]');
-    await page.click(".db-pop .add");
-    const rule = page.locator(".db-pop .rule").last();
-    await rule.locator("select").first().selectOption({ label: "Archived" });
-    await page.keyboard.press("Escape");
-    await expect(rowOf(page, "Write brief")).toHaveCount(1);
+    await page.click('.db-pop .add');
+    const rule = page.locator('.db-pop .rule').last();
+    await rule.locator('select').first().selectOption({ label: 'Archived' });
+    await page.keyboard.press('Escape');
+    await expect(rowOf(page, 'Write brief')).toHaveCount(1);
     // Take the filter off again.
     await page.click('.tools .icon-btn[aria-label="Filter"]');
-    await page.locator(".db-pop .rule").last().locator(".more").click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
-    await page.keyboard.press("Escape");
-    await expect(rowOf(page, "Write brief")).toHaveCount(0);
+    await page.locator('.db-pop .rule').last().locator('.more').click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.keyboard.press('Escape');
+    await expect(rowOf(page, 'Write brief')).toHaveCount(0);
   });
 
-  await test.step("Archives lists the project under Projects, with its task under it", async () => {
-    await goTo(page, "Archives");
+  await test.step('Archives lists the project under Projects, with its task under it', async () => {
+    await goTo(page, 'Archives');
     await expect(archives(page)).toBeVisible();
-    await archives(page)
-      .getByRole("radio", { name: "Projects", exact: true })
-      .click();
-    await expect(archived(page, "Launch")).toHaveCount(1);
-    await expect(archived(page, "Launch")).toContainText("Project");
-    await expect(
-      archived(page, "Write brief"),
-      "collapsed under its project",
-    ).toHaveCount(0);
-    await archived(page, "Launch")
-      .getByRole("button", { name: "Show what’s in it" })
-      .click();
-    await expect(archived(page, "Write brief")).toContainText("Task");
-    await archives(page)
-      .getByRole("radio", { name: "Areas", exact: true })
-      .click();
-    await expect(archived(page, "Launch")).toHaveCount(0);
+    await archives(page).getByRole('radio', { name: 'Projects', exact: true }).click();
+    await expect(archived(page, 'Launch')).toHaveCount(1);
+    await expect(archived(page, 'Launch')).toContainText('Project');
+    await expect(archived(page, 'Write brief'), 'collapsed under its project').toHaveCount(0);
+    await archived(page, 'Launch').getByRole('button', { name: 'Show what’s in it' }).click();
+    await expect(archived(page, 'Write brief')).toContainText('Task');
+    await archives(page).getByRole('radio', { name: 'Areas', exact: true }).click();
+    await expect(archived(page, 'Launch')).toHaveCount(0);
   });
 
-  await test.step("Restore brings the task back", async () => {
-    await archives(page)
-      .getByRole("radio", { name: "All", exact: true })
-      .click();
-    await archived(page, "Launch")
-      .getByRole("button", { name: "Restore" })
-      .click();
-    await expect(archived(page, "Launch")).toHaveCount(0);
-    await expect(archives(page).getByText("Nothing is archived")).toBeVisible();
+  await test.step('Restore brings the task back', async () => {
+    await archives(page).getByRole('radio', { name: 'All', exact: true }).click();
+    await archived(page, 'Launch').getByRole('button', { name: 'Restore' }).click();
+    await expect(archived(page, 'Launch')).toHaveCount(0);
+    await expect(archives(page).getByText('Nothing is archived')).toBeVisible();
     await openTasks(page);
-    await expect(rowOf(page, "Write brief")).toHaveCount(1);
+    await expect(rowOf(page, 'Write brief')).toHaveCount(1);
   });
 });
 
 // Home and Calendar read the built-in Tasks from Task 13 on.
-test.fixme("an archived project’s task leaves Home “Due soon” and the Calendar (Review Focus 3)", async ({
-  page,
-}) => {
+test.fixme('an archived project’s task leaves Home “Due soon” and the Calendar (Review Focus 3)', async ({ page }) => {
   await open(page);
   await setUp(page);
-  const dueSoon = page.locator("section", {
-    has: page.locator(".group-title", { hasText: "Due soon" }),
-  });
-  const todayCell = page.locator(".cell", { has: page.locator(".num.today") });
+  const dueSoon = page.locator('section', { has: page.locator('.group-title', { hasText: 'Due soon' }) });
+  const todayCell = page.locator('.cell', { has: page.locator('.num.today') });
 
-  await page.keyboard.press("Control+1");
-  await expect(dueSoon).toContainText("Write brief");
-  await page.keyboard.press("Control+3");
-  await expect(todayCell).toContainText("Write brief");
+  await page.keyboard.press('Control+1');
+  await expect(dueSoon).toContainText('Write brief');
+  await page.keyboard.press('Control+3');
+  await expect(todayCell).toContainText('Write brief');
 
   await archiveLaunch(page);
 
-  await page.keyboard.press("Control+1");
-  await expect(dueSoon).not.toContainText("Write brief");
-  await page.keyboard.press("Control+3");
-  await expect(todayCell).not.toContainText("Write brief");
+  await page.keyboard.press('Control+1');
+  await expect(dueSoon).not.toContainText('Write brief');
+  await page.keyboard.press('Control+3');
+  await expect(todayCell).not.toContainText('Write brief');
 });
 
-test("archiving a page hides the pages under it from the sidebar and search", async ({
-  page,
-}) => {
+test('archiving a page hides the pages under it from the sidebar and search', async ({ page }) => {
   await open(page);
-  await tree(page, "Biology").first().locator(".chev").click();
-  await expect(tree(page, "Cell vocabulary")).toHaveCount(1);
+  await tree(page, 'Biology').first().locator('.chev').click();
+  await expect(tree(page, 'Cell vocabulary')).toHaveCount(1);
 
-  await tree(page, "Biology").first().click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Archive" }).click();
-  await expect(tree(page, "Biology")).toHaveCount(0);
-  await expect(tree(page, "Cell vocabulary")).toHaveCount(0);
+  await archiveInTree(page, 'Biology');
+  await expect(tree(page, 'Cell vocabulary')).toHaveCount(0);
 
-  await page.keyboard.press("Control+k");
-  await page.keyboard.type("Cell vocabulary");
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('Cell vocabulary');
+  // The search runs a moment after typing stops, and finds nothing to show.
   await page.waitForTimeout(400);
-  await expect(
-    page.locator(".hit-title", { hasText: /^Cell vocabulary$/ }),
-  ).toHaveCount(0);
-  await expect(
-    page.locator(".hit-title", { hasText: /^New page/ }),
-    "the search ran",
-  ).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".hit")).toHaveCount(0);
+  await expect(page.locator('.hit-title', { hasText: /^New page/ }), 'the search ran').toHaveCount(1);
+  await expect(page.locator('.hit-title', { hasText: /^Cell vocabulary$/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hit')).toHaveCount(0);
 
-  await test.step("in Archives the page is listed, and the one under it only when opened", async () => {
-    await goTo(page, "Archives");
-    await expect(archived(page, "Biology")).toContainText("Page");
-    await expect(archived(page, "Cell vocabulary")).toHaveCount(0);
-    await archived(page, "Biology")
-      .getByRole("button", { name: "Show what’s in it" })
-      .click();
-    await expect(archived(page, "Cell vocabulary")).toContainText("Biology");
-    await archived(page, "Biology")
-      .getByRole("button", { name: "Restore" })
-      .click();
-    await expect(tree(page, "Biology")).toHaveCount(1);
+  await test.step('in Archives the page is listed, and the one under it only when opened', async () => {
+    await goTo(page, 'Archives');
+    await expect(archived(page, 'Biology')).toContainText('Page');
+    await expect(archived(page, 'Cell vocabulary')).toHaveCount(0);
+    await archived(page, 'Biology').getByRole('button', { name: 'Show what’s in it' }).click();
+    await expect(archived(page, 'Cell vocabulary')).toContainText('Biology');
+  });
+
+  await test.step('sorting by a column keeps what went with an item under it', async () => {
+    await archiveInTree(page, 'Study plan');
+    await goTo(page, 'Archives');
+    const name = archives(page).getByRole('button', { name: 'Name', exact: true });
+    await name.click();
+    await expect.poll(() => archivedNames(page)).toEqual(['Biology', 'Cell vocabulary', 'Study plan']);
+    await expect(archives(page).locator('th[aria-sort=ascending]')).toHaveText('Name');
+    await name.click();
+    await expect.poll(() => archivedNames(page)).toEqual(['Study plan', 'Biology', 'Cell vocabulary']);
+  });
+
+  await test.step('Restore brings it back', async () => {
+    await archived(page, 'Biology').getByRole('button', { name: 'Restore' }).click();
+    await expect(tree(page, 'Biology')).toHaveCount(1);
   });
 });
 
-test("the built-in databases have no Archive item; a database of your own does", async ({
-  page,
-}) => {
+test('rows picked in a table can be archived together', async ({ page }) => {
   await open(page);
-  await page
-    .locator(".sidebar .db-row", { hasText: "Tasks" })
-    .click({ button: "right" });
-  await expect(
-    page
-      .getByRole("menuitem", { name: "Move to trash" })
-      .or(page.getByRole("menuitem", { name: "Duplicate" }))
-      .first(),
-  ).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Archive" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await openTasks(page);
+  await addRow(page, 'Old chore');
+  await rowOf(page, 'Old chore').hover();
+  await rowOf(page, 'Old chore').locator('.pick').click();
+  await page.locator('.bulk').getByRole('button', { name: 'Archive' }).click();
+  await expect(rowOf(page, 'Old chore')).toHaveCount(0);
+  await expect(page.locator('.toast', { hasText: 'Archived “Old chore”' })).toBeVisible();
 
-  await page
-    .locator(".sidebar .db-row", { hasText: "Reading list" })
-    .click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Archive" }).click();
-  await expect(
-    page.locator(".sidebar .db-row", { hasText: "Reading list" }),
-  ).toHaveCount(0);
+  await goTo(page, 'Archives');
+  await expect(archived(page, 'Old chore')).toContainText('Task');
+  await expect(archived(page, 'Old chore')).toContainText('Tasks');
+});
+
+test('the built-in databases have no Archive item; a database of your own does', async ({ page }) => {
+  await open(page);
+  await page.locator('.sidebar .db-row', { hasText: 'Tasks' }).click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Move to trash' }).or(page.getByRole('menuitem', { name: 'Duplicate' })).first()).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Archive' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
+
+  await page.locator('.sidebar .db-row', { hasText: 'Reading list' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Archive' }).click();
+  await expect(page.locator('.sidebar .db-row', { hasText: 'Reading list' })).toHaveCount(0);
 });

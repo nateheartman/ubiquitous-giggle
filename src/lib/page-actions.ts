@@ -123,7 +123,7 @@ export function archiveItems(id: string): MenuItem[] {
   if (!page || builtins.holdsBuiltin(id)) return [];
   return page.archivedAt
     ? [{ label: t('pages.menu.restore'), icon: 'restore', action: () => void store.setArchived(id, false) }]
-    : [{ label: t('pages.menu.archive'), icon: 'archive', action: () => void store.setArchived(id, true) }];
+    : [{ label: t('pages.menu.archive'), icon: 'archive', action: () => void store.archive([id]) }];
 }
 
 /** A database's menu: no sub-pages or document exports, but CSV. */
