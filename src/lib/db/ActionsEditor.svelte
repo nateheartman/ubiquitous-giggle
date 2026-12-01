@@ -29,7 +29,7 @@
     button?: boolean;
   } = $props();
 
-  const settable = $derived(databases.props(dbId).filter((p) => ACTION_TYPES.has(p.type)));
+  const settable = $derived(databases.visibleProps(dbId).filter((p) => ACTION_TYPES.has(p.type)));
 
   function update(i: number, a: DbAction) {
     onchange(actions.map((x, j) => (j === i ? a : x)));
@@ -100,7 +100,7 @@
 
   const otherDbs = $derived(databases.list);
   /** Relations in database `db` that point back to this one (to link the new row). */
-  const linksIn = (db: string) => databases.props(db).filter((p) => p.type === 'relation' && p.config.database === dbId);
+  const linksIn = (db: string) => databases.visibleProps(db).filter((p) => p.type === 'relation' && p.config.database === dbId);
 </script>
 
 <!-- A word between a line's menus ("to", "in"), drawn quieter than they are. -->

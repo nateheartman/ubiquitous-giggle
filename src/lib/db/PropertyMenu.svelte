@@ -152,9 +152,9 @@
   // ------------------------------------------------- relation and rollup
 
   const otherDbs = $derived(databases.list);
-  const relations = $derived(databases.props(dbId).filter((p) => p.type === 'relation'));
+  const relations = $derived(databases.visibleProps(dbId).filter((p) => p.type === 'relation'));
   const rollupRel = $derived(databases.prop(dbId, prop.config.relation));
-  const rollupTargets = $derived(rollupRel?.config.database ? databases.props(rollupRel.config.database) : []);
+  const rollupTargets = $derived(rollupRel?.config.database ? databases.visibleProps(rollupRel.config.database) : []);
   const twin = $derived(prop.config.database && prop.config.back ? databases.prop(prop.config.database, prop.config.back) : undefined);
 
   function chooseDatabase(id: string) {

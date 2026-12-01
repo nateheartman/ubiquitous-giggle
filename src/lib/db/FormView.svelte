@@ -108,7 +108,7 @@
     patch({ fields: list });
   }
 
-  const unused = $derived(databases.props(dbId).filter((p) => FORM_TYPES.has(p.type) && !form.fields.some((f) => f.prop === p.id)));
+  const unused = $derived(databases.visibleProps(dbId).filter((p) => FORM_TYPES.has(p.type) && !form.fields.some((f) => f.prop === p.id)));
 
   function addQuestion(e: MouseEvent) {
     ui.openMenuAt(

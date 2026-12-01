@@ -30,7 +30,7 @@
     { type: 'form', icon: 'form', hint: 'dbTable.layoutHint.form' },
   ];
 
-  const allProps = $derived(databases.props(dbId));
+  const allProps = $derived(databases.visibleProps(dbId));
   const subs = $derived(databases.subItems(dbId));
   const templates = $derived(databases.templatesOf(dbId));
   const c = $derived(view.config);

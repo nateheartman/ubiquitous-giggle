@@ -33,7 +33,7 @@
   } = $props();
 
   const triggerDb = $derived(scheduled ? null : dbId);
-  const settable = $derived(databases.props(dbId).filter((p) => AUTO_SET_TYPES.has(p.type)));
+  const settable = $derived(databases.visibleProps(dbId).filter((p) => AUTO_SET_TYPES.has(p.type)));
 
   const KINDS: { type: DbAction['type']; key: TextKey; icon: string }[] = [
     { type: 'set', key: 'automate.action.set', icon: 'pencil' },
@@ -189,7 +189,7 @@
                 aria-label={t('automate.ui.variableValue')}
               >
                 {#if triggerDb}
-                  {#each databases.props(dbId).filter((p) => p.type !== 'button') as p (p.id)}<option value={`p:prop("${p.name}")`}>{t('automate.ui.triggerPageProperty', { property: p.name })}</option>{/each}
+                  {#each databases.visibleProps(dbId).filter((p) => p.type !== 'button') as p (p.id)}<option value={`p:prop("${p.name}")`}>{t('automate.ui.triggerPageProperty', { property: p.name })}</option>{/each}
                 {/if}
                 <option value="query">{t('automate.ui.pagesFound')}</option>
                 <option value="formula">{t('automate.ui.formulaValue')}</option>

@@ -92,6 +92,7 @@ const CHANGE_TYPE: Record<Exclude<PropertyType, 'title'>, { undone: Key; redone:
   email: { undone: 'database.history.changeType.email.undone', redone: 'database.history.changeType.email.redone' },
   phone: { undone: 'database.history.changeType.phone.undone', redone: 'database.history.changeType.phone.redone' },
   course: { undone: 'database.history.changeType.course.undone', redone: 'database.history.changeType.course.redone' },
+  area: { undone: 'database.history.changeType.area.undone', redone: 'database.history.changeType.area.redone' },
   tags: { undone: 'database.history.changeType.tags.undone', redone: 'database.history.changeType.tags.redone' },
   files: { undone: 'database.history.changeType.files.undone', redone: 'database.history.changeType.files.redone' },
   relation: { undone: 'database.history.changeType.relation.undone', redone: 'database.history.changeType.relation.redone' },
@@ -422,6 +423,12 @@ class Databases {
     return this.schemas[dbId]?.properties ?? [];
   }
 
+  /** The properties people see and pick from: all but the system ones (kept for an outside calendar or task list). */
+  visibleProps(dbId: string): Property[] {
+    const list = this.props(dbId);
+    return list.some((p) => p.config.system) ? list.filter((p) => !p.config.system) : list;
+  }
+
   prop(dbId: string, propId: string | undefined | null): Property | undefined {
     if (!propId) return undefined;
     const plain = this.#copies?.get(dbId);
@@ -472,6 +479,11 @@ class Databases {
     if (this.#quiet) return store.untracked.get(id);
     const db = this.rows[id]?.dbId;
     return (db ? store.under(db, stamps) : store.byId).get(id);
+  }
+
+  /** Changes so far to a database's values (reading it follows them). */
+  version(dbId: string): number {
+    return this.#version[dbId] ?? 0;
   }
 
   /** Tells everything showing a database's values that they changed. */
@@ -527,6 +539,9 @@ class Databases {
         return typeof c === 'string' && option(p, c) ? c : null;
       case 'course':
         return typeof c === 'string' && planner.courseById.has(c) ? c : null;
+      case 'area':
+        // The page's own, not a cell (an inherited Area isn't read here yet).
+        return page?.areaId ?? null;
       case 'multiSelect':
         return asList(c).filter((id) => option(p, id));
       case 'files':
@@ -881,7 +896,7 @@ class Databases {
     let rows = this.rowsOf(dbId);
     if (search.trim()) {
       const hidden = new Set(c.hidden ?? []);
-      const searched = this.props(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
+      const searched = this.visibleProps(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
       rows = searchRows(rows, search, searched, ctx, this.#haystack(dbId, searched));
     }
     rows = filterRows(rows, viewTree(c), map, ctx, prefs.weekStart === 0);
@@ -917,7 +932,7 @@ class Databases {
     const SEARCHED = new Set<PropertyType>(['text', 'select', 'multiSelect', 'status', 'url', 'email', 'phone', 'course', 'tags', 'number', 'date', 'relation']);
     const out: { row: DbRow; prop: Property; text: string }[] = [];
     for (const d of this.list) {
-      const props = this.props(d.id).filter((p) => SEARCHED.has(p.type));
+      const props = this.visibleProps(d.id).filter((p) => SEARCHED.has(p.type));
       const texts = this.#valueTexts(d.id, props);
       for (const row of this.rowsOf(d.id)) {
         const [shown, lower] = texts(row);
@@ -2158,7 +2173,7 @@ class Databases {
     const heading: JNode = { type: 'paragraph', content: [{ type: 'text', text: title, marks: [{ type: 'bold' }] }] };
     if (!view) return [heading];
     const hidden = new Set(view.config.hidden ?? []);
-    const cols = this.props(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
+    const cols = this.visibleProps(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
     const { rows } = this.query(dbId, view);
     const cell = (type: string, text: string): JNode => ({ type, content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }] });
     return [
@@ -2179,7 +2194,7 @@ class Databases {
     const view = this.view(dbId, viewId);
     if (!view) return;
     const hidden = new Set(view.config.hidden ?? []);
-    const props = this.props(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
+    const props = this.visibleProps(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
     const { rows } = this.query(dbId, view);
     const title = store.byId.get(dbId)?.title || t('common.untitled');
     try {
@@ -2193,13 +2208,13 @@ class Databases {
 
   /** Every row and property of a database as CSV, for the workspace export. */
   csv(dbId: string): string {
-    return this.#csv(this.props(dbId).filter((p) => p.type !== 'button'), this.rowsOf(dbId));
+    return this.#csv(this.visibleProps(dbId).filter((p) => p.type !== 'button'), this.rowsOf(dbId));
   }
 
   /** A row's values by property name, as written in a CSV (empty ones left
    *  out), for the workspace export. */
   fields(row: DbRow): [string, string][] {
-    return this.props(row.dbId)
+    return this.visibleProps(row.dbId)
       .filter((p) => p.type !== 'title' && p.type !== 'button')
       .map((p): [string, string] => [p.name, this.#csvText(row, p)])
       .filter(([, v]) => v !== '');

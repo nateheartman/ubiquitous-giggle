@@ -24,7 +24,7 @@
     addLabel: string;
   } = $props();
 
-  const settable = $derived(databases.props(db).filter((p) => AUTO_SET_TYPES.has(p.type)));
+  const settable = $derived(databases.visibleProps(db).filter((p) => AUTO_SET_TYPES.has(p.type)));
   const free = $derived(settable.filter((p) => !cells.some((c) => c.prop === p.id)));
 
   function update(i: number, c: CellAction) {

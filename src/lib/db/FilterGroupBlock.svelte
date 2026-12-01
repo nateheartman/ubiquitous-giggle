@@ -37,7 +37,7 @@
   } = $props();
   const scope = useViewScope();
 
-  const allProps = $derived(databases.props(dbId).filter((p) => p.type !== 'button'));
+  const allProps = $derived(databases.visibleProps(dbId).filter((p) => p.type !== 'button'));
 
   function setItems(items: FilterNode[]) {
     onchange({ ...group, items });

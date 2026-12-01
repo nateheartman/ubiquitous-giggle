@@ -560,6 +560,12 @@
         "redone": "Redid changing “{name}” to Course",
         "@redone": "toast after redoing turning a property into a Course property (school courses); {name} is the property's name"
       },
+      "area": {
+        "undone": "Undid changing “{name}” to Area",
+        "@undone": "toast after undoing turning a property into an Area property (which Area a page is in); {name} is the property's name",
+        "redone": "Redid changing “{name}” to Area",
+        "@redone": "toast after redoing turning a property into an Area property (which Area a page is in); {name} is the property's name"
+      },
       "tags": {
         "undone": "Undid changing “{name}” to Tags",
         "@undone": "toast after undoing turning a property into a Tags property; {name} is the property's name",

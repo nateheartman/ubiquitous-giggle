@@ -39,9 +39,10 @@ function localFields(page: PageMeta, patch: PagePatch): Partial<PageMeta> | null
 
 /**
  * Fields that decide which lists a page is in and where (the tree, the
- * trash, favorites, databases, tags), as opposed to what it shows.
+ * trash, favorites, databases, tags, Areas, the archive), as opposed to what
+ * it shows.
  */
-const PLACE_FIELDS = new Set<keyof PageMeta>(['parentId', 'position', 'deletedAt', 'kind', 'favorite', 'tags']);
+const PLACE_FIELDS = new Set<keyof PageMeta>(['parentId', 'position', 'deletedAt', 'kind', 'favorite', 'tags', 'areaId', 'archivedAt']);
 
 class Store {
   /**
@@ -641,6 +642,26 @@ class Store {
     try {
       await api.deletePage(id);
       await this.refresh();
+    } catch (e) {
+      ui.error(e);
+    }
+  }
+
+  /** Puts a page in an Area (a row of Areas), or takes it out with null. */
+  async setArea(id: string, areaId: string | null) {
+    try {
+      const at = await api.setPageArea(id, areaId);
+      this.editOne(id, { areaId, updatedAt: at });
+    } catch (e) {
+      ui.error(e);
+    }
+  }
+
+  /** Archives a page (hiding what's under it too) or brings it back. */
+  async setArchived(id: string, archived: boolean) {
+    try {
+      const at = await api.setPageArchived(id, archived);
+      this.editOne(id, { archivedAt: archived ? at : null });
     } catch (e) {
       ui.error(e);
     }

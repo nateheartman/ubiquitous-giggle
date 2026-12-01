@@ -21,7 +21,7 @@
 
   const row = $derived(databases.rows[rowId]);
   const dbId = $derived(row?.dbId ?? '');
-  const rowProps = $derived(databases.props(dbId).filter((p) => p.type !== 'title'));
+  const rowProps = $derived(databases.visibleProps(dbId).filter((p) => p.type !== 'title'));
   let editing = $state<{ prop: Property; el: Element } | null>(null);
   let menuFor = $state<{ prop: Property; el: Element } | null>(null);
   let adding = $state<Element | null>(null);

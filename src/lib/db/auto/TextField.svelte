@@ -35,7 +35,7 @@
   let menu = $state<'mention' | 'formula' | null>(null);
   let formula = $state('');
 
-  const fields = $derived(triggerDb ? databases.props(triggerDb).filter((p) => p.type !== 'button') : []);
+  const fields = $derived(triggerDb ? databases.visibleProps(triggerDb).filter((p) => p.type !== 'button') : []);
 
   /** Puts `text` at the cursor (or the end), `back` characters before its end. */
   function insert(text: string) {

@@ -55,7 +55,7 @@
   };
 
   const c = $derived(view.config);
-  const columns = $derived(databases.props(dbId).filter((p) => p.type === 'title' || !(c.hidden ?? []).includes(p.id)));
+  const columns = $derived(databases.visibleProps(dbId).filter((p) => p.type === 'title' || !(c.hidden ?? []).includes(p.id)));
   const widthOf = (p: Property) => c.widths?.[p.id] ?? WIDTH[p.type] ?? 180;
   let resizing = $state<{ id: string; w: number } | null>(null);
   const width = (p: Property) => (resizing?.id === p.id ? resizing.w : widthOf(p));
@@ -69,7 +69,7 @@
 
   const pinned = $derived.by(() =>
     planFreeze({
-      propIds: databases.props(dbId).map((p) => p.id),
+      propIds: databases.visibleProps(dbId).map((p) => p.id),
       columns: columns.map((p) => ({ id: p.id, width: width(p) })),
       freezeThrough: c.freezeThrough,
       viewport: viewportW,
@@ -102,7 +102,7 @@
   /** The same geometry the strip uses, asked for one candidate boundary. */
   function freezeCheckFor(propId: string) {
     return freezeEligibility({
-      propIds: databases.props(dbId).map((p) => p.id),
+      propIds: databases.visibleProps(dbId).map((p) => p.id),
       columns: columns.map((p) => ({ id: p.id, width: width(p) })),
       freezeThrough: propId,
       viewport: viewportW,
@@ -586,7 +586,7 @@
     ui.openMenuAt(
       target,
       databases
-        .props(dbId)
+        .visibleProps(dbId)
         .filter((p) => EDITABLE.has(p.type) && p.type !== 'title')
         .map((p) => ({
           label: p.name,

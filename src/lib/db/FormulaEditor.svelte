@@ -36,7 +36,7 @@
   let pick = $state(0);
   let hovered = $state<{ name: string; sig: string; doc: string; example?: string } | null>(null);
 
-  const others = $derived(databases.props(dbId).filter((p) => p.id !== prop.id));
+  const others = $derived(databases.visibleProps(dbId).filter((p) => p.id !== prop.id));
   const rows = $derived(databases.rowsOf(dbId));
   let sampleIndex = $state(0);
   const sample = $derived(rows[sampleIndex] ?? rows[0]);
@@ -183,7 +183,7 @@
       const relatedDb = rowDbBeforeDot(before, dbId, databases);
       const related = relatedDb
         ? databases
-            .props(relatedDb)
+            .visibleProps(relatedDb)
             .filter((p) => p.name.toLowerCase().startsWith(after))
             .map((p) => propSuggestion(p, dot.index + 1))
         : [];

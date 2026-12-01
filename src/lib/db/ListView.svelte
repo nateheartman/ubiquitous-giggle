@@ -17,7 +17,7 @@
 
   const c = $derived(view.config);
   const AUTO_SKIP = new Set(['title', 'created', 'edited', 'text', 'id']);
-  const allProps = $derived(databases.props(dbId));
+  const allProps = $derived(databases.visibleProps(dbId));
   const lazy = new Progressive(80, 150);
   /** Rows added here come first (on screen at once) until the view is left. */
   let fresh = $state<string[]>([]);

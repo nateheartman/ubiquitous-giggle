@@ -35,7 +35,7 @@
   let shown = $state<string | null>(null);
   let testRow = $state('');
 
-  const watchable = $derived(databases.props(dbId).filter((p) => !['button', 'formula', 'rollup', 'created', 'edited', 'id'].includes(p.type)));
+  const watchable = $derived(databases.visibleProps(dbId).filter((p) => !['button', 'formula', 'rollup', 'created', 'edited', 'id'].includes(p.type)));
   const zones = (() => {
     try {
       return Intl.supportedValuesOf('timeZone');
@@ -96,7 +96,7 @@
    * checkbox) reaches "done", set the first date to today.
    */
   function add() {
-    const props = databases.props(dbId);
+    const props = databases.visibleProps(dbId);
     const watch =
       props.find((p) => p.type === 'status') ??
       props.find((p) => p.type === 'select' && /status|stage|state/i.test(p.name)) ??

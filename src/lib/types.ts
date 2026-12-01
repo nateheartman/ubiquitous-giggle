@@ -238,6 +238,7 @@ export type PropertyType =
   | 'edited'
   | 'tags'
   | 'course'
+  | 'area'
   | 'id'
   | 'button';
 
@@ -295,6 +296,8 @@ export interface PropertyConfig {
   /** Button: what it says and what it does. */
   label?: string;
   actions?: DbAction[];
+  /** Kept for an outside calendar or task list: never shown (see `visibleProps`). */
+  system?: boolean;
 }
 
 /** Something a button or an automation does. */

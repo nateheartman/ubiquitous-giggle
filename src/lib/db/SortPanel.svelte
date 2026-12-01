@@ -12,7 +12,7 @@
   const scope = useViewScope();
 
   const rules = $derived(view.config.sorts ?? []);
-  const allProps = $derived(databases.props(dbId).filter((p) => p.type !== 'button'));
+  const allProps = $derived(databases.visibleProps(dbId).filter((p) => p.type !== 'button'));
   const unused = $derived(allProps.filter((p) => !rules.some((r) => r.prop === p.id)));
 
   function save(next: SortRule[]) {

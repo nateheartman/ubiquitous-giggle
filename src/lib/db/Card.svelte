@@ -35,7 +35,7 @@
 
   /** What shows under the title: chosen properties, or the first few filled in. */
   const shown = $derived.by((): Property[] => {
-    const props = databases.props(dbId);
+    const props = databases.visibleProps(dbId);
     const chosen = view.config.shown;
     const filled = (p: Property) => {
       const v = databases.get(row, p);

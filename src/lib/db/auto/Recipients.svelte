@@ -32,7 +32,7 @@
     if (peopleDb) void databases.ensure([peopleDb]);
   });
 
-  const fromTrigger = $derived(triggerDb ? databases.props(triggerDb).filter((p) => p.type === 'relation' || (emails && p.type === 'email')) : []);
+  const fromTrigger = $derived(triggerDb ? databases.visibleProps(triggerDb).filter((p) => p.type === 'relation' || (emails && p.type === 'email')) : []);
   const people = $derived(peopleDb ? databases.rowsOf(peopleDb).slice(0, 300) : []);
 
   function name(r: Recipient): string {
