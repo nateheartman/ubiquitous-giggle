@@ -1255,3 +1255,59 @@ fn a_stamp_for_a_field_no_longer_synced_is_never_sent() {
     let sent = &out.iter().find(|o| o.entity == "event").expect("the edit goes").record;
     assert!(sent.contains("Lab, moved") && !sent.contains("course_id"), "{sent}");
 }
+
+/// What two copies hold of the built-ins: one database per role, and each
+/// property of each once.
+fn builtin_counts(db: &Db) -> (i64, i64, i64) {
+    let conn = db.conn();
+    let count = |sql: &str| conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    (
+        count("SELECT COUNT(*) FROM databases WHERE role <> ''"),
+        count("SELECT COUNT(*) FROM db_properties WHERE db_id LIKE 'builtin-%' AND deleted = 0"),
+        count("SELECT COUNT(*) FROM (SELECT db_id, name FROM db_properties WHERE deleted = 0 GROUP BY db_id, name HAVING COUNT(*) > 1)"),
+    )
+}
+
+#[test]
+fn two_devices_seed_then_sync_to_one_set() {
+    let (a, b, mut mail) = two();
+    crate::builtins::ensure_builtins(&a).unwrap();
+    a.update_page("builtin-tasks", PagePatch { title: Some("Work items".into()), ..Default::default() }).unwrap();
+    // The rename is stamped (and sent) before B seeds: B's fresh seed is the
+    // later write, and must still lose to it.
+    settle(&[&*a], &mut mail);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    crate::builtins::ensure_builtins(&b).unwrap();
+    let properties: i64 = crate::builtins::CORE.iter().map(|(_, props)| props.len() as i64).sum();
+    exchange(&a, &b, &mut mail);
+    exchange(&b, &a, &mut mail);
+    for db in [&a, &b] {
+        assert_eq!(builtin_counts(db), (4, properties, 0), "one set of four, each property once");
+        assert_eq!(title(db, "builtin-tasks"), "Work items");
+    }
+    // A rename on the other copy wins just the same.
+    b.update_page("builtin-notes", PagePatch { title: Some("Journal".into()), ..Default::default() }).unwrap();
+    exchange(&a, &b, &mut mail);
+    assert_eq!(title(&a, "builtin-notes"), "Journal");
+    assert_same(&[a, b], "built-ins seeded twice");
+}
+
+#[test]
+fn builtins_seeded_before_sync_is_on_keep_the_seed_stamp() {
+    let (a, mut mail) = (replica("a"), Mailbox::default());
+    crate::builtins::ensure_builtins(&a).unwrap();
+    a.update_page("builtin-projects", PagePatch { title: Some("Initiatives".into()), ..Default::default() }).unwrap();
+    settle(&[&*a], &mut mail);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    // B made its built-ins with sync off, and renamed one, then turned sync on.
+    let b = temp_db("b");
+    crate::builtins::ensure_builtins(&b).unwrap();
+    b.update_page("builtin-areas", PagePatch { title: Some("Responsibilities".into()), ..Default::default() }).unwrap();
+    b.sync_enable().unwrap();
+    exchange(&a, &b, &mut mail);
+    for db in [&a, &b] {
+        assert_eq!(title(db, "builtin-projects"), "Initiatives", "the seed it kept still loses");
+        assert_eq!(title(db, "builtin-areas"), "Responsibilities", "what changed while sync was off still wins");
+    }
+    assert_same(&[a, b], "built-ins seeded before sync");
+}

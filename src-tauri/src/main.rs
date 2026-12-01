@@ -3,6 +3,7 @@
 
 mod auth;
 mod automations;
+mod builtins;
 mod cards;
 mod commands;
 mod cowork;
@@ -126,6 +127,8 @@ fn main() {
                 None => location::resolve(&default_dir),
             };
             let db = db::Db::open(&place.dir).map_err(|e| e.0)?;
+            // Areas, Projects, Tasks and Notes, if any are missing.
+            builtins::ensure_builtins(&db).map_err(|e| e.0)?;
             // This install's name in sync stamps; without one sync falls back to the notes folder's.
             if let Some(id) = app.path().app_config_dir().ok().and_then(|dir| install_id(&dir)) {
                 let _ = db.sync_set_install(&id);

@@ -59,6 +59,20 @@ v16), and so did an event's `course_id`. They're retired quietly (`RETIRED` in
 - A copy that hasn't upgraded keeps its old data untouched. An event it sends still
   carries `course_id`; this version keeps that as a field it doesn't know and sends it on.
 
+### Built-ins
+
+The four built-in databases (Areas, Projects, Tasks, Notes; `builtins.rs`) are made on
+every copy at launch, so two copies make them before they've ever synced. Their page ids
+(`builtin-tasks`...) and property and view ids are fixed, so their records meet by key and
+merge into one set. Every field they're made with is stamped `SEED`
+(`0000000000000-0000-5eed`), older than any real change, so a rename on any copy wins over
+another copy's fresh seed. Where two seeds differ (`created_at`), the usual tie-break on
+equal stamps settles it. The default tags made with Notes are seeded the same way.
+
+The seed stamp is written whether sync is on or not. Turning sync on keeps it for every
+field still as seeded (only those that changed are stamped from when they last changed),
+and seed stamps alone don't count as a copy that synced before.
+
 ### Noticing changes
 
 While sync is on, TEMP triggers on the writer connection note which records changed in

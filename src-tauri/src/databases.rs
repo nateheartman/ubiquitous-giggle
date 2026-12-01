@@ -15,6 +15,7 @@
 //! one between two others never renumbers the rest); and deleted properties
 //! and views are kept as tombstones.
 
+use crate::builtins::is_core;
 use crate::db::{fail, insert_page, is_database, meta_by_id, now, place, replace_ids, Db, PageMeta, Result};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,7 @@ const PROPERTY_TYPES: &[&str] = &[
     "created",
     "edited",
     "tags",
+    "area",
     "course",
     "id",
     "button",
@@ -211,13 +213,17 @@ fn check_item(item: &SchemaItem, types: &[&str], what: &str) -> Result<()> {
     Ok(())
 }
 
-fn check_property(item: &SchemaItem) -> Result<()> {
+pub(crate) fn check_property(item: &SchemaItem) -> Result<()> {
     check_item(item, PROPERTY_TYPES, "property")?;
     // Exactly one title property, always with the same id.
     if (item.kind == "title") != (item.id == TITLE) {
         return fail("The title property can't be changed into another type");
     }
     Ok(())
+}
+
+pub(crate) fn check_view(item: &SchemaItem) -> Result<()> {
+    check_item(item, VIEW_TYPES, "view")
 }
 
 fn check_cells(cells: &Map<String, Value>) -> Result<()> {
@@ -372,10 +378,15 @@ fn live_database(conn: &Connection, id: &str) -> Result<()> {
     }
 }
 
+/// The built-in a database is ("areas", "projects", "tasks", "notes"), or "".
+fn role_of(conn: &Connection, db_id: &str) -> Result<String> {
+    Ok(conn.query_row("SELECT role FROM databases WHERE page_id = ?1", [db_id], |r| r.get(0)).optional()?.unwrap_or_default())
+}
+
 // --------------------------------------------------------------------- writing
 
 /// Inserts or replaces a property or view (bringing back a deleted one).
-fn put_item(conn: &Connection, table: &str, db_id: &str, item: &SchemaItem) -> Result<()> {
+pub(crate) fn put_item(conn: &Connection, table: &str, db_id: &str, item: &SchemaItem) -> Result<()> {
     conn.execute(
         &format!(
             "INSERT INTO {table} (db_id, id, name, type, config, sort_key, deleted)
@@ -558,7 +569,7 @@ impl Db {
             check_property(p)?;
         }
         for v in &views {
-            check_item(v, VIEW_TYPES, "view")?;
+            check_view(v)?;
         }
         for a in &input.automations {
             check_item(a, AUTOMATION_TYPES, "automation")?;
@@ -598,6 +609,15 @@ impl Db {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         live_database(&tx, db_id)?;
+        // A built-in's core property keeps its type (the app reads it as that).
+        if is_core(&role_of(&tx, db_id)?, &property.id) {
+            let kind: Option<String> = tx
+                .query_row("SELECT type FROM db_properties WHERE db_id = ?1 AND id = ?2", params![db_id, property.id], |r| r.get(0))
+                .optional()?;
+            if kind.is_some_and(|k| k != property.kind) {
+                return fail("This property belongs to the database and can't be changed into another type");
+            }
+        }
         put_item(&tx, "db_properties", db_id, &property)?;
         tx.commit()?;
         Ok(())
@@ -607,6 +627,9 @@ impl Db {
     pub fn delete_property(&self, db_id: &str, id: &str) -> Result<()> {
         if id == TITLE {
             return fail("Every database keeps its title property");
+        }
+        if is_core(&role_of(&self.conn(), db_id)?, id) {
+            return fail("This property belongs to the database: it can be hidden, but not deleted");
         }
         self.tombstone("db_properties", db_id, id)
     }

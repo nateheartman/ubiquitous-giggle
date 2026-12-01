@@ -174,6 +174,10 @@ const MAX_FILE: i64 = 4 << 30;
 /// Fields a newer version added that this one keeps without knowing them, at most.
 const MAX_EXTRA: usize = 64;
 
+/// The stamp the built-ins are seeded with: older than any real change, so an
+/// edit on any copy wins over another copy's fresh seed (docs/sync.md, "Built-ins").
+pub(crate) const SEED: &str = "0000000000000-0000-5eed";
+
 /// The one shape a stamp has. Anything else sorts wrongly for good: a
 /// malformed one above every real stamp, a 14-digit time below them.
 pub(crate) fn valid_stamp(stamp: &str) -> bool {
@@ -1471,8 +1475,26 @@ pub(crate) fn set_meta(conn: &Connection, key: &str, value: &str) -> Result<()> 
     Ok(())
 }
 
+/// Gives a record just seeded (a built-in database, its properties and views,
+/// a default tag) the `SEED` stamp on every field. Written whether sync is on or
+/// not: turning it on later keeps the stamp of whatever is still as seeded.
+pub(crate) fn seed_stamp(tx: &Transaction, entity: &str, id: &str) -> Result<()> {
+    let Some((_, spec)) = spec_of(entity) else {
+        return Err(Error(format!("Nothing syncs as a {entity}")));
+    };
+    let Some(fields) = read_fields(tx, spec, id)? else {
+        return Ok(());
+    };
+    let mut state = State { unsent: true, ..Default::default() };
+    for (field, value) in &fields {
+        state.set(field, SEED, value);
+    }
+    save_state(tx, entity, id, &state)
+}
+
 /// Stamps everything that already exists, from when it last changed: a copied
 /// notes folder then merges on what's actually newer. Order keys come later.
+/// A field still as it was seeded keeps its seed stamp.
 fn backfill(tx: &Transaction) -> Result<()> {
     let device = device(tx)?;
     let mut newest = String::new();
@@ -1487,9 +1509,13 @@ fn backfill(tx: &Transaction) -> Result<()> {
                 continue;
             };
             let stamp = make(touched.max(1), 0, &device);
+            let seeded = load_state(tx, spec.entity, &id)?;
             let mut state = State { unsent: true, ..Default::default() };
             for (field, value) in &fields {
-                state.set(field, &stamp, value);
+                match seeded.stamps.get(field) {
+                    Some((at, hashed)) if at == SEED && *hashed == hash(value) => state.set(field, SEED, value),
+                    _ => state.set(field, &stamp, value),
+                }
             }
             save_state(tx, spec.entity, &id, &state)?;
             if stamp > newest {
@@ -1708,7 +1734,13 @@ impl Db {
             if meta(&conn, "enabled")?.is_some() {
                 return Ok(());
             }
-            let kept: bool = conn.query_row("SELECT EXISTS (SELECT 1 FROM sync_record)", [], |r| r.get(0))?;
+            // Seed stamps alone (built-ins made while sync was off) aren't a turn-off.
+            let kept: bool = conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM sync_record r WHERE r.gone IS NOT NULL OR r.stamps = '{}'
+                   OR EXISTS (SELECT 1 FROM json_each(r.stamps) j WHERE json_extract(j.value, '$[0]') IS NOT ?1))",
+                [SEED],
+                |r| r.get(0),
+            )?;
             let tx = conn.transaction()?;
             if !kept {
                 backfill(&tx)?;

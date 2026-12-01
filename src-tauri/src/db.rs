@@ -1061,6 +1061,9 @@ impl Db {
     pub fn trash_page(&self, id: &str) -> Result<i64> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
+        if crate::builtins::holds_builtin(&tx, id)? {
+            return err("Areas, Projects, Tasks and Notes can't be moved to the trash");
+        }
         let ts = now();
         tx.execute(
             "WITH RECURSIVE sub(id) AS (
@@ -1092,6 +1095,9 @@ impl Db {
     /// Permanently deletes a page and everything below it.
     pub fn delete_page(&self, id: &str) -> Result<()> {
         let conn = self.conn();
+        if crate::builtins::holds_builtin(&conn, id)? {
+            return err("Areas, Projects, Tasks and Notes can't be deleted");
+        }
         conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
         compact(&conn, false)
     }
