@@ -1792,8 +1792,17 @@ impl Db {
         let mut conn = self.conn();
         drop_triggers(&conn)?;
         let tx = conn.transaction()?;
+        // Seed stamps stay (see `seed_stamp`): on the next account, whatever is
+        // still as seeded must lose to a real edit there, as on any copy.
+        tx.execute(
+            "UPDATE sync_record SET
+               stamps = (SELECT json_group_object(j.key, json(j.value)) FROM json_each(sync_record.stamps) j
+                         WHERE json_extract(j.value, '$[0]') = ?1),
+               sort_key = NULL, gone = NULL, gone_by = NULL, seq = 0, unsent = 1, tried = 0, extra = NULL",
+            [SEED],
+        )?;
         tx.execute_batch(
-            "DELETE FROM sync_record;
+            "DELETE FROM sync_record WHERE stamps = '{}';
              DELETE FROM sync_changed;
              DELETE FROM sync_inbox;
              DELETE FROM sync_y;

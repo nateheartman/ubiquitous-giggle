@@ -8,10 +8,10 @@
 //! deleted or changed to another type, and the databases can't be trashed.
 
 use crate::databases::{check_property, check_view, put_item, SchemaItem};
-use crate::db::{insert_page_as, now, place, Db, Result};
+use crate::db::{insert_page_as, now, place, restore_in, Db, Result};
 use crate::organize::clean_tag;
 use crate::sync::records::seed_stamp;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, Transaction};
 use serde_json::{json, Value};
 
 /// Each role's core properties: the fixed ids the app looks fields up by.
@@ -92,6 +92,36 @@ pub(crate) fn holds_builtin(conn: &Connection, id: &str) -> Result<bool> {
         [id],
         |r| r.get(0),
     )?)
+}
+
+/// Before the trash is emptied: a built-in in it (a sync repair can put it
+/// there with a trashed folder) or under a page in it comes back out, to the
+/// top level, with the rows that went with it. Deleting the page for good
+/// would otherwise take the built-in and all its rows.
+pub(crate) fn rescue(tx: &Transaction) -> Result<()> {
+    let ids: Vec<String> = {
+        let mut stmt = tx.prepare("SELECT page_id FROM databases WHERE role <> ''")?;
+        let rows = stmt.query_map([], |r| r.get(0))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    for id in ids {
+        restore_in(tx, &id)?;
+        let under_trash: bool = tx.query_row(
+            "WITH RECURSIVE up(id) AS (
+               SELECT parent_id FROM pages WHERE id = ?1
+               UNION ALL
+               SELECT p.parent_id FROM pages p JOIN up ON p.id = up.id
+             )
+             SELECT EXISTS (SELECT 1 FROM pages p JOIN up ON p.id = up.id WHERE p.deleted_at IS NOT NULL)",
+            [&id],
+            |r| r.get(0),
+        )?;
+        if under_trash {
+            tx.execute("UPDATE pages SET parent_id = NULL WHERE id = ?1", [&id])?;
+            place(tx, &id, None, None)?;
+        }
+    }
+    Ok(())
 }
 
 // ----------------------------------------------------------------- definitions
@@ -287,6 +317,7 @@ mod tests {
     use super::*;
     use crate::databases::SchemaItem;
     use crate::testutil::TempDb;
+    use rusqlite::params;
 
     fn roles(db: &Db) -> Vec<(String, String)> {
         let conn = db.conn();
@@ -318,7 +349,21 @@ mod tests {
         let extid = tasks.properties.iter().find(|p| p.id == "extId").unwrap();
         assert_eq!(extid.config["system"], json!(true));
         let notes = schema(&db, "notes");
-        assert_eq!(notes.views[0].config["filter"]["match"], json!("or"));
+        let inbox = &notes.views[0].config["filter"];
+        let shape = |g: &Value| (g["match"].clone(), g["items"].as_array().unwrap().iter().map(|i| (i["prop"].clone(), i["op"].clone(), i["match"].clone())).collect::<Vec<_>>());
+        assert_eq!(shape(inbox), (json!("or"), vec![(json!("tags"), json!("isEmpty"), Value::Null), (Value::Null, Value::Null, json!("and"))]));
+        assert_eq!(shape(&inbox["items"][1]), (json!("and"), vec![(json!("project"), json!("isEmpty"), Value::Null), (json!("task"), json!("isEmpty"), Value::Null)]));
+        let by_due = &tasks.views[1].config;
+        assert_eq!(by_due["filter"]["items"][0], json!({ "id": "byDue-open", "prop": "status", "op": "isNot", "value": ["done"] }));
+        assert_eq!(by_due["sorts"], json!([{ "prop": "due", "dir": "asc" }]));
+        // Each relation and its twin point at each other.
+        for (from, prop, to, back) in
+            [("projects", "tasks", "tasks", "project"), ("projects", "notes", "notes", "project"), ("tasks", "notes", "notes", "task")]
+        {
+            let config = |role: &str, id: &str| schema(&db, role).properties.into_iter().find(|p| p.id == id).unwrap().config;
+            assert_eq!(config(from, prop), json!({ "database": page_id(to), "back": back }));
+            assert_eq!(config(to, back), json!({ "database": page_id(from), "back": prop }));
+        }
         let tags: Vec<String> = db.list_tags().unwrap().into_iter().map(|t| t.name).collect();
         assert_eq!(tags, ["idea", "journal", "meeting", "reference", "research"]);
 
@@ -366,8 +411,44 @@ mod tests {
         db.move_page(&notes, Some(&folder), 0).unwrap();
         assert!(db.trash_page(&folder).is_err());
         assert!(db.get_page(&notes).unwrap().meta.deleted_at.is_none());
+        // Nor moved into a page that's in the trash.
+        db.move_page(&notes, None, 0).unwrap();
+        db.trash_page(&folder).unwrap();
+        assert!(db.move_page(&notes, Some(&folder), 0).is_err());
         // Its rows go in the trash like any other.
         let row = db.create_rows(&notes, vec![crate::databases::NewRow { title: "Standup".into(), sort_key: "a0".into(), ..Default::default() }]).unwrap();
         db.trash_page(&row[0].row.id).unwrap();
+    }
+
+    #[test]
+    fn emptying_the_trash_never_takes_a_builtin() {
+        let db = TempDb::new("td-builtins");
+        ensure_builtins(&db).unwrap();
+        let (notes, tasks) = (page_id("notes"), page_id("tasks"));
+        let row = |db_id: &str, title: &str| {
+            let made = db.create_rows(db_id, vec![crate::databases::NewRow { title: title.into(), sort_key: "a0".into(), ..Default::default() }]).unwrap();
+            made[0].row.id.clone()
+        };
+        let (standup, call) = (row(&notes, "Standup"), row(&tasks, "Call"));
+        // As two copies racing can leave it: Notes moved into a folder trashed
+        // elsewhere; Tasks in the trash with another folder (a sync repair).
+        let folder = db.create_page(None, None, "Old", "").unwrap().id;
+        let other = db.create_page(None, None, "Older", "").unwrap().id;
+        db.trash_page(&folder).unwrap();
+        let at = db.trash_page(&other).unwrap();
+        let conn = db.conn();
+        conn.execute("UPDATE pages SET parent_id = ?1 WHERE id = ?2", [&folder, &notes]).unwrap();
+        conn.execute("UPDATE pages SET parent_id = ?1 WHERE id = ?2", [&other, &tasks]).unwrap();
+        conn.execute("UPDATE pages SET deleted_at = ?1 WHERE id IN (?2, ?3)", params![at, tasks, call]).unwrap();
+        drop(conn);
+        db.empty_trash().unwrap();
+        for id in [&notes, &tasks, &standup, &call] {
+            assert!(db.get_page(id).unwrap().meta.deleted_at.is_none(), "{id} is still here, out of the trash");
+        }
+        for id in [&notes, &tasks] {
+            assert_eq!(db.get_page(id).unwrap().meta.parent_id, None, "at the top level");
+        }
+        assert!(db.get_page(&folder).is_err() && db.get_page(&other).is_err(), "the folders went");
+        assert_eq!(roles(&db).len(), 4);
     }
 }

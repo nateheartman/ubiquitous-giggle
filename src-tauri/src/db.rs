@@ -948,6 +948,16 @@ impl Db {
         if (into_db || is_row) && old_parent.as_deref() != parent_id {
             return err("Rows can only be moved within their database");
         }
+        // Emptying the trash would take a built-in with the page it's in.
+        if let Some(pid) = parent_id {
+            let trashed: bool = tx
+                .query_row("SELECT deleted_at IS NOT NULL FROM pages WHERE id = ?1", [pid], |r| r.get(0))
+                .optional()?
+                .unwrap_or(false);
+            if trashed && crate::builtins::holds_builtin(&tx, id)? {
+                return err("Areas, Projects, Tasks and Notes can't be moved into the trash");
+            }
+        }
         // Refuse to move a page into itself or one of its descendants.
         let mut cursor = parent_id.map(str::to_string);
         while let Some(cur) = cursor {
@@ -1154,6 +1164,7 @@ impl Db {
         let stored = {
             let mut conn = self.conn();
             let tx = conn.transaction()?;
+            crate::builtins::rescue(&tx)?;
             tx.execute("DELETE FROM pages WHERE deleted_at IS NOT NULL", [])?;
             tx.execute("DELETE FROM events WHERE deleted_at IS NOT NULL", [])?;
             let stored: Vec<String> = {
@@ -1290,7 +1301,7 @@ impl Db {
 /// Restores a trashed page and the sub-pages trashed with it. A row whose
 /// database is in the trash brings its database back too (a row can't live
 /// anywhere else); any other page whose parent is trashed goes to the top.
-fn restore_in(tx: &Transaction, id: &str) -> Result<()> {
+pub(crate) fn restore_in(tx: &Transaction, id: &str) -> Result<()> {
     let row: Option<(Option<String>, Option<i64>)> = tx
         .query_row("SELECT parent_id, deleted_at FROM pages WHERE id = ?1", [id], |r| {
             Ok((r.get(0)?, r.get(1)?))

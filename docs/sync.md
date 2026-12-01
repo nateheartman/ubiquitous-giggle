@@ -71,7 +71,11 @@ equal stamps settles it. The default tags made with Notes are seeded the same wa
 
 The seed stamp is written whether sync is on or not. Turning sync on keeps it for every
 field still as seeded (only those that changed are stamped from when they last changed),
-and seed stamps alone don't count as a copy that synced before.
+and seed stamps alone don't count as a copy that synced before. Switching account
+(`sync_forget_all`) forgets every stamp but the seed ones, for the same reason.
+
+Emptying the trash never takes a built-in with it: one in the trash, or under a page in
+it (two copies racing can leave it there), comes back out to the top level first.
 
 ### Noticing changes
 

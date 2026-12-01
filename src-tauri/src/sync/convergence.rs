@@ -1311,3 +1311,23 @@ fn builtins_seeded_before_sync_is_on_keep_the_seed_stamp() {
     }
     assert_same(&[a, b], "built-ins seeded before sync");
 }
+
+#[test]
+fn builtins_keep_the_seed_stamp_across_an_account_switch() {
+    let (a, mut mail) = (replica("a"), Mailbox::default());
+    crate::builtins::ensure_builtins(&a).unwrap();
+    a.update_page("builtin-tasks", PagePatch { title: Some("Work".into()), ..Default::default() }).unwrap();
+    settle(&[&*a], &mut mail);
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    // B first launched later, synced with another account, then switched to A's.
+    let (b, mut elsewhere) = (replica("b"), Mailbox::default());
+    crate::builtins::ensure_builtins(&b).unwrap();
+    settle(&[&*b], &mut elsewhere);
+    b.sync_forget_all().unwrap();
+    b.sync_enable().unwrap();
+    exchange(&a, &b, &mut mail);
+    for db in [&a, &b] {
+        assert_eq!(title(db, "builtin-tasks"), "Work", "the earlier rename still wins");
+    }
+    assert_same(&[a, b], "built-ins after an account switch");
+}
