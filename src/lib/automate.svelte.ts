@@ -45,7 +45,7 @@ import type {
 
 /** Types an automation can set (a button's set, plus relations and tags, item by item). */
 // Spelled out (not built from ACTION_TYPES): databases.svelte.ts imports this module, so nothing of it can be read while this one loads.
-export const AUTO_SET_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'course', 'relation', 'tags']);
+export const AUTO_SET_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'area', 'relation', 'tags']);
 
 /** How long "all of these" triggers wait for one another. */
 export const ALL_WINDOW = 3000;

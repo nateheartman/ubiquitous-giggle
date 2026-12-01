@@ -53,7 +53,9 @@
       ? { label: `#${store.tag ?? ''}`, icon: 'tag' }
       : store.view === 'course'
         ? { label: planner.courseById.get(store.courseId ?? '')?.name || t('common.course'), icon: 'book' }
-        : VIEW_CRUMBS[store.view],
+        : store.view === 'area'
+          ? { label: (store.areaId && store.byId.get(store.areaId)?.title) || t('common.area'), icon: 'layers' }
+          : VIEW_CRUMBS[store.view],
   );
   const crumbs = $derived.by(() => {
     if (!page) return [];

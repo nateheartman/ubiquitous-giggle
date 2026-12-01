@@ -2,7 +2,6 @@
 
 import { databases } from '../../databases.svelte';
 import { store } from '../../store.svelte';
-import { planner } from '../../planner.svelte';
 import { option } from '../schema';
 import { triggersOf } from '../automation';
 import { t } from '../../i18n';
@@ -22,7 +21,7 @@ export { WEEKDAYS };
 function valueText(p: Property | undefined, v: unknown): string {
   if (!p) return String(v ?? '');
   if (p.type === 'select' || p.type === 'status' || p.type === 'multiSelect') return option(p, v)?.name ?? t('dbAuto.missingOption');
-  if (p.type === 'course') return planner.courseById.get(String(v))?.name ?? t('dbAuto.missingOption');
+  if (p.type === 'area') return databases.labelFor(p, String(v));
   if (p.type === 'relation') return databases.title(String(v)) || t('common.untitled');
   return String(v ?? '');
 }
@@ -53,7 +52,7 @@ export function describeTrigger(dbId: string, x: AutoTrigger): string {
     case 'is':
       if (p?.type === 'checkbox') return x.value === true || x.value === 'true' ? t('dbAuto.automations.whenChecked', { property }) : t('dbAuto.automations.whenUnchecked', { property });
       if (any) return t('automate.when.emptied', { property });
-      if (p && (p.type === 'select' || p.type === 'status' || p.type === 'multiSelect' || p.type === 'course')) return t('dbAuto.automations.whenBecomes', { property, option: valueText(p, x.value) });
+      if (p && (p.type === 'select' || p.type === 'status' || p.type === 'multiSelect' || p.type === 'area')) return t('dbAuto.automations.whenBecomes', { property, option: valueText(p, x.value) });
       return t('automate.when.isSetTo', { property, value: valueText(p, x.value) });
     case 'contains':
       return t('automate.when.contains', { property, value: valueText(p, x.value) });
@@ -104,7 +103,7 @@ export function describeSet(p: Property, v: ActionValue): string {
       const missing = t('dbAuto.missingOption');
       if (p.type === 'select' || p.type === 'status') return t('dbAuto.actions.describe.setTo', { property, value: option(p, x)?.name ?? missing });
       if (p.type === 'multiSelect') return t('dbAuto.actions.describe.setTo', { property, value: fmt.list((Array.isArray(x) ? x : []).map((id) => option(p, id)?.name ?? missing), 'conjunction', 'narrow') });
-      if (p.type === 'course') return t('dbAuto.actions.describe.setTo', { property, value: planner.courseById.get(String(x))?.name ?? missing });
+      if (p.type === 'area') return t('dbAuto.actions.describe.setTo', { property, value: databases.labelFor(p, String(x)) });
       return t('dbAuto.actions.describe.setText', { property, text: String(x ?? '') });
     }
   }

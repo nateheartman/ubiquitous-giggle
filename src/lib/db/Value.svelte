@@ -10,7 +10,7 @@
   import { databases } from '../databases.svelte';
   import { colorVar } from '../colors';
   import { library } from '../library.svelte';
-  import { planner } from '../planner.svelte';
+  import { builtins } from '../builtins.svelte';
   import { store } from '../store.svelte';
   import { tags } from '../tags.svelte';
   import { ui } from '../ui.svelte';
@@ -105,9 +105,17 @@
       {#if o}<span class="pill" style:--pill={colorVar(o.color)}><span>{o.name}</span></span>{/if}
     {/each}
   </span>
-{:else if prop.type === 'course'}
-  {@const c = planner.courseById.get(v as string)}
-  {#if c}<span class="pill" style:--pill={colorVar(c.color)}><span>{c.name || t('common.untitled')}</span></span>{/if}
+{:else if prop.type === 'area'}
+  {@const area = v ? store.byId.get(v as string) : undefined}
+  {@const from = area ? builtins.areaSource(row.id) : null}
+  {#if area && !area.deletedAt}
+    <span
+      class="pill"
+      class:inherited={!!from}
+      style:--pill={builtins.areaColor(area.id)}
+      data-tip={from ? t('database.areaFromProject', { name: databases.title(from) }) : undefined}><span>{area.title || t('common.untitled')}</span></span
+    >
+  {/if}
 {:else if prop.type === 'tags'}
   <span class="pills" class:wrap>
     {#each v as string[] as tag (tag)}<span class="pill" style:--pill={tags.color(tag)}><span>#{tag}</span></span>{/each}

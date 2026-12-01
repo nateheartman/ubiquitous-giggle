@@ -38,7 +38,6 @@
     "url": "Una dirección web",
     "email": "Una dirección de correo",
     "phone": "Un número de teléfono",
-    "course": "Uno de tus cursos",
     "tags": "Tus etiquetas, compartidas con las páginas",
     "files": "Archivos de tu biblioteca",
     "relation": "Vínculos a filas de una base de datos",
@@ -266,7 +265,6 @@
     "other": "{count} días"
   },
   "deletedOption": "Opción eliminada",
-  "deletedCourse": "Curso eliminado",
   "viewNames": {
     "table": "Tabla",
     "board": "Tablero",
@@ -363,10 +361,6 @@
       "phone": {
         "undone": "Se deshizo cambiar “{name}” a Teléfono",
         "redone": "Se rehízo cambiar “{name}” a Teléfono"
-      },
-      "course": {
-        "undone": "Se deshizo cambiar “{name}” a Curso",
-        "redone": "Se rehízo cambiar “{name}” a Curso"
       },
       "tags": {
         "undone": "Se deshizo cambiar “{name}” a Etiquetas",
@@ -518,25 +512,6 @@
       "views": {
         "thisMonth": "Este mes",
         "allDays": "Todos los días"
-      }
-    },
-    "study": {
-      "name": "Registro de estudio",
-      "description": "Tiempo dedicado a cada curso, que se va sumando",
-      "props": {
-        "title": "Tema",
-        "date": "Fecha",
-        "minutes": "Minutos",
-        "focus": "Concentración"
-      },
-      "options": {
-        "low": "Distraído",
-        "ok": "Normal",
-        "deep": "Concentración profunda"
-      },
-      "views": {
-        "log": "Registro",
-        "minutesPerCourse": "Minutos por curso"
       }
     },
     "expenses": {

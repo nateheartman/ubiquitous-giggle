@@ -51,7 +51,7 @@
 
   const WIDTH: Partial<Record<PropertyType, number>> = {
     title: 280, text: 220, number: 120, select: 150, status: 150, multiSelect: 200, date: 160, checkbox: 90, url: 190,
-    email: 200, phone: 150, files: 190, relation: 200, rollup: 140, formula: 170, created: 170, edited: 170, tags: 190, course: 160, id: 96,
+    email: 200, phone: 150, files: 190, relation: 200, rollup: 140, formula: 170, created: 170, edited: 170, tags: 190, area: 160, id: 96,
   };
 
   const c = $derived(view.config);
@@ -379,7 +379,7 @@
     dragging = true;
     const prop = columns[col];
     // Pickers open on the first click; text edits on the second.
-    if (prop && ['select', 'multiSelect', 'status', 'date', 'relation', 'course', 'files', 'tags'].includes(prop.type)) {
+    if (prop && ['select', 'multiSelect', 'status', 'date', 'relation', 'area', 'files', 'tags'].includes(prop.type)) {
       void tick().then(() => startEdit({ r, c: col }));
     } else if (was) startEdit({ r, c: col });
   }

@@ -237,7 +237,6 @@ export type PropertyType =
   | 'created'
   | 'edited'
   | 'tags'
-  | 'course'
   | 'area'
   | 'id'
   | 'button';

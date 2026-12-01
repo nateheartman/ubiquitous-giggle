@@ -97,7 +97,7 @@
     patch(i, rule, { prop: propId, op: opsFor(p)[0]?.op ?? 'isNotEmpty', value: undefined });
   }
 
-  /** Choices a filter value can be (options, courses, tags, linked rows). */
+  /** Choices a filter value can be (options, Areas, tags, linked rows). */
   function choices(p: Property, rule: FilterRule): { key: string; label: string; color?: string; icon?: string }[] {
     if (p.type === 'tags') return tags.used.map((tag) => ({ key: tag, label: `#${tag}`, color: tags.color(tag) }));
     if (p.type === 'relation' && p.config.database) {

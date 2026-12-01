@@ -2091,6 +2091,10 @@ html.printing .prose > :is(ul, ol) > li {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* An Area a page takes from its project rather than has of its own. */
+.pill.inherited {
+  opacity: 0.6;
+}
 
 .pop-item {
   display: flex;

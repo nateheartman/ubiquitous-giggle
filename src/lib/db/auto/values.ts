@@ -1,7 +1,7 @@
 /** Starting values for the automation builder's pickers. */
 
 import { options } from '../schema';
-import { planner } from '../../planner.svelte';
+import { builtins } from '../../builtins.svelte';
 import { LIST_TYPES } from '../automation';
 import type { ActionValue, Property } from '../../types';
 
@@ -20,8 +20,8 @@ export function firstValue(p: Property | undefined, triggerDb: string | null): A
       const o = p.type === 'status' ? (options(p).find((x) => x.group === 'done') ?? options(p)[0]) : options(p)[0];
       return o ? { mode: 'value', value: o.id } : { mode: 'clear' };
     }
-    case 'course':
-      return planner.courses[0] ? { mode: 'value', value: planner.courses[0].id } : { mode: 'clear' };
+    case 'area':
+      return builtins.liveAreas()[0] ? { mode: 'value', value: builtins.liveAreas()[0].id } : { mode: 'clear' };
   }
   if (p.type === 'relation') return { mode: 'include', ids: triggerDb && p.config.database === triggerDb ? ['@trigger'] : [] };
   if (LIST_TYPES.has(p.type)) return { mode: 'include', ids: p.type === 'multiSelect' && options(p)[0] ? [options(p)[0].id] : [] };

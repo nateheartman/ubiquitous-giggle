@@ -6,9 +6,11 @@
 
 import { untrack } from 'svelte';
 import { databases } from './databases.svelte';
+import { colorVar } from './colors';
 import { option } from './db/schema';
 import { store } from './store.svelte';
 import { CORE, P, ROLE_IDS, archivedBy, effectiveAreaOf, idsIn, type ArchiveDeps, type Role } from './builtin-rules';
+import type { PageMeta } from './types';
 
 export { P, ROLE_IDS, archivedBy, effectiveAreaOf, type Role } from './builtin-rules';
 
@@ -84,10 +86,55 @@ class Builtins {
   #area(pageId: string): string | null {
     const page = store.untracked.get(pageId);
     if (!page) return null;
+    return effectiveAreaOf(page, this.#projectCells(pageId), (id) => this.#projectArea(pageId, id));
+  }
+
+  /** A task's or note's cells (where its projects are), else null. */
+  #projectCells(pageId: string) {
     const role = this.roleOf(databases.dbOf(pageId));
-    const cells = role === 'tasks' || role === 'notes' ? databases.rows[pageId]?.cells : null;
-    const live = new Set(cells ? this.#projects(pageId) : []);
-    return effectiveAreaOf(page, cells, (id) => (live.has(id) && !this.isArchived(id) ? (store.untracked.get(id)?.areaId ?? null) : null));
+    return role === 'tasks' || role === 'notes' ? databases.rows[pageId]?.cells : null;
+  }
+
+  /** The Area a row takes from one of its projects (null if that project is gone, archived or in none). */
+  #projectArea(rowId: string, projectId: string): string | null {
+    if (!this.#projects(rowId).includes(projectId) || this.isArchived(projectId)) return null;
+    return store.untracked.get(projectId)?.areaId ?? null;
+  }
+
+  /**
+   * The project a page's Area comes from, when it has none of its own and
+   * takes its project's (null otherwise).
+   */
+  areaSource(pageId: string): string | null {
+    const page = store.byId.get(pageId);
+    if (!page || page.areaId) return null;
+    void this.#memo;
+    return untrack(() => idsIn(this.#projectCells(pageId)?.[P.tasks.project]).find((id) => !!this.#projectArea(pageId, id)) ?? null);
+  }
+
+  /** Whether a page can be put in an Area: any page but a database or an Area itself. */
+  canHaveArea(pageId: string): boolean {
+    const page = store.byId.get(pageId);
+    return !!page && page.kind !== 'database' && databases.dbOf(pageId) !== ROLE_IDS.areas;
+  }
+
+  /**
+   * The Areas a page can be put in: rows of Areas that aren't in the trash or
+   * archived, in the database's order (by name until its rows are read).
+   */
+  liveAreas(): PageMeta[] {
+    const rows = databases.rowsOf(ROLE_IDS.areas);
+    const pages = rows.length
+      ? rows.map((r) => store.placed.get(r.id))
+      : [...store.placed.values()].filter((p) => p.parentId === ROLE_IDS.areas).sort((a, b) => a.position - b.position);
+    return pages.filter((p): p is PageMeta => !!p && !p.deletedAt && !databases.isTemplate(p.id) && !this.isArchived(p.id));
+  }
+
+  /** An Area's colour (its "color" choice) as a CSS value. */
+  areaColor(areaId: string): string {
+    const p = databases.prop(ROLE_IDS.areas, P.areas.color);
+    const row = databases.rows[areaId];
+    return colorVar((p && row ? option(p, databases.cell(row, p.id))?.color : null) ?? 'gray');
   }
 
   /** The stage of a row's status (its database's "status" property), if it has one. */

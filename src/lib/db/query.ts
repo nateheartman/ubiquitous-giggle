@@ -1,7 +1,7 @@
 /**
  * Filtering, sorting, grouping, searching and summing up rows. Works on
  * plain values from a Ctx (the databases store provides it), so it knows
- * nothing about pages, courses or formulas.
+ * nothing about pages, Areas or formulas.
  */
 
 import { certainRules, mapRules, rulesOf, testTree } from './filter-tree';
@@ -23,11 +23,11 @@ export interface Ctx {
   get(row: DbRow, p: Property): Plain;
   text(row: DbRow, p: Property): string;
   kind(p: Property): ValueKind;
-  /** Where an option (or course) sits in its list, for sorting and grouping. */
+  /** Where an option (or Area) sits in its list, for sorting and grouping. */
   rank(p: Property, key: string): number;
   /** Every group an option-like property can have, in order. */
   groups(p: Property): { key: string; label: string; color?: string }[];
-  /** A value's name (an option's name, a course's name…). */
+  /** A value's name (an option's name, an Area's name…). */
   label(p: Property, key: string): string;
   today: string;
 }

@@ -44,7 +44,6 @@ const PROPERTY_TYPES: &[&str] = &[
     "edited",
     "tags",
     "area",
-    "course",
     "id",
     "button",
 ];

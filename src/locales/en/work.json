@@ -25,17 +25,7 @@
   },
   "database": {
     "typeHints": {
-      "course": "One of your areas",
       "files": "Files from your resources"
-    },
-    "deletedCourse": "Deleted area",
-    "history": {
-      "changeType": {
-        "course": {
-          "undone": "Undid changing “{name}” to Area",
-          "redone": "Redid changing “{name}” to Area"
-        }
-      }
     },
     "templates": {
       "reading": {
@@ -43,22 +33,9 @@
           "forClass": "For work"
         }
       },
-      "study": {
-        "name": "Learning log",
-        "description": "Time spent per area, adding up as you go",
-        "views": {
-          "minutesPerCourse": "Minutes per area"
-        }
-      },
       "contacts": {
         "description": "Colleagues, clients and contacts in one place"
       }
-    }
-  },
-  "dbEdit": {
-    "cell": {
-      "noCourses": "No areas yet.",
-      "newCourse": "New area…"
     }
   },
   "dbViews": {
@@ -67,9 +44,6 @@
     },
     "chart": {
       "setupHint": "Choose what to count: a status, a select, an area or a date along the bottom."
-    },
-    "form": {
-      "noCourses": "No areas yet."
     }
   },
   "editor": {

@@ -81,7 +81,7 @@ export function changeFires(t: Extract<AutoTrigger, { kind: 'changed' }>, p: Pro
       if (p.type === 'checkbox') return (after === true) === (want === true || want === 'true');
       if (isList) return now.includes(String(want)) && !was.includes(String(want));
       if (p.type === 'number') return typeof after === 'number' && after === Number(want);
-      if (p.type === 'select' || p.type === 'status' || p.type === 'course') return after === want;
+      if (p.type === 'select' || p.type === 'status' || p.type === 'area') return after === want;
       return single(after).trim().toLowerCase() === String(want).trim().toLowerCase();
     case 'contains':
       if (any) return true;
@@ -101,7 +101,7 @@ export function changeFires(t: Extract<AutoTrigger, { kind: 'changed' }>, p: Pro
 /** Which edit kinds a property's trigger can use. */
 export function changeOps(p: Property): ('edited' | 'is' | 'contains' | 'added' | 'removed')[] {
   if (LIST_TYPES.has(p.type)) return ['edited', 'is', 'added', 'removed'];
-  if (p.type === 'checkbox' || p.type === 'select' || p.type === 'status' || p.type === 'course' || p.type === 'number' || p.type === 'date') return ['edited', 'is'];
+  if (p.type === 'checkbox' || p.type === 'select' || p.type === 'status' || p.type === 'area' || p.type === 'number' || p.type === 'date') return ['edited', 'is'];
   return ['edited', 'is', 'contains'];
 }
 

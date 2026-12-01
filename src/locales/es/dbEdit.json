@@ -89,8 +89,6 @@
   },
   "cell": {
     "notANumber": "“{text}” no es un número",
-    "noCourses": "Aún no hay cursos.",
-    "newCourse": "Nuevo curso…",
     "missingFile": "Archivo no encontrado",
     "noFiles": "Aún no hay archivos.",
     "addFromFiles": "Añadir desde Archivos…"

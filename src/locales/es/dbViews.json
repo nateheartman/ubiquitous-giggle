@@ -88,7 +88,6 @@
     "moveDown": "Bajar",
     "removeQuestion": "Quitar pregunta",
     "noChoices": "Aún no hay opciones: añade algunas en los ajustes de la propiedad.",
-    "noCourses": "Aún no hay cursos.",
     "pickDate": "Elige una fecha",
     "linkTo": "Vincular con {database}",
     "linkToRows": "Vincular con filas",

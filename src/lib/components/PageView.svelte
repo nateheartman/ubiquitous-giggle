@@ -5,7 +5,9 @@
   import Editor from '../editor/Editor.svelte';
   import Backlinks from '../ui/Backlinks.svelte';
   import TagRow from '../ui/TagRow.svelte';
+  import AreaChip, { openAreaMenu } from '../ui/AreaChip.svelte';
   import RowProperties from '../db/RowProperties.svelte';
+  import { builtins } from '../builtins.svelte';
   import { databases } from '../databases.svelte';
   import { randomIcon } from '../page-icon';
   import { store } from '../store.svelte';
@@ -28,6 +30,13 @@
 
   // Live metadata (title/icon/width) comes from the store, content from `page`.
   const meta = $derived(store.byId.get(page.id));
+  /** Whether the page can sit in an Area, and the one it's in (its own or its project's). */
+  const areaable = $derived(builtins.canHaveArea(page.id));
+  const area = $derived.by(() => {
+    const id = areaable ? builtins.effectiveArea(page.id) : null;
+    const p = id ? store.byId.get(id) : undefined;
+    return p && !p.deletedAt ? p : undefined;
+  });
   let titleEl: HTMLHeadingElement;
   let editor = $state<{ focusStart(): void; focusEnd(): void; start(content: JSONContent[]): void; insertDatabase(id: string): void }>();
   /** The body is empty: offer ways to start it. */
@@ -113,7 +122,7 @@
     {#if meta?.icon}
       <button class="page-icon" onclick={pickIcon} data-tip={t('pages.head.changeIcon')}><PageIcon icon={meta.icon} /></button>
     {/if}
-    {#if !meta?.icon || !meta?.tags.length}
+    {#if !meta?.icon || !meta?.tags.length || (areaable && !area)}
       <div class="head-tools">
         {#if !meta?.icon}
           <button class="tool" onclick={() => store.update(page.id, { icon: randomIcon() }, { immediate: true })}>
@@ -125,6 +134,12 @@
           <button class="tool" onclick={(e) => ui.pickTags(e.currentTarget as Element, 'pages', page.id)}>
             <Icon name="tag" size={16} />
             {t('pages.head.addTag')}
+          </button>
+        {/if}
+        {#if areaable && !area}
+          <button class="tool" onclick={(e) => openAreaMenu(e.currentTarget, page.id)}>
+            <Icon name="layers" size={16} />
+            {t('pages.head.addArea')}
           </button>
         {/if}
       </div>
@@ -141,8 +156,11 @@
     ></h1>
   </div>
 
-  {#if meta?.tags.length}
-    <div class="page-tags"><TagRow table="pages" id={page.id} /></div>
+  {#if meta?.tags.length || area}
+    <div class="page-tags">
+      {#if area}<AreaChip pageId={page.id} />{/if}
+      {#if meta?.tags.length}<TagRow table="pages" id={page.id} />{/if}
+    </div>
   {/if}
 
   {#if databases.rows[page.id]}
@@ -192,6 +210,10 @@
     top: 16px;
   }
   .page-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
     margin: -2px 0 16px;
   }
   .page-icon {

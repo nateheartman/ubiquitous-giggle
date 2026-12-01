@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * A chart of a view's rows: how many (or how much) per choice, course or
+   * A chart of a view's rows: how many (or how much) per choice, Area or
    * month. Bars rank categories, a donut shows shares (six slices at most,
    * the rest folded into "Other"), a line follows months. One colour for one
    * series; a choice's own colour marks its label. Every value is written

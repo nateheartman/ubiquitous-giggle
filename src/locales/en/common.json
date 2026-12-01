@@ -91,5 +91,7 @@
     "@megabytes": "a file size in megabytes; {size} is a number like 1.5",
     "gigabytes": "{size} GB",
     "@gigabytes": "a file size in gigabytes; {size} is a number like 1.5"
-  }
+  },
+  "area": "Area",
+  "@area": "an Area: an ongoing part of work with no end date (like Marketing or Hiring) that pages, projects and tasks sit in; one word"
 }

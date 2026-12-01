@@ -160,16 +160,15 @@
   "cell": {
     "notANumber": "“{text}” isn’t a number",
     "@notANumber": "message after typing into a number cell something that can't be read as a number; {text} is what was typed",
-    "noCourses": "No courses yet.",
-    "@noCourses": "shown in a course cell's picker when there are no courses (school classes) to choose",
-    "newCourse": "New course…",
-    "@newCourse": "command in a course cell's picker that makes a new course (a school class)",
     "missingFile": "Missing file",
     "@missingFile": "shown instead of a file's name when the file is no longer in the library",
     "noFiles": "No files yet.",
     "@noFiles": "shown in a files cell's picker while the cell has no files",
     "addFromFiles": "Add from Files…",
-    "@addFromFiles": "command in a files cell's picker that opens a chooser of files from the Files view (the app's file library, as the Files view is named)"
+    "@addFromFiles": "command in a files cell's picker that opens a chooser of files from the Files view (the app's file library, as the Files view is named)",
+    "noAreas": "No areas yet.",
+    "noArea": "No area",
+    "@noArea": "picker item that takes a row out of its Area"
   },
   "value": {
     "error": "Error",

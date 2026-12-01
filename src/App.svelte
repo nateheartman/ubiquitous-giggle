@@ -58,6 +58,7 @@
   import TagView from './lib/views/TagView.svelte';
   import CourseView from './lib/views/CourseView.svelte';
   import ProjectView from './lib/views/ProjectView.svelte';
+  import AreaView from './lib/views/AreaView.svelte';
   import CaptureSheet from './lib/sheets/CaptureSheet.svelte';
   import AssignmentsView from './lib/views/AssignmentsView.svelte';
   import CalendarView from './lib/views/CalendarView.svelte';
@@ -152,6 +153,7 @@
     void store.view;
     void store.courseId;
     void store.projectId;
+    void store.areaId;
     void store.tag;
     if (scroller) scroller.scrollTop = 0;
     scrolled = false;
@@ -404,6 +406,8 @@
         {#if planner.loaded && library.loaded}
           {#key store.courseId}<CourseView id={store.courseId} />{/key}
         {/if}
+      {:else if store.view === 'area' && store.areaId}
+        {#key store.areaId}<AreaView id={store.areaId} />{/key}
       {:else if store.view === 'project' && store.projectId}
         {#if planner.loaded && library.loaded}
           {#key store.projectId}<ProjectView id={store.projectId} />{/key}

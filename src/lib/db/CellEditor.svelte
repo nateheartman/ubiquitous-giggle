@@ -15,10 +15,9 @@
   import OptionPicker from './OptionPicker.svelte';
   import DatePicker from './DatePicker.svelte';
   import RelationPicker from './RelationPicker.svelte';
-  import { colorVar } from '../colors';
   import { databases } from '../databases.svelte';
   import { library } from '../library.svelte';
-  import { planner } from '../planner.svelte';
+  import { builtins } from '../builtins.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
   import { t } from '../i18n';
@@ -71,6 +70,8 @@
   let done = false;
 
   onMount(() => {
+    // The Areas' order and colours are their rows'.
+    if (prop.type === 'area') void databases.ensure([builtins.dbId('areas')]);
     if (!isText) {
       // Instant ones: a checkbox flips, tags and files use the app's pickers.
       if (prop.type === 'checkbox') {
@@ -79,7 +80,7 @@
       } else if (prop.type === 'tags') {
         ui.pickTags(anchor, 'pages', row.id);
         onclose(null);
-      } else if (!['select', 'multiSelect', 'status', 'date', 'relation', 'course', 'files'].includes(prop.type)) {
+      } else if (!['select', 'multiSelect', 'status', 'date', 'relation', 'area', 'files'].includes(prop.type)) {
         onclose(null);
       }
       return;
@@ -170,35 +171,26 @@
   <Popover {anchor} {width} onclose={() => onclose(null)} label={prop.name}>
     <RelationPicker {row} {prop} query={initial ?? ''} onchange={(ids) => set(ids)} />
   </Popover>
-{:else if prop.type === 'course'}
+{:else if prop.type === 'area'}
   <Popover {anchor} {width} onclose={() => onclose(null)} label={prop.name}>
-    {#each planner.activeCourses as c (c.id)}
+    {@const own = databases.raw(row, prop)}
+    {#each builtins.liveAreas() as a (a.id)}
       <button
         class="pop-item"
         onclick={() => {
-          set(current === c.id ? null : c.id);
+          set(own === a.id ? null : a.id);
           onclose(null);
         }}
       >
-        <span class="dot" style:--dot={colorVar(c.color)}></span>
-        <span class="grow">{c.name || t('common.untitled')}</span>
-        {#if current === c.id}<Icon name="check" size={14} stroke={2.4} />{/if}
+        <span class="dot" style:--dot={builtins.areaColor(a.id)}></span>
+        <span class="grow">{a.title || t('common.untitled')}</span>
+        {#if own === a.id}<Icon name="check" size={14} stroke={2.4} />{/if}
       </button>
     {:else}
-      <p class="none">{t('dbEdit.cell.noCourses')}</p>
+      <p class="none">{t('dbEdit.cell.noAreas')}</p>
     {/each}
-    <div class="pop-sep"></div>
-    <button
-      class="pop-item"
-      onclick={async () => {
-        const c = await planner.promptCourse();
-        if (c) set(c.id);
-        onclose(null);
-      }}
-    >
-      <Icon name="plus" size={14} /><span class="grow">{t('dbEdit.cell.newCourse')}</span>
-    </button>
-    {#if current}
+    {#if own}
+      <div class="pop-sep"></div>
       <button
         class="pop-item"
         onclick={() => {
@@ -206,7 +198,7 @@
           onclose(null);
         }}
       >
-        <Icon name="x" size={14} /><span class="grow">{t('common.actions.clear')}</span>
+        <Icon name="x" size={14} /><span class="grow">{t('dbEdit.cell.noArea')}</span>
       </button>
     {/if}
   </Popover>

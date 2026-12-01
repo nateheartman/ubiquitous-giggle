@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * A board: one column per choice (status, select, course…). Dragging a
+   * A board: one column per choice (status, select, Area…). Dragging a
    * card to another column changes that property; within a column it sets
    * the order (when the view isn't sorted).
    */
@@ -25,7 +25,7 @@
   const columns = $derived((groups ?? []).filter((g) => !hidden.has(g.key) && (g.key !== '' || g.rows.length) && !(c.hideEmptyGroups && !g.rows.length)));
   const hiddenGroups = $derived((groups ?? []).filter((g) => hidden.has(g.key)));
   const manual = $derived(!(c.sorts ?? []).length);
-  const movable = $derived(!!prop && ['select', 'status', 'multiSelect', 'course', 'checkbox', 'text'].includes(prop.type));
+  const movable = $derived(!!prop && ['select', 'status', 'multiSelect', 'area', 'checkbox', 'text'].includes(prop.type));
   const width = $derived(c.cardSize === 'small' ? 220 : c.cardSize === 'large' ? 320 : 264);
 
   let editing = $state<string | null>(null);

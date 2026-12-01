@@ -147,8 +147,6 @@
     "@removeQuestion": "screen-reader name of the button that takes a question off the form (the property stays in the database)",
     "noChoices": "No choices yet: add some in the property’s settings.",
     "@noChoices": "shown in place of a form question's choices when its property has none",
-    "noCourses": "No courses yet.",
-    "@noCourses": "shown in place of a form's course question when there are no school courses",
     "pickDate": "Pick a date",
     "@pickDate": "a form's date question before a date is chosen: clicking it opens a date picker",
     "linkTo": "Link to {database}",
@@ -170,7 +168,8 @@
     "submit": "Submit",
     "@submit": "the text of a form's send button when the form doesn't set its own (a verb)",
     "addsRowTo": "Adds a row to {database}",
-    "@addsRowTo": "beside a form's send button: what sending does; {database} is the database's name"
+    "@addsRowTo": "beside a form's send button: what sending does; {database} is the database's name",
+    "noAreas": "No areas yet."
   },
   "list": {
     "addSubItem": "Add a sub-item",

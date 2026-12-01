@@ -79,7 +79,7 @@ export const TEMPLATES: Template[] = [
       ['status', t('database.templates.tasks.props.status'), 'status', { options: STATUS_OPTIONS.map((o) => ({ ...o })) }],
       ['due', t('database.templates.tasks.props.due'), 'date', { onCalendar: true }],
       ['priority', t('database.templates.tasks.props.priority'), 'select', { options: priority }],
-      ['course', t('common.course'), 'course'],
+      ['area', t('database.types.area'), 'area'],
     ],
     [
       ['board', t('database.viewNames.board'), 'board', { group: 'status' }],
@@ -184,35 +184,6 @@ export const TEMPLATES: Template[] = [
     ],
   ),
   make(
-    'study',
-    t('database.templates.study.name'),
-    lineIcon('clock', 'yellow'),
-    t('database.templates.study.description'),
-    t('database.templates.study.props.title'),
-    [
-      ['course', t('common.course'), 'course'],
-      ['date', t('database.templates.study.props.date'), 'date'],
-      ['minutes', t('database.templates.study.props.minutes'), 'number'],
-      [
-        'focus',
-        t('database.templates.study.props.focus'),
-        'select',
-        {
-          options: opts(
-            ['low', t('database.templates.study.options.low'), 'gray'],
-            ['ok', t('database.templates.study.options.ok'), 'yellow'],
-            ['deep', t('database.templates.study.options.deep'), 'green'],
-          ),
-        },
-      ],
-    ],
-    [
-      ['table', t('database.templates.study.views.log'), 'table', { sorts: [{ prop: 'date', dir: 'desc' }], calc: { minutes: 'sum' } }],
-      ['chart', t('database.templates.study.views.minutesPerCourse'), 'chart', { chart: { kind: 'bar', x: 'course', agg: 'sum', y: 'minutes' } }],
-      ['calendar', t('database.viewNames.calendar'), 'calendar', { dateProp: 'date' }],
-    ],
-  ),
-  make(
     'expenses',
     t('database.templates.expenses.name'),
     lineIcon('wallet', 'teal'),
@@ -285,13 +256,13 @@ export const TEMPLATES: Template[] = [
     [
       ['email', t('database.templates.contacts.props.email'), 'email'],
       ['phone', t('database.templates.contacts.props.phone'), 'phone'],
-      ['course', t('common.course'), 'course'],
+      ['area', t('database.types.area'), 'area'],
       ['birthday', t('database.templates.contacts.props.birthday'), 'date'],
       ['tags', t('common.tags'), 'tags'],
     ],
     [
       ['table', t('database.templates.contacts.views.everyone'), 'table'],
-      ['gallery', t('database.templates.contacts.views.cards'), 'gallery', { shown: ['email', 'course'] }],
+      ['gallery', t('database.templates.contacts.views.cards'), 'gallery', { shown: ['email', 'area'] }],
     ],
   ),
   make(

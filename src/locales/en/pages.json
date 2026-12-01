@@ -5,7 +5,9 @@
     "addIcon": "Add icon",
     "@addIcon": "button above a page's title that gives the page an icon (a verb phrase)",
     "addTag": "Add tag",
-    "@addTag": "button above a page's title that adds a tag like #exam to the page (a verb phrase)"
+    "@addTag": "button above a page's title that adds a tag like #exam to the page (a verb phrase)",
+    "addArea": "Add area",
+    "@addArea": "button above a page's title that puts the page in an Area, like Marketing (a verb phrase)"
   },
   "starters": {
     "region": "Start this page",
@@ -229,5 +231,35 @@
     "@gathering": "shown briefly while the Galaxy view works out where every page goes, in big workspaces",
     "failed": "Couldn't read the links between your pages",
     "@failed": "message when the Galaxy view couldn't load which pages link to which; the stars are still shown, without their lines"
+  },
+  "area": {
+    "open": "Open {name}",
+    "@open": "menu item on a page's Area chip that shows the Area's screen; {name} is the Area",
+    "none": "No area",
+    "@none": "menu item that takes a page out of its Area",
+    "noAreas": "No areas yet",
+    "change": "Change area",
+    "@change": "tooltip on the Area chip under a page's title",
+    "label": "Area: {name}",
+    "@label": "screen-reader name of the Area chip under a page's title; {name} is the Area",
+    "projects": "Projects",
+    "@projects": "heading on an Area's screen over the projects in it; one word",
+    "tasks": "Tasks",
+    "@tasks": "heading on an Area's screen over the tasks in it; one word",
+    "notes": "Notes",
+    "@notes": "heading on an Area's screen over the notes in it; one word",
+    "resources": "Resources",
+    "@resources": "heading on an Area's screen over the other pages in it (reference material); one word",
+    "items": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "@items": "under an Area's name on its screen: how many pages are in it; {count} is a number",
+    "openPage": "Open page",
+    "@openPage": "button on an Area's screen that opens the Area's own page (its notes and properties)",
+    "nothingHere": "Nothing here yet",
+    "gone": "This area is gone",
+    "@gone": "heading on the screen of an Area that was deleted",
+    "goneText": "It was deleted, so there's nothing to show."
   }
 }

@@ -11,10 +11,11 @@ import { untrack } from 'svelte';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { api } from './api';
 import { automate } from './automate.svelte';
+import { builtins } from './builtins.svelte';
+import { ROLE_IDS } from './builtin-rules';
 import { clock } from './clock.svelte';
 import { colorVar } from './colors';
 import { library } from './library.svelte';
-import { planner } from './planner.svelte';
 import { prefs } from './prefs.svelte';
 import { store } from './store.svelte';
 import { tags } from './tags.svelte';
@@ -91,7 +92,6 @@ const CHANGE_TYPE: Record<Exclude<PropertyType, 'title'>, { undone: Key; redone:
   url: { undone: 'database.history.changeType.url.undone', redone: 'database.history.changeType.url.redone' },
   email: { undone: 'database.history.changeType.email.undone', redone: 'database.history.changeType.email.redone' },
   phone: { undone: 'database.history.changeType.phone.undone', redone: 'database.history.changeType.phone.redone' },
-  course: { undone: 'database.history.changeType.course.undone', redone: 'database.history.changeType.course.redone' },
   area: { undone: 'database.history.changeType.area.undone', redone: 'database.history.changeType.area.redone' },
   tags: { undone: 'database.history.changeType.tags.undone', redone: 'database.history.changeType.tags.redone' },
   files: { undone: 'database.history.changeType.files.undone', redone: 'database.history.changeType.files.redone' },
@@ -537,11 +537,9 @@ class Databases {
       case 'select':
       case 'status':
         return typeof c === 'string' && option(p, c) ? c : null;
-      case 'course':
-        return typeof c === 'string' && planner.courseById.has(c) ? c : null;
       case 'area':
-        // The page's own, not a cell (an inherited Area isn't read here yet).
-        return page?.areaId ?? null;
+        // Not a cell: the page's own Area, else (a task or note) its project's.
+        return page ? builtins.effectiveArea(row.id) : null;
       case 'multiSelect':
         return asList(c).filter((id) => option(p, id));
       case 'files':
@@ -597,8 +595,8 @@ class Databases {
         return option(p, v)?.name ?? '';
       case 'multiSelect':
         return (v as string[]).map((id) => option(p, id)?.name ?? '').join(', ');
-      case 'course':
-        return v ? (planner.courseById.get(v as string)?.name ?? '') : '';
+      case 'area':
+        return v ? this.title(v as string) : '';
       case 'tags':
         return (v as string[]).join(', ');
       case 'files':
@@ -701,8 +699,8 @@ class Databases {
         return option(q, v)?.name ?? null;
       case 'multiSelect':
         return (v as string[]).map((id) => option(q, id)?.name ?? '');
-      case 'course':
-        return v ? (planner.courseById.get(v as string)?.name ?? null) : null;
+      case 'area':
+        return v ? this.title(v as string) : null;
       case 'files':
         return (v as string[]).map((id) => library.byId.get(id)?.name ?? '');
       case 'relation':
@@ -773,16 +771,19 @@ class Databases {
     });
   }
 
-  /** Options (or courses) a property's values can take, as groups. */
+  /** Options (or Areas) a property's values can take, as groups. */
   groupsFor(p: Property): { key: string; label: string; color?: string }[] {
     if (HAS_OPTIONS.has(p.type)) return options(p).map((o) => ({ key: o.id, label: o.name, color: colorVar(o.color) }));
-    if (p.type === 'course') return planner.courses.map((c) => ({ key: c.id, label: c.name || t('common.untitled'), color: colorVar(c.color) }));
+    if (p.type === 'area') return builtins.liveAreas().map((a) => ({ key: a.id, label: a.title || t('common.untitled'), color: builtins.areaColor(a.id) }));
     return [];
   }
 
   labelFor(p: Property, key: string): string {
     if (HAS_OPTIONS.has(p.type)) return option(p, key)?.name ?? t('database.deletedOption');
-    if (p.type === 'course') return planner.courseById.get(key)?.name ?? t('database.deletedCourse');
+    if (p.type === 'area') {
+      const page = store.byId.get(key);
+      return page && !page.deletedAt ? page.title || t('common.untitled') : t('database.deletedArea');
+    }
     if (p.type === 'relation') return this.title(key);
     if (p.type === 'tags') return `#${key}`;
     if (p.type === 'files') return library.byId.get(key)?.name ?? '';
@@ -792,6 +793,7 @@ class Databases {
   ctx(dbId: string): Ctx {
     // Asked once per row while sorting and filtering; a property's kind holds for one query.
     const kinds = new Map<Property, ValueKind>();
+    let areaOrder: Map<string, number> | undefined;
     return {
       get: (row, p) => this.get(row, p),
       text: (row, p) => this.text(row, p),
@@ -801,7 +803,7 @@ class Databases {
         return k;
       },
       rank: (p, key) => {
-        const i = p.type === 'course' ? planner.courses.findIndex((c) => c.id === key) : options(p).findIndex((o) => o.id === key);
+        const i = p.type === 'area' ? ((areaOrder ??= new Map(builtins.liveAreas().map((a, n) => [a.id, n]))).get(key) ?? -1) : options(p).findIndex((o) => o.id === key);
         return i < 0 ? 1e9 : i;
       },
       groups: (p) => this.groupsFor(p),
@@ -841,7 +843,8 @@ class Databases {
       JSON.stringify(view.config),
       JSON.stringify(props),
       ...[...reach].map((db) => `${this.#version[db] ?? 0}:${store.stamp(db, this.props(db).some((p) => p.type === 'edited'))}`),
-      props.some((p) => p.type === 'course') ? JSON.stringify(planner.courses) : '',
+      // An Area is read off pages: its name, and the Areas of a task's projects.
+      props.some((p) => p.type === 'area') ? [ROLE_IDS.areas, ROLE_IDS.projects].map((db) => `${this.#version[db] ?? 0}:${store.stamp(db)}`).join(':') : '',
     ].join('\n');
     const files = props.some((p) => p.type === 'files') ? library.byId : null;
     const rows = this.rowsOf(dbId);
@@ -929,7 +932,7 @@ class Databases {
   findRows(query: string, limit = 5): { row: DbRow; prop: Property; text: string }[] {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return [];
-    const SEARCHED = new Set<PropertyType>(['text', 'select', 'multiSelect', 'status', 'url', 'email', 'phone', 'course', 'tags', 'number', 'date', 'relation']);
+    const SEARCHED = new Set<PropertyType>(['text', 'select', 'multiSelect', 'status', 'url', 'email', 'phone', 'area', 'tags', 'number', 'date', 'relation']);
     const out: { row: DbRow; prop: Property; text: string }[] = [];
     for (const d of this.list) {
       const props = this.visibleProps(d.id).filter((p) => SEARCHED.has(p.type));
@@ -1035,6 +1038,7 @@ class Databases {
   raw(row: DbRow, p: Property): CellValue {
     if (p.type === 'title') return this.#page(row.id)?.title ?? '';
     if (p.type === 'tags') return [...(this.#page(row.id)?.tags ?? [])];
+    if (p.type === 'area') return this.#page(row.id)?.areaId ?? null;
     const v = row.cells[p.id];
     return v === undefined ? null : $state.snapshot(v) as CellValue;
   }
@@ -1079,6 +1083,9 @@ class Databases {
         return;
       case 'tags':
         void tags.set('pages', row.id, asList(value));
+        return;
+      case 'area':
+        void store.setArea(row.id, typeof value === 'string' && value ? value : null);
         return;
       case 'created':
       case 'edited':
@@ -1140,9 +1147,9 @@ class Databases {
         return s ? this.#optionFor(p, s) : null;
       case 'multiSelect':
         return [...new Set(s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean).map((x) => this.#optionFor(p, x)))];
-      case 'course': {
-        const c = planner.courses.find((x) => x.name.trim().toLowerCase() === s.toLowerCase());
-        return c?.id ?? null;
+      case 'area': {
+        const a = builtins.liveAreas().find((x) => x.title.trim().toLowerCase() === s.toLowerCase());
+        return a?.id ?? null;
       }
       case 'tags':
         return s.split(/[,;\s]+/).map((x) => x.replace(/^#/, '')).filter(Boolean);
@@ -1220,7 +1227,7 @@ class Databases {
       if (p && group.key) {
         if (p.type === 'multiSelect') out[p.id] = [group.key];
         else if (p.type === 'checkbox') out[p.id] = group.key === 'true';
-        else if (p.type === 'select' || p.type === 'status' || p.type === 'course') out[p.id] = group.key;
+        else if (p.type === 'select' || p.type === 'status' || p.type === 'area') out[p.id] = group.key;
         else if (p.type === 'text') out[p.id] = group.key;
       }
     }
@@ -1590,9 +1597,14 @@ class Databases {
   async #create(dbId: string, list: NewRow[]): Promise<DbRow[]> {
     try {
       await this.flush();
+      // An Area isn't a cell: it's put on the new row's page once it's made.
+      const areaProps = this.props(dbId).filter((p) => p.type === 'area');
+      const areas = list.map((r) => areaProps.map((p) => r.cells[p.id]).find((v): v is string => typeof v === 'string' && !!v) ?? null);
+      if (areaProps.length) list = list.map((r) => ({ ...r, cells: Object.fromEntries(Object.entries(r.cells).filter(([id]) => !areaProps.some((p) => p.id === id))) }));
       const created: CreatedRow[] = [];
       for (let i = 0; i < list.length; i += BATCH) created.push(...(await api.createRows(dbId, list.slice(i, i + BATCH))));
       this.#adopt(created);
+      await Promise.all(created.map((c, i) => (areas[i] ? store.setArea(c.row.id, areas[i]) : null)));
       return created.map((c) => this.rows[c.row.id]);
     } catch (e) {
       ui.error(e);
@@ -1938,7 +1950,7 @@ class Databases {
     };
     switch (type) {
       case 'board': {
-        const g = first('status', 'select', 'course', 'checkbox', 'multiSelect') ?? (await this.addProperty(dbId, 'status', { name: this.freeName(dbId, typeInfo('status').label) }));
+        const g = first('status', 'select', 'area', 'checkbox', 'multiSelect') ?? (await this.addProperty(dbId, 'status', { name: this.freeName(dbId, typeInfo('status').label) }));
         return { group: g?.id ?? null };
       }
       case 'calendar': {
@@ -1952,7 +1964,7 @@ class Databases {
       case 'form':
         return { form: { fields: props.filter((p) => FORM_TYPES.has(p.type)).map((p) => ({ prop: p.id, required: p.type === 'title' })) } };
       case 'chart': {
-        const x = first('status', 'select', 'course', 'multiSelect', 'checkbox', 'tags', 'date');
+        const x = first('status', 'select', 'area', 'multiSelect', 'checkbox', 'tags', 'date');
         const y = first('number');
         return { chart: { kind: 'bar', x: x?.id ?? 'title', agg: y ? 'sum' : 'count', y: y?.id } };
       }
@@ -2278,13 +2290,13 @@ const parseCsv = (text: string) => parseRawCsv(text).map((row) => row.map(unguar
 const BATCH = 20_000;
 
 /** Types a button or automation can set. */
-export const ACTION_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'course']);
+export const ACTION_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'area']);
 
 /** Types a form can ask for. */
-export const FORM_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'course', 'relation', 'files', 'tags']);
+export const FORM_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'area', 'relation', 'files', 'tags']);
 
 /** Types whose cells a new row can be given from a view's filters. */
-const EDITABLE_CELL = new Set<PropertyType>(['text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'course']);
+const EDITABLE_CELL = new Set<PropertyType>(['text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'area']);
 
 const VIEW_NAME_KEYS: Record<ViewType, Key> = {
   table: 'database.viewNames.table',

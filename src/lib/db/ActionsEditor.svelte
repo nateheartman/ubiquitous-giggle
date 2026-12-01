@@ -12,7 +12,7 @@
   import Rich from '../i18n/Rich.svelte';
   import { options } from './schema';
   import { databases, ACTION_TYPES } from '../databases.svelte';
-  import { planner } from '../planner.svelte';
+  import { builtins } from '../builtins.svelte';
   import { t } from '../i18n';
   import type { ActionValue, DbAction, Property } from '../types';
 
@@ -51,8 +51,8 @@
       }
       case 'multiSelect':
         return options(p)[0] ? { mode: 'value', value: [options(p)[0].id] } : { mode: 'clear' };
-      case 'course':
-        return planner.courses[0] ? { mode: 'value', value: planner.courses[0].id } : { mode: 'clear' };
+      case 'area':
+        return builtins.liveAreas()[0] ? { mode: 'value', value: builtins.liveAreas()[0].id } : { mode: 'clear' };
       default:
         return { mode: 'value', value: '' };
     }
@@ -81,7 +81,7 @@
     if (v.mode === 'value') {
       if (p.type === 'checkbox') return v.value ? 'on' : 'off';
       if (p.type === 'multiSelect') return `o:${(v.value as string[])?.[0] ?? ''}`;
-      if (p.type === 'select' || p.type === 'status' || p.type === 'course') return `o:${String(v.value ?? '')}`;
+      if (p.type === 'select' || p.type === 'status' || p.type === 'area') return `o:${String(v.value ?? '')}`;
       return 'set';
     }
     if (v.mode === 'today') return `today:${v.days ?? 0}`;
@@ -159,8 +159,8 @@
                   {:else if p.type === 'select' || p.type === 'status' || p.type === 'multiSelect'}
                     {#each options(p) as o (o.id)}<option value="o:{o.id}">{o.name}</option>{/each}
                     <option value="clear">{t('dbAuto.actions.empty')}</option>
-                  {:else if p.type === 'course'}
-                    {#each planner.courses as course (course.id)}<option value="o:{course.id}">{course.name || t('common.untitled')}</option>{/each}
+                  {:else if p.type === 'area'}
+                    {#each builtins.liveAreas() as area (area.id)}<option value="o:{area.id}">{area.title || t('common.untitled')}</option>{/each}
                     <option value="clear">{t('dbAuto.actions.empty')}</option>
                   {:else if p.type === 'number'}
                     <option value="add">{t('dbAuto.actions.itselfPlus')}</option>
@@ -188,7 +188,7 @@
             }}
             aria-label={t('dbAuto.actions.number')}
           />
-        {:else if p && !['checkbox', 'date', 'select', 'status', 'multiSelect', 'course', 'number'].includes(p.type) && a.value.mode === 'value'}
+        {:else if p && !['checkbox', 'date', 'select', 'status', 'multiSelect', 'area', 'number'].includes(p.type) && a.value.mode === 'value'}
           <input
             class="pop-input small"
             value={String(a.value.value ?? '')}

@@ -10,8 +10,8 @@ import type { PageMeta, PagePatch } from './types';
 const SAVE_DELAY = 400;
 
 /** What fills the main area: a page, a tag's items, a course, or an app view. */
-export type View = 'page' | 'tag' | 'course' | 'project' | 'home' | 'assignments' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy';
-export type AppView = Exclude<View, 'page' | 'tag' | 'course' | 'project'>;
+export type View = 'page' | 'tag' | 'course' | 'project' | 'area' | 'home' | 'assignments' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy';
+export type AppView = Exclude<View, 'page' | 'tag' | 'course' | 'project' | 'area'>;
 export const VIEWS: AppView[] = ['home', 'assignments', 'calendar', 'files', 'cards', 'friends', 'galaxy'];
 
 /** A place in the app (one step of back/forward history). */
@@ -78,6 +78,8 @@ class Store {
   courseId = $state<string | null>(null);
   /** The project whose view is showing (view "project"; Work mode). */
   projectId = $state<string | null>(null);
+  /** The Area (a row of Areas) whose screen is showing (view "area"). */
+  areaId = $state<string | null>(null);
   saving = $state(false);
   #history = $state<Entry[]>([]);
   #historyIndex = $state(-1);
@@ -435,6 +437,18 @@ class Store {
     if (this.view === 'project' && this.projectId === id) this.go('home');
   }
 
+  /** Shows an Area's screen: its projects, tasks, notes and other pages. */
+  openArea(id: string, { push = true }: { push?: boolean } = {}) {
+    if (this.view === 'area' && this.areaId === id) return;
+    this.view = 'area';
+    this.areaId = id;
+    this.courseId = null;
+    this.projectId = null;
+    this.tag = null;
+    this.currentId = null;
+    if (push) this.#push({ view: 'area', id });
+  }
+
   #push(entry: Entry) {
     this.navDirection = 'push';
     const next = this.#history.slice(0, this.#historyIndex + 1);
@@ -476,13 +490,14 @@ class Store {
     if (entry.view === 'tag') this.openTag(entry.id ?? '', { push: false });
     else if (entry.view === 'course') this.openCourse(entry.id ?? '', { push: false });
     else if (entry.view === 'project') this.openProject(entry.id ?? '', { push: false });
+    else if (entry.view === 'area') this.openArea(entry.id ?? '', { push: false });
     else if (entry.view === 'page') this.open(entry.id ?? '', { push: false });
     else this.go(entry.view, { push: false });
   }
 
   /** The place showing now. */
   get place(): Entry {
-    return { view: this.view, id: this.view === 'page' ? this.currentId : this.view === 'tag' ? this.tag : this.view === 'course' ? this.courseId : this.view === 'project' ? this.projectId : null };
+    return { view: this.view, id: this.view === 'page' ? this.currentId : this.view === 'tag' ? this.tag : this.view === 'course' ? this.courseId : this.view === 'project' ? this.projectId : this.view === 'area' ? this.areaId : null };
   }
 
   /** The active tab's history, to keep while another tab is showing. */

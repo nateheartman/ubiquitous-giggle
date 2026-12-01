@@ -8,7 +8,7 @@
   import Icon from '../../components/Icon.svelte';
   import TextField from './TextField.svelte';
   import { databases } from '../../databases.svelte';
-  import { planner } from '../../planner.svelte';
+  import { builtins } from '../../builtins.svelte';
   import { tags } from '../../tags.svelte';
   import { options } from '../schema';
   import { LIST_TYPES } from '../automation';
@@ -38,7 +38,7 @@
     switch (v.mode) {
       case 'value':
         if (p.type === 'checkbox') return v.value ? 'on' : 'off';
-        if (p.type === 'select' || p.type === 'status' || p.type === 'course') return `o:${String(v.value ?? '')}`;
+        if (p.type === 'select' || p.type === 'status' || p.type === 'area') return `o:${String(v.value ?? '')}`;
         if (p.type === 'multiSelect' && Array.isArray(v.value) && v.value.length === 1) return `o:${v.value[0]}`;
         if (p.type === 'number') return 'number';
         return 'text';
@@ -100,8 +100,8 @@
     {:else if p.type === 'select' || p.type === 'status'}
       {#each options(p) as o (o.id)}<option value="o:{o.id}">{o.name}</option>{/each}
       <option value="text">{t('automate.ui.fromText')}</option>
-    {:else if p.type === 'course'}
-      {#each planner.courses as c (c.id)}<option value="o:{c.id}">{c.name || t('common.untitled')}</option>{/each}
+    {:else if p.type === 'area'}
+      {#each builtins.liveAreas() as a (a.id)}<option value="o:{a.id}">{a.title || t('common.untitled')}</option>{/each}
     {:else if p.type === 'number'}
       <option value="add">{t('dbAuto.actions.itselfPlus')}</option>
       <option value="number">{t('dbAuto.actions.aNumber')}</option>
