@@ -417,7 +417,13 @@ export interface CellAction {
 
 /** The rows an "edit pages in" action changes. */
 export type EditTarget =
-  | { mode: 'filter'; filter?: FilterGroup; /** Legacy (read only): flat rules, converted with `toTree`. Required until Task 2 moves readers/writers to `filter`. */ filters: FilterRule[]; match: 'all' | 'any' }
+  | {
+      mode: 'filter';
+      filter?: FilterGroup;
+      /** Legacy (read only): flat rules, converted with `toTree`. */
+      filters?: FilterRule[];
+      match?: 'all' | 'any';
+    }
   | { mode: 'var'; name: string };
 
 /** Who a notification or email is for: a row (of a People database, say), the rows (or address) in a property of the trigger page, or an address. */
@@ -428,7 +434,13 @@ export interface AutoVar {
   name: string;
   formula: string;
   /** Instead of the formula: these pages (a list of rows, like a relation's). */
-  query?: { db: string; filter?: FilterGroup; /** Legacy (read only): flat rules, converted with `toTree`. Required until Task 2 moves readers/writers to `filter`. */ filters: FilterRule[]; match: 'all' | 'any' } | null;
+  query?: {
+    db: string;
+    filter?: FilterGroup;
+    /** Legacy (read only): flat rules, converted with `toTree`. */
+    filters?: FilterRule[];
+    match?: 'all' | 'any';
+  } | null;
 }
 
 /** The value a "set" action gives. */

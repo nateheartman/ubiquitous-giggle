@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { FilterGroup, FilterNode, FilterRule } from '../types';
-import { certainRules, depthOf, mapRules, rulesOf, testTree, toTree } from './filter-tree';
+import { certainRules, depthOf, mapRules, rulesOf, testTree, toTree, viewTree, withFilter } from './filter-tree';
+import { patchedConfig } from './view-ops';
 
 const r = (prop: string): FilterRule => ({ id: prop, prop, op: 'isEmpty' });
 const grp = (match: 'and' | 'or', items: FilterNode[]): FilterGroup => ({ id: 'g', match, items });
@@ -40,4 +41,17 @@ test('mapRules rebuilds only changed branches', () => {
   const out = mapRules(g, (x) => (x.prop === 'a' ? { ...x, op: 'x' } : x));
   expect(out).not.toBe(g);
   expect(out.items[1]).toBe(inner);
+});
+
+test('a view reads its stored tree, else its legacy rules', () => {
+  const g = grp('or', [r('a')]);
+  expect(viewTree({ filter: g, filters: [r('z')] })).toBe(g);
+  expect(viewTree({ filters: [r('a')], match: 'any' }).match).toBe('or');
+});
+
+test('saving a tree drops the legacy fields', () => {
+  const g = grp('and', [r('a')]);
+  expect(withFilter({ filters: [r('z')], match: 'any' as const, group: 'x' }, g)).toEqual({ filter: g, group: 'x' });
+  expect(patchedConfig({ filters: [r('z')], match: 'any', group: 'x' }, { filter: g })).toEqual({ filter: g, group: 'x' });
+  expect(patchedConfig({ filters: [r('z')] }, { group: 'y' })).toEqual({ filters: [r('z')], group: 'y' });
 });

@@ -15,6 +15,7 @@
   import { automate, AUTO_SET_TYPES } from '../../automate.svelte';
   import { firstValue } from './values';
   import { t, type TextKey } from '../../i18n';
+  import { toTree } from '../filter-tree';
   import type { DbAction } from '../../types';
 
   let {
@@ -60,7 +61,7 @@
         return { type: 'add', db: other, title: '', cells: [] };
       case 'edit': {
         const v = varsBefore(i).at(-1);
-        return { type: 'edit', db: dbId, target: v ? { mode: 'var', name: v } : { mode: 'filter', filters: [], match: 'all' }, sets: [] };
+        return { type: 'edit', db: dbId, target: v ? { mode: 'var', name: v } : { mode: 'filter', filter: toTree() }, sets: [] };
       }
       case 'notify':
         return { type: 'notify', to: [], message: scheduled ? '' : '{Name}' };
@@ -127,7 +128,7 @@
         <CellsEditor db={a.db} cells={a.cells ?? []} onchange={(cells) => update(i, { ...a, cells })} {triggerDb} {vars} addLabel={t('automate.ui.setProperty')} />
       {:else if a.type === 'edit'}
         {@const target = a.target}
-        <select class="pop-input small" value={a.db} onchange={(e) => update(i, { ...a, db: (e.currentTarget as HTMLSelectElement).value, sets: [], target: target.mode === 'filter' ? { ...target, filters: [] } : target })} aria-label={t('dbAuto.actions.database')}>
+        <select class="pop-input small" value={a.db} onchange={(e) => update(i, { ...a, db: (e.currentTarget as HTMLSelectElement).value, sets: [], target: target.mode === 'filter' ? { mode: 'filter', filter: toTree() } : target })} aria-label={t('dbAuto.actions.database')}>
           {#each databases.list as d (d.id)}<option value={d.id}>{d.title || t('common.untitled')}</option>{/each}
         </select>
         <select
@@ -135,7 +136,7 @@
           value={target.mode === 'var' ? `$${target.name}` : 'filter'}
           onchange={(e) => {
             const v = (e.currentTarget as HTMLSelectElement).value;
-            update(i, { ...a, target: v === 'filter' ? { mode: 'filter', filters: [], match: 'all' } : { mode: 'var', name: v.slice(1) } });
+            update(i, { ...a, target: v === 'filter' ? { mode: 'filter', filter: toTree() } : { mode: 'var', name: v.slice(1) } });
           }}
           aria-label={t('automate.ui.whichPages')}
         >
@@ -144,7 +145,7 @@
           {#if target.mode === 'var' && !vars.includes(target.name)}<option value={`$${target.name}`}>{t('automate.ui.pagesInVariable', { name: target.name })}</option>{/if}
         </select>
         {#if target.mode === 'filter'}
-          <Filters db={a.db} filters={target.filters} match={target.match} onchange={(filters, match) => update(i, { ...a, target: { mode: 'filter', filters, match } })} />
+          <Filters db={a.db} filter={toTree(target.filters, target.match, target.filter)} onchange={(filter) => update(i, { ...a, target: { mode: 'filter', filter } })} />
         {/if}
         <CellsEditor db={a.db} cells={a.sets} onchange={(sets) => update(i, { ...a, sets })} {triggerDb} {vars} addLabel={t('automate.ui.editProperty')} />
       {:else if a.type === 'notify'}
@@ -181,7 +182,7 @@
                 value={v.query ? 'query' : /^prop\("[^"]*"\)$/.test(v.formula) ? `p:${v.formula}` : 'formula'}
                 onchange={(e) => {
                   const k2 = (e.currentTarget as HTMLSelectElement).value;
-                  const next = k2 === 'query' ? { name: v.name, formula: '', query: { db: dbId, filters: [], match: 'all' as const } } : k2 === 'formula' ? { name: v.name, formula: v.query ? '' : v.formula } : { name: v.name, formula: k2.slice(2) };
+                  const next = k2 === 'query' ? { name: v.name, formula: '', query: { db: dbId, filter: toTree() } } : k2 === 'formula' ? { name: v.name, formula: v.query ? '' : v.formula } : { name: v.name, formula: k2.slice(2) };
                   update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? next : x)) });
                 }}
                 aria-label={t('automate.ui.variableValue')}
@@ -196,10 +197,10 @@
             </div>
             {#if v.query}
               {@const q = v.query}
-              <select class="pop-input small" value={q.db} onchange={(e) => update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? { ...x, query: { db: (e.currentTarget as HTMLSelectElement).value, filters: [], match: 'all' } } : x)) })} aria-label={t('dbAuto.actions.database')}>
+              <select class="pop-input small" value={q.db} onchange={(e) => update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? { ...x, query: { db: (e.currentTarget as HTMLSelectElement).value, filter: toTree() } } : x)) })} aria-label={t('dbAuto.actions.database')}>
                 {#each databases.list as d (d.id)}<option value={d.id}>{d.title || t('common.untitled')}</option>{/each}
               </select>
-              <Filters db={q.db} filters={q.filters} match={q.match} onchange={(filters, match) => update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? { ...x, query: { ...q, filters, match } } : x)) })} />
+              <Filters db={q.db} filter={toTree(q.filters, q.match, q.filter)} onchange={(filter) => update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? { ...x, query: { db: q.db, filter } } : x)) })} />
             {:else if !/^prop\("[^"]*"\)$/.test(v.formula) || !triggerDb}
               <input class="pop-input small mono" value={v.formula} placeholder={'prop("Sub-items").filter(current.prop("Done") == false)'} aria-label={t('automate.ui.formulaText')} oninput={(e) => update(i, { ...a, vars: a.vars.map((x, j) => (j === k ? { ...x, formula: (e.currentTarget as HTMLInputElement).value } : x)) })} />
             {/if}

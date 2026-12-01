@@ -187,6 +187,7 @@
 
   $effect(() => {
     void view.id;
+    void c.filter;
     void c.filters;
     void c.sorts;
     lazy.reset();

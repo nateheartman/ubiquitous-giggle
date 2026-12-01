@@ -29,6 +29,7 @@
   import { randomIcon } from '../page-icon';
   import { ViewScope, provideViewScope } from './view-scope.svelte';
   import { OPS, THIS_PAGE, ruleActive, ruleText } from './query';
+  import { rulesOf, toTree, viewTree } from './filter-tree';
   import { option } from './schema';
   import type { DbView, FilterRule, Property, ViewType } from '../types';
   import { t, type TextKey } from '../i18n';
@@ -159,14 +160,15 @@
   const activeRules = $derived(databases.automations(id).filter((a) => !a.config.off).length);
   const templateCount = $derived(databases.templatesOf(id).length);
 
-  const activeFilters = $derived((view?.config.filters ?? []).filter((r) => ruleActive(r, databases.prop(id, r.prop), databases.ctx(id))));
+  const activeFilters = $derived(rulesOf(view ? viewTree(view.config) : toTree()).filter((r) => ruleActive(r, databases.prop(id, r.prop), databases.ctx(id))));
   const sorts = $derived((view?.config.sorts ?? []).filter((s) => databases.prop(id, s.prop)));
 
   async function filterOn(p: Property) {
     if (!view) return;
     const kind = databases.kind(id, p);
     const rule: FilterRule = { id: crypto.randomUUID().slice(0, 8), prop: p.id, op: OPS[kind][0].op };
-    scope.updateView(id, view.id, { filters: [...(view.config.filters ?? []), rule] });
+    const tree = viewTree(view.config);
+    scope.updateView(id, view.id, { filter: { ...tree, items: [...tree.items, rule] } });
     await tick();
     if (filterBtn) panel = { kind: 'filter', anchor: filterBtn };
   }
@@ -454,7 +456,7 @@
         <button
           class="clear"
           onclick={() => {
-            scope.updateView(id, view.id, { filters: [], sorts: [] });
+            scope.updateView(id, view.id, { filter: toTree(), sorts: [] });
             search = '';
             searching = false;
           }}>{t('dbTable.clearFilters')}</button

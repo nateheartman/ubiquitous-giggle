@@ -1,25 +1,23 @@
 <script lang="ts">
   /** Property filters for an automation (its conditions, or the pages an action finds), in the same panel views use. */
   import FilterPanel from '../FilterPanel.svelte';
-  import type { DbView, FilterRule } from '../../types';
+  import type { DbView, FilterGroup } from '../../types';
 
   let {
     db,
-    filters,
-    match,
+    filter,
     onchange,
   }: {
     db: string;
-    filters: FilterRule[];
-    match: 'all' | 'any';
-    onchange: (filters: FilterRule[], match: 'all' | 'any') => void;
+    filter: FilterGroup;
+    onchange: (filter: FilterGroup) => void;
   } = $props();
 
-  const view = $derived<DbView>({ id: 'automation', name: '', type: 'table', config: { filters, match }, sortKey: 'a' });
+  const view = $derived<DbView>({ id: 'automation', name: '', type: 'table', config: { filter }, sortKey: 'a' });
 </script>
 
 <div class="filters">
-  <FilterPanel dbId={db} {view} onchange={(patch) => onchange(patch.filters ?? filters, patch.match ?? match)} />
+  <FilterPanel dbId={db} {view} onchange={(patch) => onchange(patch.filter ?? filter)} />
 </div>
 
 <style>

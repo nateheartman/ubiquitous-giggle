@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { changeFires, dueAt, dueBetween, mailtoUrl, pieces, triggersOf, validWebUrl, wallClock, webhookPayload } from './automation';
-import type { AutoTrigger, Automation, Property } from '../types';
+import { changeFires, conditionsHold, dueAt, dueBetween, mailtoUrl, pieces, triggersOf, validWebUrl, wallClock, webhookPayload } from './automation';
+import type { Ctx } from './query';
+import type { AutoTrigger, Automation, DbRow, FilterGroup, FilterRule, Property } from '../types';
 
 const prop = (id: string, type: Property['type']): Property => ({ id, name: id, type, config: {}, sortKey: 'a' });
 const status = prop('status', 'status');
@@ -112,5 +113,38 @@ describe('outgoing', () => {
     expect(validWebUrl('https://hooks.slack.com/services/x')).toBe(true);
     expect(validWebUrl('file:///etc/passwd')).toBe(false);
     expect(validWebUrl('nope')).toBe(false);
+  });
+});
+
+describe('conditions', () => {
+  const props = new Map([
+    ['name', name],
+    ['done', done],
+  ]);
+  const ctx = {
+    get: (row: DbRow, p: Property) => (p.type === 'checkbox' ? row.cells[p.id] === true : String(row.cells[p.id] ?? '')),
+    text: (row: DbRow, p: Property) => String(row.cells[p.id] ?? ''),
+    kind: (p: Property) => (p.type === 'checkbox' ? 'checkbox' : 'text'),
+  } as unknown as Ctx;
+  const row = (cells: DbRow['cells']): DbRow => ({ id: 'r', dbId: 'd', sortKey: 'a', number: 1, cells });
+  const is = (prop: string, value: string): FilterRule => ({ id: prop + value, prop, op: 'is', value });
+  const checked: FilterRule = { id: 'c', prop: 'done', op: 'checked' };
+  const rule = (config: Partial<Automation['config']>) => ({ id: 'a', name: '', type: 'changed', config: { actions: [], ...config }, sortKey: 'a' }) as Automation;
+
+  it('a legacy rule with conditionMatch any still fires on either condition', () => {
+    const a = rule({ conditions: [is('name', 'x'), checked], conditionMatch: 'any' });
+    expect(conditionsHold(a, row({ name: 'x' }), props, ctx)).toBe(true);
+    expect(conditionsHold(a, row({ name: 'y', done: true }), props, ctx)).toBe(true);
+    expect(conditionsHold(a, row({ name: 'y' }), props, ctx)).toBe(false);
+  });
+  it('a rule without conditions always fires', () => {
+    expect(conditionsHold(rule({}), row({}), props, ctx)).toBe(true);
+  });
+  it('nested condition group gates the run', () => {
+    const condition: FilterGroup = { id: 'g', match: 'and', items: [checked, { id: 'h', match: 'or', items: [is('name', 'a'), is('name', 'b')] }] };
+    const a = rule({ condition });
+    expect(conditionsHold(a, row({ name: 'b', done: true }), props, ctx)).toBe(true);
+    expect(conditionsHold(a, row({ name: 'c', done: true }), props, ctx)).toBe(false);
+    expect(conditionsHold(a, row({ name: 'a' }), props, ctx)).toBe(false);
   });
 });

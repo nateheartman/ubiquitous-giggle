@@ -10,6 +10,7 @@
   import { store } from '../store.svelte';
   import { tags } from '../tags.svelte';
   import { OPS, RELATIVE_DAYS, THIS_PAGE } from './query';
+  import { isGroup, viewTree } from './filter-tree';
   import { shortId, typeInfo } from './schema';
   import { t } from '../i18n';
   import Rich from '../i18n/Rich.svelte';
@@ -34,11 +35,13 @@
     else scope.updateView(dbId, view.id, patch);
   }
 
-  const rules = $derived(view.config.filters ?? []);
+  const tree = $derived(viewTree(view.config));
+  // This panel edits the top level's rules; any groups there (made elsewhere) are kept as they are.
+  const rules = $derived(tree.items.filter((n): n is FilterRule => !isGroup(n)));
   const allProps = $derived(databases.props(dbId).filter((p) => p.type !== 'button'));
 
   function save(next: FilterRule[]) {
-    update({ filters: next });
+    update({ filter: { ...tree, items: [...next, ...tree.items.filter(isGroup)] } });
   }
 
   function patch(id: string, p: Partial<FilterRule>) {
@@ -82,7 +85,7 @@
     {@const p = databases.prop(dbId, rule.prop)}
     {@const info = opsFor(p).find((o) => o.op === rule.op)}
     <div class="rule">
-      <span class="lead">{i === 0 ? t('dbEdit.filter.where') : (view.config.match ?? 'all') === 'all' ? t('dbEdit.filter.and') : t('dbEdit.filter.or')}</span>
+      <span class="lead">{i === 0 ? t('dbEdit.filter.where') : tree.match === 'and' ? t('dbEdit.filter.and') : t('dbEdit.filter.or')}</span>
       <select class="pop-input" value={rule.prop} onchange={(e) => setProp(rule, (e.currentTarget as HTMLSelectElement).value)} aria-label={t('dbEdit.filter.property')}>
         {#if !p}<option value={rule.prop} disabled>{t('dbEdit.filter.deletedProperty')}</option>{/if}
         {#each allProps as q (q.id)}<option value={q.id}>{q.name || typeInfo(q.type).label}</option>{/each}
@@ -148,12 +151,12 @@
     {#if rules.length > 1}
       <Segmented
         label={t('dbEdit.filter.match')}
-        value={view.config.match ?? 'all'}
+        value={tree.match === 'and' ? 'all' : 'any'}
         options={[
           { value: 'all', label: t('dbEdit.filter.matchAll') },
           { value: 'any', label: t('dbEdit.filter.matchAny') },
         ]}
-        onchange={(v) => update({ match: v as 'all' | 'any' })}
+        onchange={(v) => update({ filter: { ...tree, match: v === 'any' ? 'or' : 'and' } })}
       />
     {/if}
   </div>

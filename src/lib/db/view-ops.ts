@@ -20,9 +20,17 @@ export function withEdit(owned: DbView[] | null, shared: DbView[], change: (list
   return { views: list.sort(byKey), adopted: !owned };
 }
 
+/** A view's settings with a change applied. A new filter tree replaces the legacy `filters`/`match`, which are dropped. */
+export function patchedConfig(config: ViewConfig, patch: Partial<ViewConfig>): ViewConfig {
+  const next = { ...config, ...patch };
+  if (!patch.filter) return next;
+  const { filters: _f, match: _m, ...rest } = next;
+  return rest;
+}
+
 export function patchConfig(list: DbView[], id: string, patch: Partial<ViewConfig>) {
   const v = list.find((x) => x.id === id);
-  if (v) v.config = { ...v.config, ...patch };
+  if (v) v.config = patchedConfig(v.config, patch);
 }
 
 export function renameIn(list: DbView[], id: string, name: string) {

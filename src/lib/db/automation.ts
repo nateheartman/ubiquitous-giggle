@@ -5,7 +5,9 @@
  * a webhook's JSON). The engine that runs rules is ../automate.svelte.ts.
  */
 
-import type { AutoTrigger, Automation, CellValue, DateValue, Property, PropertyType } from '../types';
+import { toTree } from './filter-tree';
+import { filterRows, type Ctx } from './query';
+import type { AutoTrigger, Automation, CellValue, DateValue, DbRow, FilterGroup, Property, PropertyType } from '../types';
 
 // ------------------------------------------------------------------ triggers
 
@@ -22,6 +24,16 @@ export function triggersOf(a: Automation, propOf: (id: string | undefined) => Pr
   if (to === undefined || to === null) return [{ kind: 'changed', prop: a.config.prop ?? null, op: 'edited' }];
   if (p?.type === 'multiSelect') return [{ kind: 'changed', prop: a.config.prop ?? null, op: 'added', value: to }];
   return [{ kind: 'changed', prop: a.config.prop ?? null, op: 'is', value: to }];
+}
+
+/** The rule's condition as a tree: the stored one, else its older flat conditions. */
+export function conditionTree(a: Automation): FilterGroup {
+  return toTree(a.config.conditions, a.config.conditionMatch, a.config.condition);
+}
+
+/** Whether the trigger page passes the rule's condition (a rule without one always does). */
+export function conditionsHold(a: Automation, row: DbRow, props: Map<string, Property>, ctx: Ctx): boolean {
+  return filterRows([row], conditionTree(a), props, ctx).length === 1;
 }
 
 const isEmptyCell = (v: CellValue | undefined) => v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && !v.length);

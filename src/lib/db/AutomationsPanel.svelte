@@ -18,7 +18,8 @@
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
   import { options } from './schema';
-  import { changeOps, triggersOf, validZone } from './automation';
+  import { changeOps, conditionTree, triggersOf, validZone } from './automation';
+  import { rulesOf } from './filter-tree';
   import { formatTimestamp } from './schema';
   import { t, type TextKey } from '../i18n';
   import type { AutoTrigger, Automation, AutomationRun, ChangeOp, Property } from '../types';
@@ -327,16 +328,16 @@
                 {#if draft.config.match === 'all'}<p class="note">{t('automate.ui.allWindow')}</p>{/if}
               {/if}
 
-              <details open={!!draft.config.conditions?.length}>
+              <details open={!!rulesOf(conditionTree(draft)).length}>
                 <summary class="pop-head">{t('automate.ui.onlyIf')}</summary>
                 <Filters
                   db={dbId}
-                  filters={draft.config.conditions ?? []}
-                  match={draft.config.conditionMatch ?? 'all'}
-                  onchange={(filters, match) => {
+                  filter={conditionTree(draft)}
+                  onchange={(filter) => {
                     if (!draft) return;
-                    draft.config.conditions = filters;
-                    draft.config.conditionMatch = match;
+                    draft.config.condition = filter;
+                    delete draft.config.conditions;
+                    delete draft.config.conditionMatch;
                   }}
                 />
               </details>

@@ -175,7 +175,7 @@ export const TEMPLATES: Template[] = [
         'table',
         {
           sorts: [{ prop: 'date', dir: 'desc' }],
-          filters: [{ id: 'f1', prop: 'date', op: 'thisMonth' }],
+          filter: { id: 'f0', match: 'and', items: [{ id: 'f1', prop: 'date', op: 'thisMonth' }] },
           calc: { exercise: 'percentChecked', read: 'percentChecked', sleep: 'percentChecked', water: 'percentChecked', score: 'average' },
         },
       ],
@@ -241,7 +241,7 @@ export const TEMPLATES: Template[] = [
     [
       ['table', t('database.templates.expenses.views.allSpending'), 'table', { sorts: [{ prop: 'date', dir: 'desc' }], calc: { amount: 'sum', paid: 'percentChecked' } }],
       ['chart', t('database.templates.expenses.views.byCategory'), 'chart', { chart: { kind: 'donut', x: 'category', agg: 'sum', y: 'amount' } }],
-      ['month', t('database.templates.expenses.views.thisMonth'), 'table', { filters: [{ id: 'f1', prop: 'date', op: 'thisMonth' }], calc: { amount: 'sum' } }],
+      ['month', t('database.templates.expenses.views.thisMonth'), 'table', { filter: { id: 'f0', match: 'and', items: [{ id: 'f1', prop: 'date', op: 'thisMonth' }] }, calc: { amount: 'sum' } }],
     ],
   ),
   make(

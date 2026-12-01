@@ -24,6 +24,8 @@ import { t, tAll, type TextKey } from './i18n';
 import { byKey, keyBetween, keysBetween } from './db/order';
 import { HopGuard, LoopGuard, MAX_HOPS } from './db/formula-scope';
 import { FDate, FRow, FormulaError, isEmpty as emptyF, renameProperty, run, toText, type FValue, type Scope } from './db/formula';
+import { certainRules, rulesOf, viewTree, withFilter } from './db/filter-tree';
+import { patchedConfig } from './db/view-ops';
 import { calculate, filterRows, groupRows, relationDefaults, resolveThisPage, searchRows, sortRows, type Ctx, type Group, type Plain } from './db/query';
 import {
   HAS_OPTIONS,
@@ -358,7 +360,7 @@ class Databases {
     const c = view.config;
     const plain =
       (view.type === 'table' || view.type === 'list' || view.type === 'gallery') &&
-      !c.sorts?.length && !c.filters?.length && !c.group && !Object.keys(c.calc ?? {}).length && !this.subItems(dbId);
+      !c.sorts?.length && !rulesOf(viewTree(c)).length && !c.group && !Object.keys(c.calc ?? {}).length && !this.subItems(dbId);
     return plain && [...this.#reach(dbId)].every((db) => db === dbId || this.#ready[db] || !this.schemas[db]);
   }
 
@@ -805,10 +807,9 @@ class Databases {
    * Only for running the view; editing it goes by the stored one.
    */
   resolveView(dbId: string, view: DbView, host: string | null | undefined): DbView {
-    const filters = view.config.filters;
-    if (!filters?.length) return view;
-    const resolved = resolveThisPage(filters, (r) => (this.hostFits(host, this.prop(dbId, r.prop)) ? (host ?? null) : null));
-    return resolved === filters ? view : { ...view, config: { ...view.config, filters: resolved } };
+    const tree = viewTree(view.config);
+    const resolved = resolveThisPage(tree, (r) => (this.hostFits(host, this.prop(dbId, r.prop)) ? (host ?? null) : null));
+    return resolved === tree ? view : { ...view, config: withFilter(view.config, resolved) };
   }
 
   /** A view's rows: searched, filtered, sorted and (when set) grouped. */
@@ -883,7 +884,7 @@ class Databases {
       const searched = this.props(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
       rows = searchRows(rows, search, searched, ctx, this.#haystack(dbId, searched));
     }
-    rows = filterRows(rows, c.filters ?? [], c.match ?? 'all', map, ctx, prefs.weekStart === 0);
+    rows = filterRows(rows, viewTree(c), map, ctx, prefs.weekStart === 0);
     rows = sortRows(rows, c.sorts ?? [], map, ctx);
     const gp = c.group ? map.get(c.group) : undefined;
     return { rows, groups: gp ? groupRows(rows, gp, ctx) : null };
@@ -1178,7 +1179,9 @@ class Databases {
       if (first) out[p.id] = first.id;
     }
     Object.assign(out, base);
-    for (const f of view?.config.filters ?? []) {
+    const tree = view ? viewTree(view.config) : undefined;
+    // Only rules every row must pass say what a new row needs.
+    for (const f of tree ? certainRules(tree) : []) {
       const p = this.prop(dbId, f.prop);
       if (!p || !EDITABLE_CELL.has(p.type)) continue;
       const v = f.value;
@@ -1190,8 +1193,7 @@ class Databases {
       else if (f.op === 'is' && p.type === 'date' && typeof v === 'string' && v) out[p.id] = { start: v.slice(0, 10) };
     }
     // A relation filter ("Project has any <this page>") puts the new row in those rows, so it shows up in the view. "This page" has already become its page's id by now; one that didn't resolve is left out, and the token never reaches a cell.
-    const links = (view?.config.filters ?? []).filter((f) => this.prop(dbId, f.prop)?.type === 'relation');
-    for (const [prop, ids] of relationDefaults(links, view?.config.match ?? 'all')) {
+    for (const [prop, ids] of tree ? relationDefaults(tree) : []) {
       const p = this.prop(dbId, prop);
       if (!p) continue;
       // A row has one parent.
@@ -1898,7 +1900,7 @@ class Databases {
   updateView(dbId: string, viewId: string, patch: Partial<ViewConfig>) {
     const v = this.views(dbId).find((x) => x.id === viewId);
     if (!v) return;
-    v.config = { ...v.config, ...patch };
+    v.config = patchedConfig(v.config, patch);
     this.#saveView(dbId, v);
   }
 

@@ -1,4 +1,4 @@
-import type { FilterGroup, FilterNode, FilterRule } from '../types';
+import type { FilterGroup, FilterNode, FilterRule, ViewConfig } from '../types';
 
 /** How many groups deep a filter may nest. */
 export const MAX_DEPTH = 3;
@@ -12,6 +12,17 @@ export function toTree(filters?: FilterRule[], match?: 'all' | 'any', filter?: F
   if (filter) return filter;
   if (filters?.length) return { id: 'root', match: match === 'any' ? 'or' : 'and', items: filters };
   return { id: 'root', match: 'and', items: [] };
+}
+
+/** The tree of a view's settings (the stored one, else its legacy flat rules). */
+export function viewTree(c: Pick<ViewConfig, 'filter' | 'filters' | 'match'>): FilterGroup {
+  return toTree(c.filters, c.match, c.filter);
+}
+
+/** A view's settings with this tree as its filter, the legacy `filters`/`match` dropped. */
+export function withFilter<T extends Pick<ViewConfig, 'filter' | 'filters' | 'match'>>(c: T, filter: FilterGroup): T {
+  const { filters: _f, match: _m, ...rest } = c;
+  return { ...rest, filter } as unknown as T;
 }
 
 /** How many groups deep the tree goes (a flat group is 1). */
@@ -53,7 +64,7 @@ function hasActive(g: FilterGroup, active: (r: FilterRule) => boolean): boolean 
   return g.items.some((n) => (isGroup(n) ? hasActive(n, active) : active(n)));
 }
 
-/** The rules every matching row must pass: those reached from the root through "and" groups only (an "or" root with one item counts as "and"). */
+/** The rules every matching row must pass: those reached through "and" groups only (an "or" group with a single item counts as "and", at any level). */
 export function certainRules(g: FilterGroup): FilterRule[] {
   if (g.match === 'or' && g.items.length !== 1) return [];
   return g.items.flatMap((n) => (isGroup(n) ? certainRules(n) : [n]));
