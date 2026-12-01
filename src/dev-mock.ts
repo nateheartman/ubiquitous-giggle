@@ -51,6 +51,8 @@ function make(parentId: string | null, title = '', icon = '', content = ''): Row
     tags: [],
     kind: '',
     sharedRoom: null,
+    areaId: null,
+    archivedAt: null,
     content,
     text: '',
   };
@@ -505,7 +507,7 @@ function mockCreateDatabase(parentId: string | null, title: string, icon: string
   if (!properties.some((p: any) => p.id === 'title')) properties.unshift({ id: 'title', name: 'Name', type: 'title', config: {}, sortKey: 'a0' });
   const views = clone(input.views?.length ? input.views : [{ id: 'table', name: 'Table', type: 'table', config: {}, sortKey: 'a0' }]);
   const automations = clone(input.automations ?? []);
-  dbData.schemas[page.id] = { id: page.id, description: input.description ?? '', properties, views, automations, nextNumber: 1 };
+  dbData.schemas[page.id] = { id: page.id, description: input.description ?? '', role: '', properties, views, automations, nextNumber: 1 };
   const created = mockCreateRows(page.id, input.rows ?? []);
   const { nextNumber: _n, ...database } = dbData.schemas[page.id];
   return { page: meta(page), database: clone(database), rows: created };

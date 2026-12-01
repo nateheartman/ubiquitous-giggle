@@ -15,6 +15,10 @@ export interface PageMeta {
   kind: string;
   /** The Cowork room (invite code) of a page shared live, else null. */
   sharedRoom: string | null;
+  /** The area (a row of the Areas database) this page sits in, if any. */
+  areaId: string | null;
+  /** When the page was archived (ms); null while it's in use. */
+  archivedAt: number | null;
 }
 
 /** A file the workspace export writes: its text, or a library file to copy. */
@@ -65,100 +69,9 @@ export interface DataInfo {
   /** Live files in the library. */
   fileCount: number;
   pageCount: number;
-  assignmentCount: number;
   eventCount: number;
   version: string;
 }
-
-export interface Course {
-  id: string;
-  name: string;
-  /** Palette key, see colors.ts. */
-  color: string;
-  position: number;
-  createdAt: number;
-  teacher: string;
-  email: string;
-  officeHours: string;
-  room: string;
-  /** The page holding this course's notes; lecture notes go inside it. */
-  pageId: string | null;
-  /** Grade category → weight in percent. Empty: the grade is total points. */
-  weights: Record<string, number>;
-  /** When it was archived: it leaves the sidebar and pickers, nothing is deleted. */
-  archivedAt: number | null;
-}
-
-export type CoursePatch = Partial<
-  Pick<Course, 'name' | 'color' | 'teacher' | 'email' | 'officeHours' | 'room' | 'pageId' | 'weights'>
-> & {
-  /** true archives, false restores. */
-  archived?: boolean;
-};
-
-/** Work mode: a short effort with an outcome and a deadline (PARA's "Project"). */
-export interface Project {
-  id: string;
-  name: string;
-  color: string;
-  /** The area (a course under its work name) it belongs to. */
-  areaId: string | null;
-  /** One line on what "done" looks like. */
-  outcome: string;
-  /** Local calendar date, "YYYY-MM-DD". */
-  deadline: string | null;
-  status: 'active' | 'done';
-  /** The page holding the project's notes. */
-  pageId: string | null;
-  position: number;
-  createdAt: number;
-  updatedAt: number;
-  archivedAt: number | null;
-}
-
-export type ProjectPatch = Partial<Pick<Project, 'name' | 'color' | 'areaId' | 'outcome' | 'deadline' | 'status' | 'pageId'>> & {
-  /** true archives, false restores. */
-  archived?: boolean;
-};
-
-export type AssignmentStatus = 'todo' | 'doing' | 'done';
-
-export interface Assignment {
-  id: string;
-  title: string;
-  courseId: string | null;
-  /** Local calendar date, "YYYY-MM-DD". */
-  dueDate: string | null;
-  /** Local time, "HH:MM"; null means "end of the day". */
-  dueTime: string | null;
-  status: AssignmentStatus;
-  /** 0 none, 1 low, 2 medium, 3 high. */
-  priority: number;
-  notes: string;
-  pageId: string | null;
-  fileIds: string[];
-  createdAt: number;
-  updatedAt: number;
-  completedAt: number | null;
-  deletedAt: number | null;
-  tags: string[];
-  /** UID of the calendar entry it was imported from. */
-  sourceUid: string | null;
-  /** Points earned and possible, once graded. */
-  score: number | null;
-  maxScore: number | null;
-  /** Grade category ("Homework", "Exams"), weighted by the course. */
-  category: string;
-  /** The project it belongs to (Work mode). */
-  projectId: string | null;
-}
-
-export type AssignmentPatch = Partial<
-  Pick<
-    Assignment,
-    'title' | 'courseId' | 'dueDate' | 'dueTime' | 'status' | 'priority' | 'notes' | 'pageId' | 'fileIds' | 'score' | 'maxScore' | 'category' | 'projectId'
-  >
-> & { sourceUid?: string };
 
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly';
 
@@ -170,9 +83,8 @@ export interface CalEvent {
   startTime: string | null;
   endDate: string;
   endTime: string | null;
-  /** Palette key; empty means "use the course color". */
+  /** Palette key; empty means the default color. */
   color: string;
-  courseId: string | null;
   location: string;
   notes: string;
   repeat: Repeat;
@@ -256,7 +168,6 @@ export type EventPatch = { exdates?: string[]; sourceUid?: string } & Partial<
     | 'endDate'
     | 'endTime'
     | 'color'
-    | 'courseId'
     | 'location'
     | 'notes'
     | 'repeat'
@@ -303,7 +214,7 @@ export interface FileUsage {
 }
 
 /** Everything that can sit in the trash. */
-export type TrashTable = 'pages' | 'assignments' | 'events' | 'files';
+export type TrashTable = 'pages' | 'events' | 'files';
 
 // ------------------------------------------------------------------ databases
 
@@ -672,6 +583,8 @@ export interface DbView {
 export interface DatabaseSchema {
   id: string;
   description: string;
+  /** The built-in database this is, or '' for one the user made. */
+  role: '' | 'areas' | 'projects' | 'tasks' | 'notes';
   properties: Property[];
   views: DbView[];
   automations: Automation[];

@@ -12,8 +12,7 @@ use crate::export::{Export, ExportEntry};
 use crate::library::{FileMeta, FilePatch, FileUsage};
 use crate::location::{FolderState, Location};
 use crate::organize::{Tag, Todo};
-use crate::planner::{Assignment, AssignmentPatch, Course, CoursePatch, Event, EventPatch, OccurrencePage};
-use crate::projects::{Project, ProjectPatch};
+use crate::planner::{Event, EventPatch, OccurrencePage};
 use crate::reminders::{Reminder, Reminders};
 use crate::secrets::Secrets;
 use crate::sync::files::FilesTodo;
@@ -209,72 +208,7 @@ fn unique_path(dir: &Path, name: &str, ext: &str) -> PathBuf {
     path
 }
 
-// ---------------------------------------------------------- planner commands
-
-#[tauri::command(async)]
-pub fn list_courses(db: State<Db>) -> Result<Vec<Course>> {
-    db.list_courses()
-}
-
-#[tauri::command(async)]
-pub fn create_course(db: State<Db>, name: String, color: String) -> Result<Course> {
-    db.create_course(&name, &color)
-}
-
-#[tauri::command(async)]
-pub fn reorder_courses(db: State<Db>, ids: Vec<String>) -> Result<()> {
-    db.reorder_courses(&ids)
-}
-
-#[tauri::command(async)]
-pub fn update_course(db: State<Db>, id: String, patch: CoursePatch) -> Result<Course> {
-    db.update_course(&id, patch)
-}
-
-#[tauri::command(async)]
-pub fn delete_course(db: State<Db>, id: String) -> Result<()> {
-    db.delete_course(&id)
-}
-
-#[tauri::command(async)]
-pub fn list_projects(db: State<Db>) -> Result<Vec<Project>> {
-    db.list_projects()
-}
-
-#[tauri::command(async)]
-pub fn create_project(db: State<Db>, name: String, color: String) -> Result<Project> {
-    db.create_project(&name, &color)
-}
-
-#[tauri::command(async)]
-pub fn reorder_projects(db: State<Db>, ids: Vec<String>) -> Result<()> {
-    db.reorder_projects(&ids)
-}
-
-#[tauri::command(async)]
-pub fn update_project(db: State<Db>, id: String, patch: ProjectPatch) -> Result<Project> {
-    db.update_project(&id, patch)
-}
-
-#[tauri::command(async)]
-pub fn delete_project(db: State<Db>, id: String) -> Result<()> {
-    db.delete_project(&id)
-}
-
-#[tauri::command(async)]
-pub fn list_assignments(db: State<Db>) -> Result<Vec<Assignment>> {
-    db.list_assignments()
-}
-
-#[tauri::command(async)]
-pub fn create_assignment(db: State<Db>, input: AssignmentPatch) -> Result<Assignment> {
-    db.create_assignment(input)
-}
-
-#[tauri::command(async)]
-pub fn update_assignment(db: State<Db>, id: String, patch: AssignmentPatch) -> Result<Assignment> {
-    db.update_assignment(&id, patch)
-}
+// ------------------------------------------------------------ event commands
 
 #[tauri::command(async)]
 pub fn list_events(db: State<Db>) -> Result<Vec<Event>> {
@@ -887,7 +821,6 @@ pub struct DataInfo {
     /// Live files in the library.
     file_count: i64,
     page_count: i64,
-    assignment_count: i64,
     event_count: i64,
     version: String,
 }
@@ -918,7 +851,6 @@ pub fn data_info(app: AppHandle, db: State<Db>, place: State<Location>) -> Resul
         file_bytes,
         file_count: db.live_count(Table::Files)?,
         page_count: db.live_count(Table::Pages)?,
-        assignment_count: db.live_count(Table::Assignments)?,
         event_count: db.live_count(Table::Events)?,
         version: app.package_info().version.to_string(),
     })

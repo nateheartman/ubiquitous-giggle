@@ -83,6 +83,9 @@ fn empty_object() -> Value {
 pub struct Database {
     pub id: String,
     pub description: String,
+    /// The built-in database this is ("areas", "projects", "tasks" or
+    /// "notes"), or "" for one the user made.
+    pub role: String,
     pub properties: Vec<SchemaItem>,
     pub views: Vec<SchemaItem>,
     pub automations: Vec<SchemaItem>,
@@ -268,15 +271,16 @@ fn items(conn: &Connection, table: &str, db_id: Option<&str>) -> Result<HashMap<
 }
 
 fn database_by_id(conn: &Connection, id: &str) -> Result<Database> {
-    let description: Option<String> = conn
-        .query_row("SELECT description FROM databases WHERE page_id = ?1", [id], |r| r.get(0))
+    let found: Option<(String, String)> = conn
+        .query_row("SELECT description, role FROM databases WHERE page_id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
-    let Some(description) = description else {
+    let Some((description, role)) = found else {
         return fail("Database not found");
     };
     Ok(Database {
         id: id.to_string(),
         description,
+        role,
         properties: items(conn, "db_properties", Some(id))?.remove(id).unwrap_or_default(),
         views: items(conn, "db_views", Some(id))?.remove(id).unwrap_or_default(),
         automations: items(conn, "db_automations", Some(id))?.remove(id).unwrap_or_default(),
@@ -445,17 +449,18 @@ impl Db {
         let mut props = items(&conn, "db_properties", None)?;
         let mut views = items(&conn, "db_views", None)?;
         let mut automations = items(&conn, "db_automations", None)?;
-        let mut stmt = conn.prepare("SELECT page_id, description FROM databases")?;
-        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let mut stmt = conn.prepare("SELECT page_id, description, role FROM databases")?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))?;
         let mut out = Vec::new();
         for row in rows {
-            let (id, description) = row?;
+            let (id, description, role) = row?;
             out.push(Database {
                 properties: props.remove(&id).unwrap_or_default(),
                 views: views.remove(&id).unwrap_or_default(),
                 automations: automations.remove(&id).unwrap_or_default(),
                 id,
                 description,
+                role,
             });
         }
         Ok(out)

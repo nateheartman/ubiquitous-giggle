@@ -48,17 +48,6 @@ pub(crate) const SPECS: &[Spec] = &[
         touched: "max(updated_at, created_at, coalesce(deleted_at, 0))",
     },
     Spec {
-        entity: "course",
-        table: "courses",
-        key: &["id"],
-        fields: &["name", "color", "teacher", "email", "office_hours", "room", "page_id", "weights", "created_at"],
-        refs: &[("page_id", "pages")],
-        needs: &[],
-        ordered: true,
-        trashable: false,
-        touched: "created_at",
-    },
-    Spec {
         entity: "file",
         table: "files",
         key: &["id"],
@@ -81,43 +70,18 @@ pub(crate) const SPECS: &[Spec] = &[
         touched: "created_at",
     },
     Spec {
-        entity: "assignment",
-        table: "assignments",
-        key: &["id"],
-        fields: &[
-            "title", "course_id", "due_date", "due_time", "status", "priority", "notes", "page_id", "tags", "source_uid", "score",
-            "max_score", "category", "created_at", "updated_at", "completed_at", "deleted_at",
-        ],
-        refs: &[("course_id", "courses"), ("page_id", "pages")],
-        needs: &[],
-        ordered: false,
-        trashable: true,
-        touched: "max(updated_at, created_at, coalesce(deleted_at, 0))",
-    },
-    Spec {
         entity: "event",
         table: "events",
         key: &["id"],
         fields: &[
-            "title", "start_date", "start_time", "end_date", "end_time", "color", "course_id", "location", "notes", "repeat",
+            "title", "start_date", "start_time", "end_date", "end_time", "color", "location", "notes", "repeat",
             "repeat_until", "page_id", "tags", "exdates", "source_uid", "created_at", "updated_at", "deleted_at",
         ],
-        refs: &[("course_id", "courses"), ("page_id", "pages")],
+        refs: &[("page_id", "pages")],
         needs: &[],
         ordered: false,
         trashable: true,
         touched: "max(updated_at, created_at, coalesce(deleted_at, 0))",
-    },
-    Spec {
-        entity: "attachment",
-        table: "attachments",
-        key: &["assignment_id", "file_id"],
-        fields: &["position"],
-        refs: &[],
-        needs: &[("assignment_id", "assignments"), ("file_id", "files")],
-        ordered: false,
-        trashable: false,
-        touched: "1",
     },
     Spec {
         entity: "occurrence",
@@ -839,7 +803,7 @@ fn owner_trashed(conn: &Connection, by: Option<&str>) -> Result<bool> {
 ///
 /// `ON CONFLICT DO NOTHING`, never `OR IGNORE`: SQLite runs a foreign key's
 /// cascade with its own conflict policy, which overrides `OR IGNORE` in triggers
-/// it sets off. Deleting a course whose assignment was already noted would fail.
+/// it sets off. Deleting a page whose event was already noted would fail.
 pub(crate) fn create_triggers(conn: &Connection) -> Result<()> {
     let mut sql = String::new();
     let note = |sql: &mut String, table: &str, entity: &str, key: &[&str]| {
@@ -891,13 +855,6 @@ pub(crate) fn create_triggers(conn: &Connection) -> Result<()> {
          WHEN old.position IS NOT new.position OR old.parent_id IS NOT new.parent_id OR old.deleted_at IS NOT new.deleted_at BEGIN
            INSERT INTO sync_changed (entity, id) VALUES ('order', 'page:' || ifnull(new.parent_id, '')) ON CONFLICT DO NOTHING;
            INSERT INTO sync_changed (entity, id) VALUES ('order', 'page:' || ifnull(old.parent_id, '')) ON CONFLICT DO NOTHING;
-         END;
-         CREATE TEMP TRIGGER IF NOT EXISTS sync_order_course_new AFTER INSERT ON main.courses BEGIN
-           INSERT INTO sync_changed (entity, id) VALUES ('order', 'course:') ON CONFLICT DO NOTHING;
-         END;
-         CREATE TEMP TRIGGER IF NOT EXISTS sync_order_course AFTER UPDATE OF position ON main.courses
-         WHEN old.position IS NOT new.position BEGIN
-           INSERT INTO sync_changed (entity, id) VALUES ('order', 'course:') ON CONFLICT DO NOTHING;
          END;",
     );
     conn.execute_batch(&sql)?;
@@ -1019,11 +976,6 @@ fn siblings(tx: &Transaction, group: &str) -> Result<Vec<(String, Option<String>
                 parent,
             )
         }
-        Some(("course", _)) => collect(
-            "SELECT c.id, s.sort_key, 0 FROM courses c LEFT JOIN sync_record s ON s.entity = 'course' AND s.id = c.id
-             WHERE ?1 IS NULL ORDER BY c.position, c.created_at, c.id",
-            None,
-        ),
         _ => Ok(Vec::new()),
     }
 }
@@ -1064,7 +1016,7 @@ fn assign_order(tx: &Transaction, group: &str, pass: &mut PassStamp) -> Result<(
     if sibs.is_empty() {
         return Ok(());
     }
-    let entity = if group.starts_with("course") { "course" } else { "page" };
+    let entity = "page";
     let keys: Vec<Option<&str>> = sibs.iter().map(|(_, k)| k.as_deref()).collect();
     let kept = keep_in_order(&keys);
     let mut next_kept = kept.iter().copied().peekable();
@@ -1168,7 +1120,6 @@ fn hard_delete(tx: &Transaction, spec: &Spec, id: &str, run: &mut Run) -> Result
 fn group_of(spec: &Spec, fields: &Fields, current: Option<&Fields>) -> Vec<String> {
     let parent = |f: &Fields| f.get("parent_id").and_then(Value::as_str).unwrap_or("").to_string();
     match spec.entity {
-        "course" => vec!["course:".to_string()],
         "page" => {
             let mut out = Vec::new();
             if let Some(cur) = current {
@@ -1489,15 +1440,7 @@ fn resort(tx: &Transaction, group: &str) -> Result<()> {
         (None, None) => std::cmp::Ordering::Equal,
     });
     let ids: Vec<String> = sibs.into_iter().map(|(id, _)| id).collect();
-    if group.starts_with("course") {
-        let mut stmt = tx.prepare_cached("UPDATE courses SET position = ?1 WHERE id = ?2 AND position != ?1")?;
-        for (i, id) in ids.iter().enumerate() {
-            stmt.execute(params![i as i64, id])?;
-        }
-        Ok(())
-    } else {
-        write_positions(tx, &ids)
-    }
+    write_positions(tx, &ids)
 }
 
 pub(crate) fn meta(conn: &Connection, key: &str) -> Result<Option<String>> {
@@ -1540,8 +1483,7 @@ fn backfill(tx: &Transaction) -> Result<()> {
     }
     tx.execute_batch(
         "INSERT OR IGNORE INTO sync_changed (entity, id)
-           SELECT DISTINCT 'order', 'page:' || ifnull(parent_id, '') FROM pages;
-         INSERT OR IGNORE INTO sync_changed (entity, id) SELECT DISTINCT 'order', 'course:' FROM courses;",
+           SELECT DISTINCT 'order', 'page:' || ifnull(parent_id, '') FROM pages;",
     )?;
     observe(tx, &newest)
 }
@@ -1946,8 +1888,7 @@ impl Db {
         // Positions aren't records: every set of siblings is looked at again.
         tx.execute_batch(
             "INSERT OR IGNORE INTO sync_changed (entity, id)
-               SELECT DISTINCT 'order', 'page:' || ifnull(parent_id, '') FROM pages;
-             INSERT OR IGNORE INTO sync_changed (entity, id) SELECT DISTINCT 'order', 'course:' FROM courses;",
+               SELECT DISTINCT 'order', 'page:' || ifnull(parent_id, '') FROM pages;",
         )?;
         tx.commit()?;
         Ok(noted.len() + bodies.len())

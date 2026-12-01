@@ -1,6 +1,6 @@
-//! The file library: every file the user adds (imported in Files, attached to
-//! an assignment, dropped into a page) gets a row here. The bytes live in the
-//! `files/` folder under a random name; `name` is what the user sees.
+//! The file library: every file the user adds (imported in Files, dropped
+//! into a page) gets a row here. The bytes live in the `files/` folder under a
+//! random name; `name` is what the user sees.
 
 use crate::db::{check_size, fail, new_id, now, Db, Result, MAX_FILE_BYTES};
 use rusqlite::{params, OptionalExtension, Transaction};

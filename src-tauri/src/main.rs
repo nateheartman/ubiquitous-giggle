@@ -18,7 +18,6 @@ mod menu;
 mod organize;
 mod pdf;
 mod planner;
-mod projects;
 mod reminders;
 mod secrets;
 mod sync;
@@ -182,19 +181,6 @@ fn main() {
             commands::open_file,
             commands::reveal_file,
             commands::export_file,
-            commands::list_courses,
-            commands::create_course,
-            commands::reorder_courses,
-            commands::update_course,
-            commands::delete_course,
-            commands::list_projects,
-            commands::create_project,
-            commands::reorder_projects,
-            commands::update_project,
-            commands::delete_project,
-            commands::list_assignments,
-            commands::create_assignment,
-            commands::update_assignment,
             commands::list_events,
             commands::create_event,
             commands::update_event,

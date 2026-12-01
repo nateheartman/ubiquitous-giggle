@@ -5,7 +5,7 @@
 //! Page bodies are stored as editor JSON; a plain-text copy lives in an FTS5
 //! index (`pages_fts`, rowid = `pages.rid`) for full-text search.
 //!
-//! Courses, assignments and events live in `planner.rs`, the file library in
+//! Calendar events live in `planner.rs`, the file library in
 //! `library.rs`; both extend `Db` with their own `impl` blocks.
 
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension, Transaction};
@@ -61,7 +61,6 @@ pub(crate) fn check_page_size(content: &str) -> Result<()> {
 #[serde(rename_all = "camelCase")]
 pub enum Table {
     Pages,
-    Assignments,
     Events,
     Files,
 }
@@ -70,7 +69,6 @@ impl Table {
     pub fn name(self) -> &'static str {
         match self {
             Table::Pages => "pages",
-            Table::Assignments => "assignments",
             Table::Events => "events",
             Table::Files => "files",
         }
@@ -112,6 +110,10 @@ pub struct PageMeta {
     pub kind: String,
     /// The Cowork room (invite code) of a page shared live, else None.
     pub shared_room: Option<String>,
+    /// The area (a row of the Areas database) this page sits in, if any.
+    pub area_id: Option<String>,
+    /// When the page was archived; None while it's in use.
+    pub archived_at: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -153,7 +155,7 @@ pub struct SearchHit {
 }
 
 const META_COLS: &str =
-    "id, parent_id, title, icon, position, favorite, full_width, created_at, updated_at, deleted_at, tags, kind, shared_room";
+    "id, parent_id, title, icon, position, favorite, full_width, created_at, updated_at, deleted_at, tags, kind, shared_room, area_id, archived_at";
 
 fn meta_from_row(r: &rusqlite::Row) -> rusqlite::Result<PageMeta> {
     Ok(PageMeta {
@@ -170,6 +172,8 @@ fn meta_from_row(r: &rusqlite::Row) -> rusqlite::Result<PageMeta> {
         tags: crate::organize::parse_tags(&r.get::<_, String>(10)?),
         kind: r.get(11)?,
         shared_room: r.get(12)?,
+        area_id: r.get(13)?,
+        archived_at: r.get(14)?,
     })
 }
 
@@ -551,6 +555,24 @@ CREATE TABLE inbox (
 );
 ";
 
+/// v16, work-only and database-first: the school planner goes (courses,
+/// assignments with their attachments, and projects; events stay, without a
+/// course). A page can sit in an area and be archived, and a database can
+/// play one of the built-in roles ("areas", "projects", "tasks", "notes"),
+/// each held by one database at most. Pages a course used as its folder stay.
+const SCHEMA_V16: &str = "
+DROP TABLE attachments;
+DROP TABLE projects;
+DROP TABLE assignments;
+DROP TABLE courses;
+ALTER TABLE events DROP COLUMN course_id;
+ALTER TABLE pages ADD COLUMN area_id TEXT;
+ALTER TABLE pages ADD COLUMN archived_at INTEGER;
+CREATE INDEX pages_area ON pages(area_id);
+ALTER TABLE databases ADD COLUMN role TEXT NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX databases_role ON databases(role) WHERE role <> '';
+";
+
 const WELCOME_HTML: &str = r#"<p>ThoughtNotes is a quiet place to write. Everything stays on this computer, in a single local database.</p>
 <h2>The basics</h2>
 <ul data-type="taskList">
@@ -585,6 +607,140 @@ const WELCOME_HTML: &str = r#"<p>ThoughtNotes is a quiet place to write. Everyth
 <li><p>Type <code>@</code> to link a page, assignment, event or file, or <code>/assignment</code>, <code>/event</code> and <code>/file</code> to add one right here.</p></li>
 </ul>
 <p></p>"#;
+
+/// The schema version this build writes.
+const SCHEMA_VERSION: i64 = 16;
+
+/// Brings a database up to `target` (SCHEMA_VERSION, except in tests that
+/// build an older file), one version per transaction.
+fn migrate_conn(conn: &mut Connection, files_dir: &Path, target: i64) -> Result<()> {
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version < 1 && target >= 1 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V1)?;
+        // Bodies still live in `pages` at this version (see SCHEMA_V6).
+        let ts = now();
+        tx.execute(
+            "INSERT INTO pages (id, title, icon, content, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+            params![new_id(), "Getting started", "icon:compass:blue", WELCOME_HTML, ts],
+        )?;
+        tx.execute(
+            "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, ?3)",
+            params![tx.last_insert_rowid(), "Getting started", strip_tags(WELCOME_HTML)],
+        )?;
+        tx.execute_batch("PRAGMA user_version = 1;")?;
+        tx.commit()?;
+    }
+    if version < 2 && target >= 2 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V2)?;
+        // Images added before the library existed become library files.
+        crate::library::register_existing(&tx, files_dir)?;
+        tx.execute_batch("PRAGMA user_version = 2;")?;
+        tx.commit()?;
+    }
+    if version < 3 && target >= 3 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V3)?;
+        tx.execute_batch("PRAGMA user_version = 3;")?;
+        tx.commit()?;
+    }
+    if version < 4 && target >= 4 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V4)?;
+        tx.execute_batch("PRAGMA user_version = 4;")?;
+        tx.commit()?;
+    }
+    if version < 5 && target >= 5 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V5)?;
+        tx.execute_batch("PRAGMA user_version = 5;")?;
+        tx.commit()?;
+    }
+    if version < 6 && target >= 6 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V6)?;
+        let rows: Vec<(i64, String)> = {
+            let mut stmt = tx.prepare("SELECT rid, content FROM page_content")?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        for (rid, content) in rows {
+            index_content(&tx, rid, &content)?;
+        }
+        tx.execute_batch("PRAGMA user_version = 6;")?;
+        tx.commit()?;
+        // Moving the bodies out left the old space unused; hand it back
+        // once, and from now on the file shrinks as things are deleted.
+        if version >= 1 {
+            compact(conn, true)?;
+        }
+    }
+    if version < 7 && target >= 7 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V7)?;
+        // This copy's name in the clocks of everything it writes.
+        tx.execute("INSERT INTO sync_meta (key, value) VALUES ('device', ?1)", [new_id()])?;
+        tx.execute_batch("PRAGMA user_version = 7;")?;
+        tx.commit()?;
+    }
+    if version < 8 && target >= 8 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V8)?;
+        tx.execute_batch("PRAGMA user_version = 8;")?;
+        tx.commit()?;
+    }
+    if version < 9 && target >= 9 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V9)?;
+        crate::databases::fill_covers(&tx)?;
+        tx.execute_batch("PRAGMA user_version = 9;")?;
+        tx.commit()?;
+    }
+    if version < 10 && target >= 10 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V10)?;
+        tx.execute_batch("PRAGMA user_version = 10;")?;
+        tx.commit()?;
+    }
+    if version < 11 && target >= 11 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(crate::cowork::SCHEMA_V11)?;
+        tx.execute_batch("PRAGMA user_version = 11;")?;
+        tx.commit()?;
+    }
+    if version < 12 && target >= 12 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V12)?;
+        tx.execute_batch("PRAGMA user_version = 12;")?;
+        tx.commit()?;
+    }
+    if version < 13 && target >= 13 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V13)?;
+        tx.execute_batch("PRAGMA user_version = 13;")?;
+        tx.commit()?;
+    }
+    if version < 14 && target >= 14 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V14)?;
+        tx.execute_batch("PRAGMA user_version = 14;")?;
+        tx.commit()?;
+    }
+    if version < 15 && target >= 15 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V15)?;
+        tx.execute_batch("PRAGMA user_version = 15;")?;
+        tx.commit()?;
+    }
+    if version < 16 && target >= 16 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_V16)?;
+        tx.execute_batch("PRAGMA user_version = 16;")?;
+        tx.commit()?;
+    }
+    Ok(())
+}
 
 pub struct Db {
     conn: Mutex<Connection>,
@@ -652,127 +808,7 @@ impl Db {
     }
 
     fn migrate(&self) -> Result<()> {
-        let mut conn = self.conn();
-        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version < 1 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V1)?;
-            // Bodies still live in `pages` at this version (see SCHEMA_V6).
-            let ts = now();
-            tx.execute(
-                "INSERT INTO pages (id, title, icon, content, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
-                params![new_id(), "Getting started", "icon:compass:blue", WELCOME_HTML, ts],
-            )?;
-            tx.execute(
-                "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, ?3)",
-                params![tx.last_insert_rowid(), "Getting started", strip_tags(WELCOME_HTML)],
-            )?;
-            tx.execute_batch("PRAGMA user_version = 1;")?;
-            tx.commit()?;
-        }
-        if version < 2 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V2)?;
-            // Images added before the library existed become library files.
-            crate::library::register_existing(&tx, &self.files_dir)?;
-            tx.execute_batch("PRAGMA user_version = 2;")?;
-            tx.commit()?;
-        }
-        if version < 3 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V3)?;
-            tx.execute_batch("PRAGMA user_version = 3;")?;
-            tx.commit()?;
-        }
-        if version < 4 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V4)?;
-            tx.execute_batch("PRAGMA user_version = 4;")?;
-            tx.commit()?;
-        }
-        if version < 5 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V5)?;
-            tx.execute_batch("PRAGMA user_version = 5;")?;
-            tx.commit()?;
-        }
-        if version < 6 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V6)?;
-            let rows: Vec<(i64, String)> = {
-                let mut stmt = tx.prepare("SELECT rid, content FROM page_content")?;
-                let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
-                rows.collect::<rusqlite::Result<_>>()?
-            };
-            for (rid, content) in rows {
-                index_content(&tx, rid, &content)?;
-            }
-            tx.execute_batch("PRAGMA user_version = 6;")?;
-            tx.commit()?;
-            // Moving the bodies out left the old space unused; hand it back
-            // once, and from now on the file shrinks as things are deleted.
-            if version >= 1 {
-                compact(&conn, true)?;
-            }
-        }
-        if version < 7 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V7)?;
-            // This copy's name in the clocks of everything it writes.
-            tx.execute("INSERT INTO sync_meta (key, value) VALUES ('device', ?1)", [new_id()])?;
-            tx.execute_batch("PRAGMA user_version = 7;")?;
-            tx.commit()?;
-        }
-        if version < 8 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V8)?;
-            tx.execute_batch("PRAGMA user_version = 8;")?;
-            tx.commit()?;
-        }
-        if version < 9 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V9)?;
-            crate::databases::fill_covers(&tx)?;
-            tx.execute_batch("PRAGMA user_version = 9;")?;
-            tx.commit()?;
-        }
-        if version < 10 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V10)?;
-            tx.execute_batch("PRAGMA user_version = 10;")?;
-            tx.commit()?;
-        }
-        if version < 11 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(crate::cowork::SCHEMA_V11)?;
-            tx.execute_batch("PRAGMA user_version = 11;")?;
-            tx.commit()?;
-        }
-        if version < 12 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V12)?;
-            tx.execute_batch("PRAGMA user_version = 12;")?;
-            tx.commit()?;
-        }
-        if version < 13 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V13)?;
-            tx.execute_batch("PRAGMA user_version = 13;")?;
-            tx.commit()?;
-        }
-        if version < 14 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V14)?;
-            tx.execute_batch("PRAGMA user_version = 14;")?;
-            tx.commit()?;
-        }
-        if version < 15 {
-            let tx = conn.transaction()?;
-            tx.execute_batch(SCHEMA_V15)?;
-            tx.execute_batch("PRAGMA user_version = 15;")?;
-            tx.commit()?;
-        }
-        Ok(())
+        migrate_conn(&mut self.conn(), &self.files_dir, SCHEMA_VERSION)
     }
 
     pub fn list_pages(&self) -> Result<Vec<PageMeta>> {
@@ -793,7 +829,7 @@ impl Db {
                 |r| {
                     Ok(Page {
                         meta: meta_from_row(r)?,
-                        content: r.get(13)?,
+                        content: r.get(15)?,
                     })
                 },
             )
@@ -1058,7 +1094,7 @@ impl Db {
         compact(&conn, false)
     }
 
-    /// Moves an assignment, event or file to the trash. Returns the time.
+    /// Moves an event or file to the trash. Returns the time.
     pub fn trash_item(&self, table: Table, id: &str) -> Result<i64> {
         if table == Table::Pages {
             return self.trash_page(id);
@@ -1104,14 +1140,13 @@ impl Db {
         }
     }
 
-    /// Permanently deletes everything in the trash: pages, assignments,
-    /// events and files (including the files on disk).
+    /// Permanently deletes everything in the trash: pages, events and files
+    /// (including the files on disk).
     pub fn empty_trash(&self) -> Result<()> {
         let stored = {
             let mut conn = self.conn();
             let tx = conn.transaction()?;
             tx.execute("DELETE FROM pages WHERE deleted_at IS NOT NULL", [])?;
-            tx.execute("DELETE FROM assignments WHERE deleted_at IS NOT NULL", [])?;
             tx.execute("DELETE FROM events WHERE deleted_at IS NOT NULL", [])?;
             let stored: Vec<String> = {
                 let mut stmt = tx.prepare("SELECT stored FROM files WHERE deleted_at IS NOT NULL")?;
@@ -1404,8 +1439,8 @@ fn id_spans(s: &str) -> impl Iterator<Item = usize> + '_ {
     })
 }
 
-/// Everything a body can point at: ids of pages, assignments, events and
-/// files, and stored file names in image URLs.
+/// Everything a body can point at: ids of pages, events and files, and
+/// stored file names in image URLs.
 fn link_targets(content: &str) -> std::collections::HashSet<&str> {
     let mut out: std::collections::HashSet<&str> = id_spans(content).map(|at| &content[at..at + 36]).collect();
     for prefix in ["tdfile.localhost/", "tdfile://localhost/"] {
@@ -1764,5 +1799,86 @@ mod tests {
         let content = db.get_page(&copy.id).unwrap().content;
         assert!(content.contains(&copied_child.id), "links point at the copied child");
         assert!(!content.contains(&b.id));
+    }
+
+    /// A database file as version 15 left it, with a course (and its folder
+    /// page), an assignment and a project in it.
+    fn v15_fixture(dir: &Path) -> String {
+        let mut conn = Connection::open(dir.join("thoughtdesk.db")).unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        migrate_conn(&mut conn, &dir.join("files"), 15).unwrap();
+        let ts = now();
+        let folder = new_id();
+        let tx = conn.transaction().unwrap();
+        insert_page_as(&tx, &folder, None, "Biology", "", "", "").unwrap();
+        tx.execute(
+            "INSERT INTO courses (id, name, page_id, created_at) VALUES ('c1', 'Biology', ?1, ?2)",
+            params![folder, ts],
+        )
+        .unwrap();
+        tx.execute(
+            "INSERT INTO projects (id, name, area_id, created_at, updated_at) VALUES ('p1', 'Thesis', 'c1', ?1, ?1)",
+            [ts],
+        )
+        .unwrap();
+        tx.execute(
+            "INSERT INTO assignments (id, title, course_id, project_id, created_at, updated_at) VALUES ('a1', 'Essay', 'c1', 'p1', ?1, ?1)",
+            [ts],
+        )
+        .unwrap();
+        tx.execute(
+            "INSERT INTO events (id, title, start_date, end_date, course_id, created_at, updated_at) VALUES ('e1', 'Lab', '2026-10-05', '2026-10-05', 'c1', ?1, ?1)",
+            [ts],
+        )
+        .unwrap();
+        tx.commit().unwrap();
+        folder
+    }
+
+    #[test]
+    fn v16_drops_school_tables_and_adds_page_columns() {
+        let dir = TempDir::new("td-test");
+        std::fs::create_dir_all(dir.join("files")).unwrap();
+        let folder = v15_fixture(&dir);
+        let db = Db::open(&dir).unwrap();
+        let conn = db.conn();
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 16);
+        for table in ["attachments", "projects", "assignments", "courses"] {
+            let exists: bool = conn
+                .query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", [table], |r| r.get(0))
+                .unwrap();
+            assert!(!exists, "{table} is gone");
+        }
+        let columns = |table: &str| -> Vec<String> {
+            let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})")).unwrap();
+            let rows = stmt.query_map([], |r| r.get::<_, String>(1)).unwrap();
+            rows.collect::<rusqlite::Result<_>>().unwrap()
+        };
+        let pages = columns("pages");
+        assert!(pages.contains(&"area_id".to_string()) && pages.contains(&"archived_at".to_string()), "{pages:?}");
+        assert!(!columns("events").contains(&"course_id".to_string()), "events lose their course");
+        assert!(columns("databases").contains(&"role".to_string()));
+        drop(conn);
+        let page = db.get_page(&folder).expect("the course's folder page stays");
+        assert_eq!(page.meta.title, "Biology");
+        assert_eq!((page.meta.area_id, page.meta.archived_at), (None, None));
+        assert_eq!(db.list_events().unwrap().len(), 1, "events stay");
+    }
+
+    #[test]
+    fn role_is_unique() {
+        let db = temp_db();
+        let conn = db.conn();
+        let ts = now();
+        let make = |role: &str| -> rusqlite::Result<usize> {
+            let id = new_id();
+            conn.execute("INSERT INTO pages (id, kind, created_at, updated_at) VALUES (?1, 'database', ?2, ?2)", params![id, ts])?;
+            conn.execute("INSERT INTO databases (page_id, role) VALUES (?1, ?2)", [&id, role])
+        };
+        make("tasks").unwrap();
+        make("").unwrap();
+        make("").unwrap();
+        make("projects").unwrap();
+        assert!(make("tasks").is_err(), "a second tasks database is refused");
     }
 }
