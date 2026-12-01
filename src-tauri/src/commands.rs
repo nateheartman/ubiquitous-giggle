@@ -67,6 +67,16 @@ pub fn duplicate_page(db: State<Db>, id: String) -> Result<PageMeta> {
 }
 
 #[tauri::command(async)]
+pub fn set_page_area(db: State<Db>, id: String, area_id: Option<String>) -> Result<i64> {
+    db.set_page_area(&id, area_id.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn set_page_archived(db: State<Db>, id: String, archived: bool) -> Result<i64> {
+    db.set_page_archived(&id, archived)
+}
+
+#[tauri::command(async)]
 pub fn trash_page(db: State<Db>, id: String) -> Result<i64> {
     db.trash_page(&id)
 }

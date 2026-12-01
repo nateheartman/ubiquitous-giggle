@@ -928,6 +928,48 @@ impl Db {
         Ok(updated)
     }
 
+    /// Files a page under an Area (a row of the Areas database), or takes it
+    /// out (None). Returns the page's new "last edited".
+    pub fn set_page_area(&self, id: &str, area_id: Option<&str>) -> Result<i64> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        if let Some(area) = area_id {
+            let is_area: bool = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM pages p JOIN databases d ON d.page_id = p.parent_id
+                                WHERE p.id = ?1 AND d.role = 'areas')",
+                [area],
+                |r| r.get(0),
+            )?;
+            if !is_area {
+                return err("Area not found");
+            }
+        }
+        let ts = now();
+        if tx.execute("UPDATE pages SET area_id = ?1, updated_at = ?2 WHERE id = ?3", params![area_id, ts, id])? == 0 {
+            return err("Page not found");
+        }
+        tx.commit()?;
+        Ok(ts)
+    }
+
+    /// Archives a page (and so, as it's shown, everything under it) or brings
+    /// it back. A built-in database can't be archived, nor a page holding one.
+    /// Returns the time.
+    pub fn set_page_archived(&self, id: &str, archived: bool) -> Result<i64> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        if archived && crate::builtins::holds_builtin(&tx, id)? {
+            return err("Areas, Projects, Tasks and Notes can't be archived");
+        }
+        let ts = now();
+        let at = archived.then_some(ts);
+        if tx.execute("UPDATE pages SET archived_at = ?1 WHERE id = ?2", params![at, id])? == 0 {
+            return err("Page not found");
+        }
+        tx.commit()?;
+        Ok(ts)
+    }
+
     /// Moves a page under `parent_id` (None = top level) at sibling `index`.
     pub fn move_page(&self, id: &str, parent_id: Option<&str>, index: usize) -> Result<()> {
         let mut conn = self.conn();
@@ -1109,6 +1151,7 @@ impl Db {
             return err("Areas, Projects, Tasks and Notes can't be deleted");
         }
         conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
+        unlink_gone_areas(&conn)?;
         compact(&conn, false)
     }
 
@@ -1166,6 +1209,7 @@ impl Db {
             let tx = conn.transaction()?;
             crate::builtins::rescue(&tx)?;
             tx.execute("DELETE FROM pages WHERE deleted_at IS NOT NULL", [])?;
+            unlink_gone_areas(&tx)?;
             tx.execute("DELETE FROM events WHERE deleted_at IS NOT NULL", [])?;
             let stored: Vec<String> = {
                 let mut stmt = tx.prepare("SELECT stored FROM files WHERE deleted_at IS NOT NULL")?;
@@ -1296,6 +1340,18 @@ impl Db {
         let sql = format!("SELECT count(*) FROM {} WHERE deleted_at IS NULL", table.name());
         Ok(self.conn().query_row(&sql, [], |r| r.get(0))?)
     }
+}
+
+/// After pages were deleted for good: pages filed under an Area that went
+/// with them are unfiled. (A page's `area_id` only ever names a page that's
+/// here; sync parks one it can't show yet.) The trash keeps Areas, so links
+/// stay while one is only trashed.
+fn unlink_gone_areas(conn: &Connection) -> Result<()> {
+    conn.execute(
+        "UPDATE pages SET area_id = NULL WHERE area_id IS NOT NULL AND area_id NOT IN (SELECT id FROM pages)",
+        [],
+    )?;
+    Ok(())
 }
 
 /// Restores a trashed page and the sub-pages trashed with it. A row whose
@@ -1923,6 +1979,79 @@ mod tests {
             out.iter().map(|o| serde_json::from_value(serde_json::json!({ "entity": o.entity, "id": o.id, "seq": 10 })).unwrap()).collect();
         db.sync_sent(&sent).unwrap();
         assert!(db.sync_idle().unwrap(), "nothing of it holds sync up");
+    }
+
+    /// A row in a built-in database, made the way the app makes one.
+    fn row_in(db: &Db, db_id: &str, title: &str) -> String {
+        let new = crate::databases::NewRow { title: title.into(), sort_key: "a0".into(), ..Default::default() };
+        db.create_rows(db_id, vec![new]).unwrap()[0].row.id.clone()
+    }
+
+    #[test]
+    fn set_page_area_round_trips() {
+        let db = temp_db();
+        crate::builtins::ensure_builtins(&db).unwrap();
+        let area = row_in(&db, "builtin-areas", "Marketing");
+        let page = db.create_page(None, None, "Plan", "").unwrap().id;
+        db.set_page_area(&page, Some(&area)).unwrap();
+        assert_eq!(db.get_page(&page).unwrap().meta.area_id.as_deref(), Some(area.as_str()));
+        assert!(db.list_pages().unwrap().iter().any(|p| p.id == page && p.area_id.as_deref() == Some(area.as_str())));
+        db.set_page_area(&page, None).unwrap();
+        assert_eq!(db.get_page(&page).unwrap().meta.area_id, None);
+        // Only a row of the Areas database is an Area.
+        let task = row_in(&db, "builtin-tasks", "Call");
+        assert!(db.set_page_area(&page, Some(&task)).is_err(), "a task isn't an Area");
+        assert!(db.set_page_area(&page, Some("nope")).is_err());
+        assert!(db.set_page_area("nope", Some(&area)).is_err(), "nor is there a page to set it on");
+    }
+
+    #[test]
+    fn deleting_area_row_unlinks_pages() {
+        let db = temp_db();
+        crate::builtins::ensure_builtins(&db).unwrap();
+        let (sales, ops) = (row_in(&db, "builtin-areas", "Sales"), row_in(&db, "builtin-areas", "Ops"));
+        let project = row_in(&db, "builtin-projects", "Launch");
+        let page = db.create_page(None, None, "Plan", "").unwrap().id;
+        db.set_page_area(&project, Some(&sales)).unwrap();
+        db.set_page_area(&page, Some(&ops)).unwrap();
+        let area_of = |id: &str| db.get_page(id).unwrap().meta.area_id;
+
+        // In the trash, the links stay, so restoring brings the Area back whole.
+        db.trash_page(&sales).unwrap();
+        assert_eq!(area_of(&project).as_deref(), Some(sales.as_str()));
+        db.restore_page(&sales).unwrap();
+
+        // Deleted for good, one at a time or by emptying the trash: unlinked,
+        // and nothing else goes with it.
+        db.trash_page(&sales).unwrap();
+        db.delete_page(&sales).unwrap();
+        assert_eq!(area_of(&project), None);
+        db.trash_page(&ops).unwrap();
+        db.empty_trash().unwrap();
+        assert_eq!(area_of(&page), None);
+        assert!(db.get_page(&project).is_ok() && db.get_page(&page).is_ok());
+    }
+
+    #[test]
+    fn archive_refuses_builtin() {
+        let db = temp_db();
+        crate::builtins::ensure_builtins(&db).unwrap();
+        assert!(db.set_page_archived("builtin-tasks", true).is_err());
+        // Nor with a page it was moved into.
+        let folder = db.create_page(None, None, "Work", "").unwrap().id;
+        db.move_page("builtin-notes", Some(&folder), 0).unwrap();
+        assert!(db.set_page_archived(&folder, true).is_err());
+        assert_eq!(db.get_page(&folder).unwrap().meta.archived_at, None);
+        // Anything else archives and comes back; its rows too.
+        db.move_page("builtin-notes", None, 0).unwrap();
+        let at = db.set_page_archived(&folder, true).unwrap();
+        assert_eq!(db.get_page(&folder).unwrap().meta.archived_at, Some(at));
+        db.set_page_archived(&folder, false).unwrap();
+        assert_eq!(db.get_page(&folder).unwrap().meta.archived_at, None);
+        let project = row_in(&db, "builtin-projects", "Launch");
+        db.set_page_archived(&project, true).unwrap();
+        assert!(db.get_page(&project).unwrap().meta.archived_at.is_some());
+        assert!(db.set_page_archived("nope", true).is_err());
     }
 
     #[test]

@@ -172,6 +172,8 @@ fn main() {
             commands::update_page,
             commands::move_page,
             commands::duplicate_page,
+            commands::set_page_area,
+            commands::set_page_archived,
             commands::trash_page,
             commands::restore_page,
             commands::delete_page,

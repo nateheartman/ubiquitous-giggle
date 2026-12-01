@@ -4,7 +4,7 @@
  */
 
 import { mockConvertFileSrc, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import type { Assignment, CalEvent, CardReview, CellValue, Course, DatabaseSchema, Project, DbRow, FileMeta, OccurrencePage, PageMeta, Tag } from './lib/types';
+import type { CalEvent, CardReview, CellValue, DatabaseSchema, DbRow, FileMeta, OccurrencePage, PageMeta, Tag } from './lib/types';
 import { TEMPLATES } from './lib/db/templates';
 import { prefs } from './lib/prefs.svelte';
 import { fromB64, toB64 } from './lib/sync/bytes';
@@ -13,8 +13,8 @@ import { meetCommand } from './dev-mock-meet';
 type Row = PageMeta & { content: string; text: string };
 
 const KEY = 'thoughtdesk.devmock.v2';
-// `?fresh` in the address: start like a new install (just the welcome page,
-// no sample courses, assignments or databases) to see the first run.
+// `?fresh` in the address: start like a new install (the welcome pages and
+// the built-in databases, no sample files, events or databases) to see the first run.
 // Marks the browser stand-in (see platform.ts).
 (window as any).__TD_MOCK__ = true;
 const FRESH = new URLSearchParams(location.search).has('fresh');
@@ -30,7 +30,7 @@ const load = (): Row[] => {
   }
 };
 // Data saved by older previews has no tags yet.
-let rows: Row[] = load().map((r) => ({ ...r, tags: r.tags ?? [], kind: r.kind ?? '' }));
+let rows: Row[] = load().map((r) => ({ ...r, tags: r.tags ?? [], kind: r.kind ?? '', areaId: r.areaId ?? null, archivedAt: r.archivedAt ?? null }));
 const persist = () => localStorage.setItem(KEY, JSON.stringify(rows));
 /** Shared pages' Yjs state (kept in SQLite by the real backend). */
 const yjs = new Map<string, Uint8Array>();
@@ -151,9 +151,6 @@ if (rows.length === 0) {
 // ------------------------------------------------- planner and file library
 
 interface PlannerData {
-  courses: Course[];
-  projects: Project[];
-  assignments: Assignment[];
   events: CalEvent[];
   files: FileMeta[];
   tags: Tag[];
@@ -191,39 +188,25 @@ const persistBlobs = () => {
 };
 
 let planner: PlannerData =
-  loadPlanner() ?? (FRESH ? { courses: [], projects: [], assignments: [], events: [], files: [], tags: [], sessions: [], reviews: [] } : seedPlanner());
+  loadPlanner() ?? (FRESH ? { events: [], files: [], tags: [], sessions: [], reviews: [] } : seedPlanner());
 // Older preview data predates tags.
 planner.tags ??= [];
-for (const x of [...planner.assignments, ...planner.events, ...planner.files]) x.tags ??= [];
-// …and course details, skipped dates and session notes.
+for (const x of [...planner.events, ...planner.files]) x.tags ??= [];
+// …and skipped dates and session notes.
 planner.sessions ??= [];
-planner.projects ??= [];
-for (const c of planner.courses) Object.assign(c, { ...newCourse(c.name, c.color, c.position), ...c });
-for (const x of planner.assignments) Object.assign(x, { ...newAssignment(), ...x });
 planner.reviews ??= [];
 for (const x of planner.events) {
   x.exdates ??= [];
   x.sourceUid ??= null;
+  delete (x as any).courseId;
 }
+// The school planner is gone (schema v16), and so is what an older preview kept of it.
+for (const k of ['courses', 'projects', 'assignments']) delete (planner as any)[k];
 const persistPlanner = () => localStorage.setItem(PLANNER_KEY, JSON.stringify(planner));
-
-function newCourse(name: string, color: string, position: number): Course {
-  return { id: crypto.randomUUID(), name, color, position, createdAt: Date.now(), teacher: '', email: '', officeHours: '', room: '', pageId: null, weights: {}, archivedAt: null };
-}
-
-function newProject(name: string, color: string, position: number): Project {
-  const ts = Date.now();
-  return { id: crypto.randomUUID(), name, color, areaId: null, outcome: '', deadline: null, status: 'active', pageId: null, position, createdAt: ts, updatedAt: ts, archivedAt: null };
-}
-
-function newAssignment(): Assignment {
-  const ts = Date.now();
-  return { id: crypto.randomUUID(), title: '', courseId: null, dueDate: null, dueTime: null, status: 'todo', priority: 0, notes: '', pageId: null, fileIds: [], createdAt: ts, updatedAt: ts, completedAt: null, deletedAt: null, tags: [], sourceUid: null, score: null, maxScore: null, category: '', projectId: null };
-}
 
 function newEvent(startDate: string): CalEvent {
   const ts = Date.now();
-  return { id: crypto.randomUUID(), title: '', startDate, startTime: null, endDate: startDate, endTime: null, color: '', courseId: null, location: '', notes: '', repeat: 'none', repeatUntil: null, pageId: null, createdAt: ts, updatedAt: ts, deletedAt: null, tags: [], exdates: [], sourceUid: null };
+  return { id: crypto.randomUUID(), title: '', startDate, startTime: null, endDate: startDate, endTime: null, color: '', location: '', notes: '', repeat: 'none', repeatUntil: null, pageId: null, createdAt: ts, updatedAt: ts, deletedAt: null, tags: [], exdates: [], sourceUid: null };
 }
 
 function seedPlanner(): PlannerData {
@@ -252,23 +235,6 @@ function seedPlanner(): PlannerData {
   });
   rows.push(folder, deck);
   persist();
-  const bio = {
-    ...newCourse('Biology', 'green', 0),
-    teacher: 'Dr. Rivera',
-    room: 'Science 204',
-    officeHours: 'Tue 2–4 PM',
-    pageId: folder.id,
-    weights: { Exams: 60, Labs: 40 },
-  };
-  const hist = newCourse('History', 'orange', 1);
-  const cs = newCourse('Computer Science', 'blue', 2);
-  const assignment = (title: string, c: Course | null, dueDate: string | null, extra: Partial<Assignment> = {}): Assignment => ({
-    ...newAssignment(),
-    title,
-    courseId: c?.id ?? null,
-    dueDate,
-    ...extra,
-  });
   const event = (title: string, startDate: string, startTime: string | null, endTime: string | null, extra: Partial<CalEvent> = {}): CalEvent => ({
     ...newEvent(startDate),
     title,
@@ -287,24 +253,11 @@ function seedPlanner(): PlannerData {
   const syllabus = file('Biology syllabus.txt', 'text/plain', `data:text/plain;charset=utf-8,${encodeURIComponent(text)}`);
   persistBlobs();
   return {
-    projects: [],
-    courses: [bio, hist, cs],
-    assignments: [
-      assignment('Lab report: osmosis', bio, iso(1), { dueTime: '23:59', priority: 3, status: 'doing', fileIds: [diagram.id], tags: ['lab'], category: 'Labs' }),
-      assignment('Quiz 1: cells', bio, iso(-10), { status: 'done', completedAt: ts, score: 17, maxScore: 20, category: 'Exams' }),
-      assignment('Lab: microscopes', bio, iso(-6), { status: 'done', completedAt: ts, score: 46, maxScore: 50, category: 'Labs' }),
-      assignment('Read chapter 4', hist, iso(0), { priority: 1 }),
-      assignment('Problem set 3', cs, iso(4), { dueTime: '17:00', priority: 2 }),
-      assignment('Essay outline', hist, iso(-1)),
-      assignment('Group project proposal', cs, iso(9)),
-      assignment('Flashcards for quiz', bio, null),
-      assignment('Weekly reflection', null, iso(-3), { status: 'done', completedAt: ts }),
-    ],
     events: [
-      event('Biology lecture', iso(-2), '09:00', '10:30', { courseId: bio.id, repeat: 'weekly', location: 'Hall B' }),
-      event('History seminar', iso(-1), '13:00', '14:00', { courseId: hist.id, repeat: 'weekly' }),
+      event('Biology lecture', iso(-2), '09:00', '10:30', { repeat: 'weekly', location: 'Hall B' }),
+      event('History seminar', iso(-1), '13:00', '14:00', { repeat: 'weekly' }),
       event('Study group', iso(1), '16:00', '18:00', { color: 'purple', location: 'Library' }),
-      event('Midterm exam', iso(6), '10:00', '12:00', { courseId: cs.id, tags: ['exam'] }),
+      event('Midterm exam', iso(6), '10:00', '12:00', { tags: ['exam'] }),
       event('Spring break', iso(12), null, null, { endDate: iso(16), color: 'teal' }),
     ],
     files: [diagram, syllabus],
@@ -338,7 +291,6 @@ function itemText(item: any, titles: boolean): string {
       const id = n.attrs?.id;
       return (
         rows.find((r) => r.id === id)?.title ||
-        planner.assignments.find((x) => x.id === id)?.title ||
         planner.events.find((x) => x.id === id)?.title ||
         planner.files.find((x) => x.id === id)?.name ||
         'Untitled'
@@ -513,8 +465,164 @@ function mockCreateDatabase(parentId: string | null, title: string, icon: string
   return { page: meta(page), database: clone(database), rows: created };
 }
 
+// ------------------------------------------------------------- built-ins
+// The four built-in databases, as src-tauri/src/builtins.rs makes them: the
+// same page ids, property ids, configs and views.
+
+type Role = 'areas' | 'projects' | 'tasks' | 'notes';
+/** Each role's core properties: they can't be deleted or retyped. */
+const CORE: Record<Role, string[]> = {
+  areas: ['title', 'color', 'description'],
+  projects: ['title', 'status', 'deadline', 'outcome', 'area', 'tasks', 'notes', 'progress'],
+  tasks: ['title', 'status', 'due', 'priority', 'project', 'notes', 'area', 'extId', 'extEtag', 'extSyncedAt'],
+  notes: ['title', 'tags', 'project', 'task', 'area', 'created'],
+};
+const isCore = (role: string, prop: string) => !!CORE[role as Role]?.includes(prop);
+/** The tags Notes starts with. */
+const DEFAULT_TAGS = ['Meeting', 'Idea', 'Reference', 'Journal', 'Research'];
+
+const item = (id: string, name: string, type: string, sortKey: string, config: object = {}) => ({ id, name, type, config, sortKey });
+const option = (id: string, name: string, color: string) => ({ id, name, color });
+const stage = (id: string, name: string, color: string, group: string) => ({ id, name, color, group });
+/** A relation to another built-in, and its twin there. */
+const relation = (role: Role, back: string) => ({ database: `builtin-${role}`, back });
+/** Fields kept for an outside calendar or task list, never shown. */
+const system = { system: true };
+const rule = (id: string, prop: string, op: string) => ({ id, prop, op });
+
+const BUILTINS: { role: Role; title: string; icon: string; properties: ReturnType<typeof item>[]; views: ReturnType<typeof item>[] }[] = [
+  {
+    role: 'areas',
+    title: 'Areas',
+    icon: 'icon:layers:orange',
+    properties: [
+      item('title', 'Name', 'title', 'a0'),
+      item('color', 'Color', 'select', 'a1', {
+        options: [
+          option('blue', 'Blue', 'blue'),
+          option('green', 'Green', 'green'),
+          option('orange', 'Orange', 'orange'),
+          option('purple', 'Purple', 'purple'),
+          option('red', 'Red', 'red'),
+          option('gray', 'Gray', 'gray'),
+        ],
+      }),
+      item('description', 'Description', 'text', 'a2'),
+    ],
+    views: [item('table', 'All areas', 'table', 'a0')],
+  },
+  {
+    role: 'projects',
+    title: 'Projects',
+    icon: 'icon:rocket:purple',
+    properties: [
+      item('title', 'Name', 'title', 'a0'),
+      item('status', 'Status', 'status', 'a1', { options: [stage('active', 'Active', 'blue', 'doing'), stage('done', 'Done', 'green', 'done')] }),
+      item('deadline', 'Deadline', 'date', 'a2'),
+      item('outcome', 'Outcome', 'text', 'a3'),
+      item('area', 'Area', 'area', 'a4'),
+      item('tasks', 'Tasks', 'relation', 'a5', relation('tasks', 'project')),
+      item('notes', 'Notes', 'relation', 'a6', relation('notes', 'project')),
+      item('progress', 'Progress', 'rollup', 'a7', { relation: 'tasks', target: 'status', fn: 'percentDone', format: 'percent', display: 'bar', max: 100 }),
+    ],
+    views: [item('table', 'All projects', 'table', 'a0')],
+  },
+  {
+    role: 'tasks',
+    title: 'Tasks',
+    icon: 'icon:list-checks:blue',
+    properties: [
+      item('title', 'Name', 'title', 'a0'),
+      item('status', 'Status', 'status', 'a1', {
+        options: [stage('todo', 'To do', 'gray', 'todo'), stage('doing', 'Doing', 'blue', 'doing'), stage('done', 'Done', 'green', 'done')],
+      }),
+      item('due', 'Due', 'date', 'a2', { onCalendar: true }),
+      item('priority', 'Priority', 'select', 'a3', { options: [option('low', 'Low', 'gray'), option('medium', 'Medium', 'yellow'), option('high', 'High', 'red')] }),
+      item('project', 'Project', 'relation', 'a4', relation('projects', 'tasks')),
+      item('notes', 'Notes', 'relation', 'a5', relation('notes', 'task')),
+      item('area', 'Area', 'area', 'a6'),
+      item('extId', 'External id', 'text', 'a7', system),
+      item('extEtag', 'External version', 'text', 'a8', system),
+      item('extSyncedAt', 'External sync', 'number', 'a9', system),
+    ],
+    views: [
+      item('unsorted', 'Unsorted', 'table', 'a0', {
+        filter: { id: 'unsorted', match: 'and', items: [rule('unsorted-project', 'project', 'isEmpty'), rule('unsorted-area', 'area', 'isEmpty')] },
+      }),
+      item('byDue', 'By due date', 'table', 'a1', {
+        filter: { id: 'byDue', match: 'and', items: [{ id: 'byDue-open', prop: 'status', op: 'isNot', value: ['done'] }] },
+        sorts: [{ prop: 'due', dir: 'asc' }],
+      }),
+      item('board', 'Board', 'board', 'a2', { group: 'status' }),
+      item('calendar', 'Calendar', 'calendar', 'a3', { dateProp: 'due' }),
+    ],
+  },
+  {
+    role: 'notes',
+    title: 'Notes',
+    icon: 'icon:notebook-pen:yellow',
+    properties: [
+      item('title', 'Name', 'title', 'a0'),
+      item('tags', 'Tags', 'tags', 'a1'),
+      item('project', 'Project', 'relation', 'a2', relation('projects', 'notes')),
+      item('task', 'Task', 'relation', 'a3', relation('tasks', 'notes')),
+      item('area', 'Area', 'area', 'a4'),
+      item('created', 'Created', 'created', 'a5'),
+    ],
+    views: [
+      // Untagged, or not filed under a project or a task.
+      item('inbox', 'Inbox', 'table', 'a0', {
+        filter: {
+          id: 'inbox',
+          match: 'or',
+          items: [
+            rule('inbox-tags', 'tags', 'isEmpty'),
+            { id: 'inbox-unfiled', match: 'and', items: [rule('inbox-project', 'project', 'isEmpty'), rule('inbox-task', 'task', 'isEmpty')] },
+          ],
+        },
+      }),
+      item('all', 'All notes', 'table', 'a1'),
+      item('byTag', 'By tag', 'board', 'a2', { group: 'tags' }),
+    ],
+  },
+];
+
+/** Makes whichever built-ins are missing (all four in a new preview), at the
+ *  top level. The default tags come with Notes. Older previews' databases get
+ *  their role ('' for the user's own). */
+function ensureBuiltins() {
+  for (const s of Object.values(dbData.schemas)) s.role ??= '';
+  for (const b of BUILTINS) {
+    const id = `builtin-${b.role}`;
+    if (rows.some((r) => r.id === id) || Object.values(dbData.schemas).some((s) => s.role === b.role)) continue;
+    const page = { ...make(null, b.title, b.icon), id, kind: 'database' };
+    rows.push(page);
+    place(id, null, null);
+    const schema = { id, description: '', role: b.role, properties: clone(b.properties), views: clone(b.views), automations: [], nextNumber: 1 };
+    dbData.schemas[id] = schema as unknown as MockDb['schemas'][string];
+    if (b.role === 'notes') {
+      for (const name of DEFAULT_TAGS.map(cleanTag)) if (!planner.tags.some((t) => t.name === name)) planner.tags.push({ name, color: '' });
+    }
+  }
+  persist();
+  persistPlanner();
+  persistDb();
+}
+/** No databases were kept from before: a new preview, which gets the sample one too. */
+const NEW_DATABASES = !Object.keys(dbData.schemas).length && !localStorage.getItem(DB_KEY);
+ensureBuiltins();
+
+/** Whether the page or any page under it is a built-in database. */
+const holdsBuiltin = (id: string) => subtree(id).some((r) => !!dbData.schemas[r.id]?.role);
+
+/** After pages were deleted for good: pages filed under an Area that went with them are unfiled. */
+function unlinkGoneAreas() {
+  const ids = new Set(rows.map((r) => r.id));
+  for (const r of rows) if (r.areaId && !ids.has(r.areaId)) r.areaId = null;
+}
+
 // A database to look at in the preview.
-if (!FRESH && !Object.keys(dbData.schemas).length && !localStorage.getItem(DB_KEY)) {
+if (!FRESH && NEW_DATABASES) {
   const t = TEMPLATES.find((x) => x.key === 'reading')!;
   const books: [string, string, string, string[], number, string?][] = [
     ['The Left Hand of Darkness', 'Ursula K. Le Guin', 'finished', ['fiction'], 304, 'r5'],
@@ -665,6 +773,8 @@ const PAGE_FIELDS: Record<string, keyof Row> = {
   created_at: 'createdAt',
   updated_at: 'updatedAt',
   deleted_at: 'deletedAt',
+  area_id: 'areaId',
+  archived_at: 'archivedAt',
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -1148,6 +1258,7 @@ mockIPC((cmd, payload) => {
         const list = (cmd === 'save_property' ? s.properties : cmd === 'save_view' ? s.views : s.automations) as any[];
         const item = clone(cmd === 'save_property' ? a.property : cmd === 'save_view' ? a.view : a.automation);
         const i = list.findIndex((x) => x.id === item.id);
+        if (cmd === 'save_property' && i >= 0 && isCore(s.role, item.id) && list[i].type !== item.type) throw "A built-in field can't change type";
         if (i >= 0) list[i] = item;
         else list.push(item);
         list.sort((x, y) => (x.sortKey < y.sortKey ? -1 : x.sortKey > y.sortKey ? 1 : 0));
@@ -1157,6 +1268,7 @@ mockIPC((cmd, payload) => {
       case 'delete_view':
       case 'delete_automation': {
         const s = dbData.schemas[a.dbId];
+        if (cmd === 'delete_property' && isCore(s.role, a.id)) throw "A built-in field can't be deleted";
         if (cmd === 'delete_property') s.properties = s.properties.filter((x) => x.id !== a.id);
         else if (cmd === 'delete_automation') s.automations = (s.automations ?? []).filter((x) => x.id !== a.id);
         else if (s.views.length > 1) s.views = s.views.filter((x) => x.id !== a.id);
@@ -1236,7 +1348,22 @@ mockIPC((cmd, payload) => {
         }
         return meta(copy);
       }
+      case 'set_page_area': {
+        const r = find(a.id);
+        if (a.areaId !== null && dbData.schemas[rows.find((x) => x.id === a.areaId)?.parentId ?? '']?.role !== 'areas') throw 'Area not found';
+        r.areaId = a.areaId;
+        r.updatedAt = Date.now();
+        return r.updatedAt;
+      }
+      case 'set_page_archived': {
+        const r = find(a.id);
+        if (a.archived && holdsBuiltin(a.id)) throw "Areas, Projects, Tasks and Notes can't be archived";
+        const ts = Date.now();
+        r.archivedAt = a.archived ? ts : null;
+        return ts;
+      }
       case 'trash_page': {
+        if (holdsBuiltin(a.id)) throw "Areas, Projects, Tasks and Notes can't be moved to the trash";
         const ts = Date.now();
         for (const r of subtree(a.id, (x) => !x.deletedAt)) if (!r.deletedAt) r.deletedAt = ts;
         return ts;
@@ -1257,85 +1384,41 @@ mockIPC((cmd, payload) => {
         return null;
       }
       case 'delete_page': {
+        if (holdsBuiltin(a.id)) throw "Areas, Projects, Tasks and Notes can't be deleted";
         const gone = new Set(subtree(a.id).map((r) => r.id));
         forgetText([...gone]);
         rows = rows.filter((r) => !gone.has(r.id));
+        unlinkGoneAreas();
         return null;
       }
       case 'empty_trash':
         forgetText(rows.filter((r) => r.deletedAt).map((r) => r.id));
         rows = rows.filter((r) => !r.deletedAt);
-        planner.assignments = planner.assignments.filter((x) => !x.deletedAt);
+        unlinkGoneAreas();
         planner.events = planner.events.filter((x) => !x.deletedAt);
         for (const f of planner.files.filter((x) => x.deletedAt)) delete blobs[f.stored];
         planner.files = planner.files.filter((x) => !x.deletedAt);
         persistBlobs();
         return null;
+      // The school planner's commands are gone from the backend; the screens
+      // that still call them get nothing back.
+      // TODO(Task 15): remove with callers
       case 'list_courses':
-        return planner.courses;
-      case 'create_course': {
-        const c = newCourse(a.name, a.color, planner.courses.length);
-        planner.courses.push(c);
-        return c;
-      }
-      case 'reorder_courses': {
-        const at = new Map<string, number>((a.ids as string[]).map((id, i) => [id, i]));
-        for (const c of planner.courses) if (at.has(c.id)) c.position = at.get(c.id)!;
-        planner.courses.sort((x, y) => x.position - y.position);
-        return null;
-      }
-      case 'update_course': {
-        const c = planner.courses.find((x) => x.id === a.id)!;
-        patchFields(c, a.patch, ['name', 'color', 'teacher', 'email', 'officeHours', 'room', 'pageId', 'weights']);
-        if (a.patch.archived !== undefined) c.archivedAt = a.patch.archived ? Date.now() : null;
-        return c;
-      }
-      case 'delete_course':
-        planner.courses = planner.courses.filter((x) => x.id !== a.id);
-        for (const x of [...planner.assignments, ...planner.events]) if (x.courseId === a.id) x.courseId = null;
-        for (const x of planner.projects) if (x.areaId === a.id) x.areaId = null;
-        return null;
       case 'list_projects':
-        return planner.projects;
-      case 'create_project': {
-        const p = newProject(a.name, a.color, planner.projects.length);
-        planner.projects.push(p);
-        return p;
-      }
-      case 'reorder_projects': {
-        const at = new Map<string, number>((a.ids as string[]).map((id, i) => [id, i]));
-        for (const p of planner.projects) if (at.has(p.id)) p.position = at.get(p.id)!;
-        planner.projects.sort((x, y) => x.position - y.position);
-        return null;
-      }
-      case 'update_project': {
-        const p = planner.projects.find((x) => x.id === a.id)!;
-        patchFields(p, a.patch, ['name', 'color', 'areaId', 'outcome', 'deadline', 'status', 'pageId']);
-        if (a.patch.archived !== undefined) p.archivedAt = a.patch.archived ? Date.now() : null;
-        p.updatedAt = Date.now();
-        return p;
-      }
-      case 'delete_project':
-        planner.projects = planner.projects.filter((x) => x.id !== a.id);
-        for (const x of planner.assignments) if (x.projectId === a.id) x.projectId = null;
-        return null;
       case 'list_assignments':
-        return planner.assignments;
+        return [];
+      // TODO(Task 15): remove with callers
+      case 'create_course':
+      case 'reorder_courses':
+      case 'update_course':
+      case 'delete_course':
+      case 'create_project':
+      case 'reorder_projects':
+      case 'update_project':
+      case 'delete_project':
       case 'create_assignment':
-      case 'update_assignment': {
-        let x = planner.assignments.find((y) => y.id === a.id);
-        const p = (a.patch ?? a.input) as Record<string, any>;
-        if (!x) {
-          x = newAssignment();
-          planner.assignments.push(x);
-        }
-        if (p.status !== undefined && p.status !== x.status) x.completedAt = p.status === 'done' ? Date.now() : null;
-        patchFields(x, p, ['title', 'courseId', 'dueDate', 'dueTime', 'status', 'priority', 'notes', 'pageId', 'fileIds', 'sourceUid', 'score', 'maxScore', 'category', 'projectId']);
-        if (!x.dueDate) x.dueTime = null;
-        x.fileIds = x.fileIds.filter((id) => planner.files.some((f) => f.id === id));
-        x.updatedAt = Date.now();
-        return x;
-      }
+      case 'update_assignment':
+        return null;
       case 'list_events':
         return planner.events;
       case 'create_event':
@@ -1346,7 +1429,7 @@ mockIPC((cmd, payload) => {
           x = newEvent(p.startDate);
           planner.events.push(x);
         }
-        patchFields(x, p, ['title', 'startDate', 'startTime', 'endDate', 'endTime', 'color', 'courseId', 'location', 'notes', 'repeat', 'repeatUntil', 'pageId', 'sourceUid']);
+        patchFields(x, p, ['title', 'startDate', 'startTime', 'endDate', 'endTime', 'color', 'location', 'notes', 'repeat', 'repeatUntil', 'pageId', 'sourceUid']);
         if (p.exdates !== undefined) x.exdates = [...new Set(p.exdates as string[])].sort();
         if (x.endDate < x.startDate) x.endDate = x.startDate;
         if (!x.startTime) x.endTime = null;
@@ -1388,7 +1471,7 @@ mockIPC((cmd, payload) => {
       }
       case 'rename_tag': {
         const to = a.to === null ? null : cleanTag(a.to);
-        for (const table of ['pages', 'assignments', 'events', 'files']) {
+        for (const table of ['pages', 'events', 'files']) {
           for (const x of itemList(table)) {
             if (!x.tags.includes(a.from)) continue;
             x.tags = [...new Set(x.tags.flatMap((t) => (t === a.from ? (to ? [to] : []) : [t])))];
@@ -1515,7 +1598,6 @@ mockIPC((cmd, payload) => {
           if (a.table === 'files') {
             const f = planner.files.find((x) => x.id === a.id);
             if (f) delete blobs[f.stored];
-            for (const x of planner.assignments) x.fileIds = x.fileIds.filter((id) => id !== a.id);
             persistBlobs();
           }
         }
@@ -1544,7 +1626,6 @@ mockIPC((cmd, payload) => {
           fileBytes: planner.files.reduce((n, f) => n + f.size, 0),
           fileCount: planner.files.filter((f) => !f.deletedAt).length,
           pageCount: rows.filter((r) => !r.deletedAt).length,
-          assignmentCount: planner.assignments.filter((x) => !x.deletedAt).length,
           eventCount: planner.events.filter((x) => !x.deletedAt).length,
           version: 'dev',
         };

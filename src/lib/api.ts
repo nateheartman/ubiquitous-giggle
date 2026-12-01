@@ -46,6 +46,10 @@ export const api = {
   movePage: (id: string, parentId: string | null, index: number) =>
     invoke<void>('move_page', { id, parentId, index }),
   duplicatePage: (id: string) => invoke<PageMeta>('duplicate_page', { id }),
+  /** Files a page under an Area (a row of Areas), or (null) takes it out. Returns its new "last edited". */
+  setPageArea: (id: string, areaId: string | null) => invoke<number>('set_page_area', { id, areaId }),
+  /** Archives a page or brings it back. Built-in databases refuse. Returns the time. */
+  setPageArchived: (id: string, archived: boolean) => invoke<number>('set_page_archived', { id, archived }),
   trashPage: (id: string) => invoke<number>('trash_page', { id }),
   restorePage: (id: string) => invoke<void>('restore_page', { id }),
   deletePage: (id: string) => invoke<void>('delete_page', { id }),
