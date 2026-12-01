@@ -93,7 +93,7 @@ if (rows.length === 0) {
     '<p>This is the <strong>browser preview</strong> with an in-memory backend.</p><h2>Try it</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Open this page</p></li><li data-type="taskItem" data-checked="false"><p>Type <code>/</code> for blocks</p></li></ul><div data-callout="" data-icon="icon:lightbulb:yellow"><p>Callouts hold any blocks.</p></div><p></p>',
   );
   rows.push(welcome);
-  const projects = make(null, 'Projects', 'icon:folder:orange');
+  const projects = make(null, 'Project notes', 'icon:folder:orange');
   projects.position = 1;
   rows.push(projects);
   const child = make(projects.id, 'Roadmap', 'icon:map:teal');

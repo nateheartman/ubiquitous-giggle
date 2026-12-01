@@ -14,6 +14,7 @@
   import { shortcuts, toAccelerator, type ShortcutId } from './lib/shortcuts.svelte';
   import { prefs } from './lib/prefs.svelte';
   import { store } from './lib/store.svelte';
+  import { ROLE_IDS } from './lib/builtin-rules';
   import { planner } from './lib/planner.svelte';
   import { library } from './lib/library.svelte';
   import { tags } from './lib/tags.svelte';
@@ -135,7 +136,8 @@
     nextTab: () => tabs.step(1),
     prevTab: () => tabs.step(-1),
     goHome: () => store.go('home'),
-    goAssignments: () => store.go('assignments'),
+    // ⌘2 opens Tasks, which took Assignments' place.
+    goAssignments: () => store.open(ROLE_IDS.tasks),
     goCalendar: () => store.go('calendar'),
     goFiles: () => store.go('files'),
     goCards: () => store.go('cards'),

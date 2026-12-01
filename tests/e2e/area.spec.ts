@@ -11,9 +11,10 @@ const colOf = async (page: Page, name: string) => (await page.locator('.head .th
 const cellOf = async (page: Page, row: string, col: string) => rowOf(page, row).locator(`.td[data-c="${await colOf(page, col)}"]`);
 const chip = (page: Page) => page.getByTestId('area-chip');
 
-/** Opens a built-in database from the sidebar's Databases. */
+/** Opens a built-in database: Projects and Areas from their sections' table button, the others from Databases. */
 async function openDatabase(page: Page, name: 'Areas' | 'Projects' | 'Tasks' | 'Notes') {
-  await page.locator('.sidebar .db-row', { hasText: name }).click();
+  if (name === 'Projects' || name === 'Areas') await page.locator('.sidebar').getByRole('button', { name: `Open ${name} as a table` }).click();
+  else await page.locator('.sidebar .db-row', { hasText: name }).click();
   await expect(title(page)).toHaveText(name);
   await expect(page.locator('.grid')).toBeVisible();
 }

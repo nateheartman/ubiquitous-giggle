@@ -217,15 +217,17 @@
   /** Each sidebar item's switch, by its key (sidebar-items.ts): a new item needs its sentence here. */
   const SHOW_IN_SIDEBAR = {
     home: 'settings.sidebar.show.home',
-    assignments: 'settings.sidebar.show.assignments',
+    tasks: 'settings.sidebar.show.tasks',
     calendar: 'settings.sidebar.show.calendar',
     files: 'settings.sidebar.show.files',
     cards: 'settings.sidebar.show.cards',
     friends: 'settings.sidebar.show.friends',
     galaxy: 'settings.sidebar.show.galaxy',
     favorites: 'settings.sidebar.show.favorites',
-    courses: 'settings.sidebar.show.courses',
-    databases: 'settings.sidebar.show.databases',
+    projects: 'settings.sidebar.show.projects',
+    areas: 'settings.sidebar.show.areas',
+    resources: 'settings.sidebar.show.resources',
+    archives: 'settings.sidebar.show.archives',
     tags: 'settings.sidebar.show.tags',
   } as const satisfies Record<SidebarItem, MessageKey>;
 

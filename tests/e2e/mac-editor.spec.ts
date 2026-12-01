@@ -84,15 +84,15 @@ test.describe('clicks', () => {
   test('⌥-click in the sidebar opens the page beside; plain click does not', async ({ page }) => {
     await open(page);
     await tree(page, 'Getting started').click();
-    await tree(page, 'Projects').click({ modifiers: ['Alt'] });
-    await expect(page.locator('.side .pane-head .name')).toHaveText('Projects');
+    await tree(page, 'Project notes').click({ modifiers: ['Alt'] });
+    await expect(page.locator('.side .pane-head .name')).toHaveText('Project notes');
     await expect(page.locator('.titlebar')).toContainText('Getting started');
   });
 
   test('Control+click in the sidebar is not ⌘-click or ⌥-click', async ({ page }) => {
     await open(page);
     await tree(page, 'Getting started').click();
-    await tree(page, 'Projects').click({ modifiers: ['Control'] });
+    await tree(page, 'Project notes').click({ modifiers: ['Control'] });
     // Nothing opens beside; it is an ordinary click (the system's context-menu gesture).
     await expect(page.locator('.side .pane')).toHaveCount(0);
   });

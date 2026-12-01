@@ -6,28 +6,24 @@
   import { automate } from '../automate.svelte';
   import TreeItem, { drag, pageDragImage } from './TreeItem.svelte';
   import { prefs } from '../prefs.svelte';
-  import { shownInSidebar, sidebarItemMenu } from '../sidebar-items';
+  import { shownInSidebar, sidebarItemMenu, type SidebarItem } from '../sidebar-items';
   import { tabs } from '../tabs.svelte';
   import { CLOUD_FEATURES } from '../features';
   import { friends } from '../friends.svelte';
   import { cowork } from '../cowork.svelte';
   import { store, type AppView } from '../store.svelte';
   import { tags } from '../tags.svelte';
-  import { planner } from '../planner.svelte';
   import { library } from '../library.svelte';
   import { cards } from '../cards.svelte';
   import { databases } from '../databases.svelte';
-  import { builtins } from '../builtins.svelte';
+  import { builtins, ROLE_IDS } from '../builtins.svelte';
   import { pageMenuItems } from '../page-actions';
   import { itemsByDay } from '../calendar.svelte';
   import { clock } from '../clock.svelte';
-  import { dueState } from '../dates';
-  import { colorVar } from '../colors';
   import { comboKeys, shortcuts, type ShortcutId } from '../shortcuts.svelte';
   import { Progressive, sliceKeeping } from '../progressive.svelte';
-  import { ui, type MenuItem } from '../ui.svelte';
+  import { ui } from '../ui.svelte';
   import { t } from '../i18n';
-  import { mode } from '../mode';
   import { fmt } from '../i18n/format';
 
   const MIN = 208;
@@ -40,10 +36,9 @@
   // Thousands of top-level pages render as you scroll to them.
   const lazyRoots = new Progressive(100, 200);
   // Archived pages (and what's under them) are out of sight until restored.
-  const liveRoots = $derived(store.roots.filter((p) => !builtins.isArchived(p.id)));
+  const liveRoots = $derived(store.treeChildren(null).filter((p) => !builtins.roleOf(p.id) && !builtins.isArchived(p.id)));
   const roots = $derived(sliceKeeping(liveRoots, lazyRoots.limit, (p) => store.openPath.has(p.id)));
   const favorites = $derived(store.favorites.filter((p) => !builtins.isArchived(p.id)));
-  const dbList = $derived(databases.list.filter((d) => !builtins.isArchived(d.id)));
 
   function startResize(e: PointerEvent) {
     e.preventDefault();
@@ -80,39 +75,37 @@
     const id = drag.id;
     if (!id || drag.from) return;
     e.preventDefault();
-    const count = store.roots.filter((p) => p.id !== id).length;
+    const count = store.treeChildren(null).filter((p) => p.id !== id).length;
     void store.move(id, null, count);
   }
 
-  const overdue = $derived(planner.dueSoon.some((a) => dueState(a, clock.today, clock.time) === 'overdue'));
   const todayEvents = $derived.by(() => {
     const d = itemsByDay(clock.today, clock.today).get(clock.today);
     return d ? d.allDay.length + d.timed.length : 0;
   });
 
-  // Archives gets its own section of the sidebar.
-  const nav: { view: Exclude<AppView, 'archives'>; label: string; icon: string; key: ShortcutId }[] = [
-    { view: 'home', label: t('common.views.home'), icon: 'home', key: 'goHome' },
-    { view: 'assignments', label: t('common.views.assignments'), icon: 'assignment', key: 'goAssignments' },
-    { view: 'calendar', label: t('common.views.calendar'), icon: 'calendar', key: 'goCalendar' },
-    { view: 'files', label: t('common.views.files'), icon: 'files', key: 'goFiles' },
-    { view: 'cards', label: t('common.views.flashcards'), icon: 'cards', key: 'goCards' },
-    { view: 'friends', label: t('common.views.friends'), icon: 'users', key: 'goFriends' },
-    { view: 'galaxy', label: t('common.views.galaxy'), icon: 'galaxy', key: 'goGalaxy' },
+  /** A top item: an app view, or (Tasks) a database. */
+  type NavItem = { key: SidebarItem; label: string; icon: string; view?: AppView; page?: string; shortcut?: ShortcutId };
+  const nav: NavItem[] = [
+    { key: 'home', view: 'home', label: t('common.views.home'), icon: 'home', shortcut: 'goHome' },
+    { key: 'tasks', page: ROLE_IDS.tasks, label: t('shell.sidebar.tasks'), icon: 'check-square', shortcut: 'goAssignments' },
+    { key: 'calendar', view: 'calendar', label: t('common.views.calendar'), icon: 'calendar', shortcut: 'goCalendar' },
+    { key: 'files', view: 'files', label: t('common.views.files'), icon: 'files', shortcut: 'goFiles' },
+    { key: 'cards', view: 'cards', label: t('common.views.flashcards'), icon: 'cards', shortcut: 'goCards' },
+    { key: 'friends', view: 'friends', label: t('common.views.friends'), icon: 'users', shortcut: 'goFriends' },
+    { key: 'galaxy', view: 'galaxy', label: t('common.views.galaxy'), icon: 'galaxy', shortcut: 'goGalaxy' },
   ];
-  const shownNav = $derived(nav.filter((n) => shownInSidebar(n.view) && (CLOUD_FEATURES || n.view !== 'friends')));
+  const shownNav = $derived(nav.filter((n) => shownInSidebar(n.key) && (CLOUD_FEATURES || n.key !== 'friends')));
   const searchKeys = $derived(shortcuts.combos('search')[0] ? comboKeys(shortcuts.combos('search')[0]).join(' ') : '');
   /** Friend requests and invites to write together, waiting for an answer. */
   const waiting = $derived(friends.incoming.length + cowork.incoming.length);
   const counts = $derived<Record<string, number>>({
-    assignments: planner.dueSoon.length,
     calendar: todayEvents,
     files: library.live.length,
     cards: cards.dueCount,
     friends: waiting,
   });
   const countTips = $derived<Record<string, string>>({
-    assignments: t(overdue ? 'shell.sidebar.dueSoonOverdue' : 'shell.sidebar.dueSoon', { count: planner.dueSoon.length }),
     calendar: t('shell.sidebar.eventsToday', { count: todayEvents }),
     files: t('shell.sidebar.fileCount', { count: library.live.length }),
     cards: t('shell.sidebar.cardsToStudy', { count: cards.dueCount }),
@@ -121,20 +114,65 @@
   /** A count at the end of a row: the locale's digits, no thousands separator (there's little room). */
   const badge = (n: number) => fmt.number(n, { useGrouping: false });
 
+  const navActive = (n: NavItem) => (n.view ? store.view === n.view : store.view === 'page' && store.currentId === n.page);
 
-  /** Open assignments per course. */
-  const courseOpen = $derived.by(() => {
-    const map = new Map<string, number>();
-    for (const a of planner.live) if (a.courseId && a.status !== 'done') map.set(a.courseId, (map.get(a.courseId) ?? 0) + 1);
-    return map;
+  function goNav(n: NavItem, e: MouseEvent, background = e.ctrlKey || e.metaKey) {
+    if (n.page) background ? tabs.openPage(n.page, { focus: false }) : store.open(n.page);
+    else if (n.view) background ? tabs.open({ view: n.view, id: null }, { focus: false }) : store.go(n.view);
+  }
+
+  // Projects and Areas are rows of their built-ins: those are read for the sidebar.
+  $effect(() => {
+    if (databases.loaded) void databases.ensure([ROLE_IDS.projects, ROLE_IDS.areas]);
   });
 
-  /** Open assignments per project. */
-  const projectOpen = $derived.by(() => {
-    const map = new Map<string, number>();
-    for (const a of planner.live) if (a.projectId && a.status !== 'done') map.set(a.projectId, (map.get(a.projectId) ?? 0) + 1);
-    return map;
+  /** The Projects database's rows not archived, each with whether it's done (shown quietly). */
+  const projects = $derived(
+    databases
+      .rowsOf(ROLE_IDS.projects)
+      .flatMap((r) => store.byId.get(r.id) ?? [])
+      .filter((p) => !builtins.isArchived(p.id))
+      .map((p) => ({ page: p, done: builtins.statusGroup(ROLE_IDS.projects, p.id) === 'done' })),
+  );
+  // Titles from byId: liveAreas() keeps up with where pages are, not with what they're called.
+  const areas = $derived(builtins.liveAreas().flatMap((a) => store.byId.get(a.id) ?? []));
+
+  /** Asks for a name and adds a row to a built-in (a project or an Area), then opens it. */
+  async function addTo(role: 'projects' | 'areas') {
+    const res = await ui.prompt({
+      title: t(role === 'projects' ? 'shell.sidebar.newProject' : 'shell.sidebar.newArea'),
+      placeholder: t(role === 'projects' ? 'shell.sidebar.projectName' : 'shell.sidebar.areaName'),
+      confirmLabel: t('common.actions.add'),
+      icon: role === 'projects' ? 'flag' : 'layers',
+    });
+    if (!res) return;
+    const row = await databases.addRow(ROLE_IDS[role], { title: res.value });
+    if (row) role === 'projects' ? store.openProject(row.id) : store.openArea(row.id);
+  }
+
+  /**
+   * Resources' databases: every one but Projects and Areas (their sections
+   * are their home), Tasks and Notes first.
+   */
+  const dbList = $derived.by(() => {
+    const live = databases.list.filter((d) => !builtins.isArchived(d.id));
+    const first = [ROLE_IDS.tasks, ROLE_IDS.notes].flatMap((id) => live.find((d) => d.id === id) ?? []);
+    return [...first, ...live.filter((d) => !builtins.roleOf(d.id))];
   });
+
+  /** The Resources +: a new page or a new database. */
+  function newResource(e: MouseEvent) {
+    ui.openMenuAt(e.currentTarget as Element, [
+      { label: t('shell.newPage'), icon: 'page-plus', action: () => void store.create(null) },
+      {
+        label: t('shell.sidebar.newDatabase'),
+        icon: 'database',
+        action: () => {
+          ui.newDatabase = { parentId: null };
+        },
+      },
+    ]);
+  }
 
   /** The database open, or the one whose row is open. */
   const openDb = $derived(store.current?.kind === 'database' ? store.current.id : databases.dbOf(store.currentId));
@@ -148,85 +186,6 @@
     const onClose = () => (dbMenuFor = null);
     if (anchor) ui.openMenuAt(anchor, items, { onClose });
     else ui.openMenu({ x: e.clientX, y: e.clientY, items, onClose });
-  }
-
-  async function addCourse() {
-    const c = await planner.promptCourse();
-    if (c) store.openCourse(c.id);
-  }
-
-  // Courses go in any order: dragged, or moved with their menu (which a keyboard reaches too).
-  let courseDrag = $state<string | null>(null);
-  let courseDrop = $state<{ id: string; after: boolean } | null>(null);
-
-  function courseDragOver(e: DragEvent, id: string) {
-    if (!courseDrag) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    courseDrop = { id, after: e.clientY > r.top + r.height / 2 };
-  }
-
-  function courseDropped(e: DragEvent) {
-    e.preventDefault();
-    const [id, at] = [courseDrag, courseDrop];
-    courseDrag = courseDrop = null;
-    if (!id || !at || at.id === id) return;
-    const i = planner.activeCourses.filter((c) => c.id !== id).findIndex((c) => c.id === at.id);
-    planner.moveCourse(id, i + (at.after ? 1 : 0));
-  }
-
-  function courseMenu(e: MouseEvent, id: string) {
-    e.preventDefault();
-    const i = planner.activeCourses.findIndex((c) => c.id === id);
-    const items: MenuItem[] = [
-      { label: t('shell.sidebar.moveCourseUp'), icon: 'arrow-up', disabled: i <= 0, action: () => planner.moveCourse(id, i - 1) },
-      { label: t('shell.sidebar.moveCourseDown'), icon: 'arrow-down', disabled: i === planner.activeCourses.length - 1, action: () => planner.moveCourse(id, i + 1) },
-      { separator: true },
-      { label: t('planner.archive.course'), icon: 'archive', action: () => void planner.setCourseArchived(id, true) },
-    ];
-    // From the keyboard (the menu key) there's no pointer to open at.
-    if (!e.clientX && !e.clientY) ui.openMenuAt(e.currentTarget as Element, items);
-    else ui.openMenu({ x: e.clientX, y: e.clientY, items });
-  }
-
-  async function addProject() {
-    const p = await planner.promptProject();
-    if (p) store.openProject(p.id);
-  }
-
-  // Projects are dragged or moved like courses.
-  let projectDrag = $state<string | null>(null);
-  let projectDrop = $state<{ id: string; after: boolean } | null>(null);
-
-  function projectDragOver(e: DragEvent, id: string) {
-    if (!projectDrag) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    projectDrop = { id, after: e.clientY > r.top + r.height / 2 };
-  }
-
-  function projectDropped(e: DragEvent) {
-    e.preventDefault();
-    const [id, at] = [projectDrag, projectDrop];
-    projectDrag = projectDrop = null;
-    if (!id || !at || at.id === id) return;
-    const i = planner.activeProjects.filter((p) => p.id !== id).findIndex((p) => p.id === at.id);
-    planner.moveProject(id, i + (at.after ? 1 : 0));
-  }
-
-  function projectMenu(e: MouseEvent, id: string) {
-    e.preventDefault();
-    const i = planner.activeProjects.findIndex((p) => p.id === id);
-    const items: MenuItem[] = [
-      { label: t('planner.project.moveUp'), icon: 'arrow-up', disabled: i <= 0, action: () => planner.moveProject(id, i - 1) },
-      { label: t('planner.project.moveDown'), icon: 'arrow-down', disabled: i === planner.activeProjects.length - 1, action: () => planner.moveProject(id, i + 1) },
-      { separator: true },
-      { label: t('planner.archive.project'), icon: 'archive', action: () => void planner.setProjectArchived(id, true) },
-    ];
-    if (!e.clientX && !e.clientY) ui.openMenuAt(e.currentTarget as Element, items);
-    else ui.openMenu({ x: e.clientX, y: e.clientY, items });
   }
 
   /** The automations' notification inbox, open under its button. */
@@ -264,14 +223,14 @@
 
   {#if shownNav.length}
   <nav class="views" aria-label={t('shell.sidebar.views')}>
-    {#each shownNav as n (n.view)}
-      <div class="nav-row" class:active={store.view === n.view}>
-        <button class="nav-main" onclick={(e) => (e.ctrlKey || e.metaKey ? tabs.open({ view: n.view, id: null }, { focus: false }) : store.go(n.view))} onmousedown={(e) => e.button === 1 && e.preventDefault()} onauxclick={(e) => e.button === 1 && (e.preventDefault(), tabs.open({ view: n.view, id: null }, { focus: false }))} oncontextmenu={(e) => sidebarItemMenu(e, n.view)} aria-current={store.view === n.view ? 'page' : undefined} data-tip={n.label} data-tip-key={shortcuts.label(n.key)}>
+    {#each shownNav as n (n.key)}
+      <div class="nav-row" class:active={navActive(n)}>
+        <button class="nav-main" onclick={(e) => goNav(n, e)} onmousedown={(e) => e.button === 1 && e.preventDefault()} onauxclick={(e) => e.button === 1 && (e.preventDefault(), goNav(n, e, true))} oncontextmenu={(e) => sidebarItemMenu(e, n.key)} aria-current={navActive(n) ? 'page' : undefined} data-tip={n.label} data-tip-key={n.shortcut ? shortcuts.label(n.shortcut) : undefined}>
           <span class="lead tinted"><Icon name={n.icon} /></span>
           <span class="label">{n.label}</span>
         </button>
-        {#if counts[n.view]}
-          <span class="count" class:alert={n.view === 'assignments' && overdue} class:news={n.view === 'friends'} data-tip={countTips[n.view]}>{badge(counts[n.view])}</span>
+        {#if counts[n.key]}
+          <span class="count" class:news={n.key === 'friends'} data-tip={countTips[n.key]}>{badge(counts[n.key])}</span>
         {/if}
       </div>
     {/each}
@@ -297,62 +256,29 @@
       </section>
     {/if}
 
-    {#if planner.loaded && mode.work}
+    {#if databases.loaded && shownInSidebar('projects')}
       <section data-testid="projects-section">
         <div class="section-head">
-          <button class="section-title" onclick={() => toggleSection('projects')} aria-expanded={!prefs.sections.projects}>
-            {t('planner.project.plural')}
+          <button class="section-title" onclick={() => toggleSection('projects')} oncontextmenu={(e) => sidebarItemMenu(e, 'projects')} aria-expanded={!prefs.sections.projects}>
+            {t('shell.sidebar.sections.projects')}
             <span class="caret" class:closed={prefs.sections.projects}><Icon name="chevron-down" size={11} stroke={2.4} /></span>
           </button>
-          <button class="section-add" onclick={addProject} data-tip={t('planner.project.newTip')}><Icon name="plus" size={14} stroke={2} /></button>
+          <button class="section-add" onclick={() => store.open(ROLE_IDS.projects)} aria-label={t('shell.sidebar.openProjects')} data-tip={t('shell.sidebar.openProjects')}><Icon name="table" size={14} stroke={2} /></button>
+          <button class="section-add" onclick={() => void addTo('projects')} aria-label={t('shell.sidebar.newProject')} data-tip={t('shell.sidebar.newProject')}><Icon name="plus" size={14} stroke={2} /></button>
         </div>
         {#if !prefs.sections.projects}
           <div class="tag-list" role="list">
-            {#each planner.activeProjects as p (p.id)}
-              {@const open = projectOpen.get(p.id) ?? 0}
-              {@const progress = planner.progressByProject.get(p.id)}
-              <div
-                class="nav-row"
-                role="listitem"
-                class:active={store.view === 'project' && store.projectId === p.id}
-                class:dragging={projectDrag === p.id}
-                class:drop-before={projectDrop?.id === p.id && !projectDrop.after}
-                class:drop-after={projectDrop?.id === p.id && projectDrop.after}
-                ondragover={(e) => projectDragOver(e, p.id)}
-                ondrop={projectDropped}
-              >
-                <button
-                  class="nav-main"
-                  class:finished={p.status === 'done'}
-                  data-tip={progress ? t('planner.project.progressTip', { percent: planner.percentDone(progress), done: progress.done, count: progress.total }) : undefined}
-                  draggable="true"
-                  onclick={() => store.openProject(p.id)}
-                  oncontextmenu={(e) => projectMenu(e, p.id)}
-                  ondragstart={(e) => {
-                    projectDrag = p.id;
-                    if (e.dataTransfer) {
-                      e.dataTransfer.effectAllowed = 'move';
-                      e.dataTransfer.setData('text/plain', p.name || t('common.untitled'));
-                    }
-                  }}
-                  ondragend={() => (projectDrag = projectDrop = null)}
-                >
-                  <span class="lead">
-                    {#if progress}
-                      <!-- The dot becomes a ring that fills as tasks are done. -->
-                      <span class="dot ring" style:--dot={colorVar(p.color)} style:--pct="{Math.round((progress.done / progress.total) * 100)}%"></span>
-                    {:else}
-                      <span class="dot" style:--dot={colorVar(p.color)}></span>
-                    {/if}
-                  </span>
-                  <span class="label">{p.name || t('common.untitled')}</span>
+            {#each projects as { page: p, done } (p.id)}
+              <div class="nav-row" role="listitem" class:active={store.view === 'project' && store.projectId === p.id}>
+                <button class="nav-main" class:finished={done} onclick={() => store.openProject(p.id)}>
+                  <span class="lead">{#if p.icon}<span class="emoji"><PageIcon icon={p.icon} /></span>{:else}<Icon name="flag" />{/if}</span>
+                  <span class="label">{p.title || t('common.untitled')}</span>
                 </button>
-                {#if open}<span class="count" data-tip={t('shell.sidebar.openAssignments', { count: open })}>{badge(open)}</span>{/if}
               </div>
             {:else}
-              <button class="row-btn muted" onclick={addProject}>
+              <button class="row-btn muted" onclick={() => void addTo('projects')}>
                 <span class="lead"><Icon name="plus" /></span>
-                <span class="label">{t('planner.project.addOne')}</span>
+                <span class="label">{t('shell.sidebar.addProject')}</span>
               </button>
             {/each}
           </div>
@@ -360,52 +286,29 @@
       </section>
     {/if}
 
-    {#if planner.loaded && shownInSidebar('courses')}
-      <section>
+    {#if databases.loaded && shownInSidebar('areas')}
+      <section data-testid="areas-section">
         <div class="section-head">
-          <button class="section-title" onclick={() => toggleSection('courses')} oncontextmenu={(e) => sidebarItemMenu(e, 'courses')} aria-expanded={!prefs.sections.courses}>
-            {t('shell.sidebar.sections.courses')}
-            <span class="caret" class:closed={prefs.sections.courses}><Icon name="chevron-down" size={11} stroke={2.4} /></span>
+          <button class="section-title" onclick={() => toggleSection('areas')} oncontextmenu={(e) => sidebarItemMenu(e, 'areas')} aria-expanded={!prefs.sections.areas}>
+            {t('shell.sidebar.sections.areas')}
+            <span class="caret" class:closed={prefs.sections.areas}><Icon name="chevron-down" size={11} stroke={2.4} /></span>
           </button>
-          <button class="section-add" onclick={addCourse} data-tip={t('shell.sidebar.newCourse')}><Icon name="plus" size={14} stroke={2} /></button>
+          <button class="section-add" onclick={() => store.open(ROLE_IDS.areas)} aria-label={t('shell.sidebar.openAreas')} data-tip={t('shell.sidebar.openAreas')}><Icon name="table" size={14} stroke={2} /></button>
+          <button class="section-add" onclick={() => void addTo('areas')} aria-label={t('shell.sidebar.newArea')} data-tip={t('shell.sidebar.newArea')}><Icon name="plus" size={14} stroke={2} /></button>
         </div>
-        {#if !prefs.sections.courses}
+        {#if !prefs.sections.areas}
           <div class="tag-list" role="list">
-            {#each planner.activeCourses as c (c.id)}
-              {@const open = courseOpen.get(c.id) ?? 0}
-              <div
-                class="nav-row"
-                role="listitem"
-                class:active={store.view === 'course' && store.courseId === c.id}
-                class:dragging={courseDrag === c.id}
-                class:drop-before={courseDrop?.id === c.id && !courseDrop.after}
-                class:drop-after={courseDrop?.id === c.id && courseDrop.after}
-                ondragover={(e) => courseDragOver(e, c.id)}
-                ondrop={courseDropped}
-              >
-                <button
-                  class="nav-main"
-                  draggable="true"
-                  onclick={() => store.openCourse(c.id)}
-                  oncontextmenu={(e) => courseMenu(e, c.id)}
-                  ondragstart={(e) => {
-                    courseDrag = c.id;
-                    if (e.dataTransfer) {
-                      e.dataTransfer.effectAllowed = 'move';
-                      e.dataTransfer.setData('text/plain', c.name || t('common.untitled'));
-                    }
-                  }}
-                  ondragend={() => (courseDrag = courseDrop = null)}
-                >
-                  <span class="lead"><span class="dot" style:--dot={colorVar(c.color)}></span></span>
-                  <span class="label">{c.name || t('common.untitled')}</span>
+            {#each areas as a (a.id)}
+              <div class="nav-row" role="listitem" class:active={store.view === 'area' && store.areaId === a.id}>
+                <button class="nav-main" onclick={() => store.openArea(a.id)}>
+                  <span class="lead"><span class="dot" style:--dot={builtins.areaColor(a.id)}></span></span>
+                  <span class="label">{a.title || t('common.untitled')}</span>
                 </button>
-                {#if open}<span class="count" data-tip={t('shell.sidebar.openAssignments', { count: open })}>{badge(open)}</span>{/if}
               </div>
             {:else}
-              <button class="row-btn muted" onclick={addCourse}>
+              <button class="row-btn muted" onclick={() => void addTo('areas')}>
                 <span class="lead"><Icon name="plus" /></span>
-                <span class="label">{t('shell.sidebar.addCourse')}</span>
+                <span class="label">{t('shell.sidebar.addArea')}</span>
               </button>
             {/each}
           </div>
@@ -413,48 +316,93 @@
       </section>
     {/if}
 
-    {#if databases.loaded && shownInSidebar('databases')}
+    {#if shownInSidebar('resources')}
       <section>
         <div class="section-head">
-          <button class="section-title" onclick={() => toggleSection('databases')} oncontextmenu={(e) => sidebarItemMenu(e, 'databases')} aria-expanded={!prefs.sections.databases}>
-            {t('shell.sidebar.sections.databases')}
-            <span class="caret" class:closed={prefs.sections.databases}><Icon name="chevron-down" size={11} stroke={2.4} /></span>
+          <button class="section-title" onclick={() => toggleSection('resources')} oncontextmenu={(e) => sidebarItemMenu(e, 'resources')} aria-expanded={!prefs.sections.resources}>
+            {t('shell.sidebar.sections.resources')}
+            <span class="caret" class:closed={prefs.sections.resources}><Icon name="chevron-down" size={11} stroke={2.4} /></span>
           </button>
-          <button class="section-add" onclick={() => (ui.newDatabase = { parentId: null })} data-tip={t('shell.sidebar.newDatabase')}><Icon name="plus" size={14} stroke={2} /></button>
+          <button class="section-add" onclick={newResource} aria-label={t('shell.sidebar.newResource')} data-tip={t('shell.sidebar.newResource')}><Icon name="plus" size={14} stroke={2} /></button>
         </div>
-        {#if !prefs.sections.databases}
-          <div class="tag-list">
-            {#each dbList as d (d.id)}
-              {@const n = databases.rowCount(d.id)}
-              <div class="nav-row db-row" class:active={openDb === d.id} class:menu-open={dbMenuFor === d.id}>
-                <button
-                  class="nav-main"
-                  draggable="true"
-                  onclick={() => store.open(d.id)}
-                  onpointerenter={() => void databases.ensure([d.id])}
-                  oncontextmenu={(e) => dbMenu(e, d.id)}
-                  ondragstart={(e) => {
-                    drag.id = d.id;
-                    drag.from = undefined;
-                    e.dataTransfer?.setData('text/plain', d.title || t('common.untitledDatabase'));
-                    pageDragImage(e, d);
-                  }}
-                  ondragend={() => (drag.id = null)}
-                >
-                  <span class="lead">{#if d.icon}<span class="emoji"><PageIcon icon={d.icon} /></span>{:else}<Icon name="database" />{/if}</span>
-                  <span class="label">{d.title || t('common.untitledDatabase')}</span>
-                </button>
-                <button class="row-more" onclick={(e) => dbMenu(e, d.id, e.currentTarget as Element)} aria-label={t('common.actions.more')} data-tip={t('common.actions.more')}><Icon name="more" size={15} /></button>
-                {#if n}<span class="count" data-tip={t('shell.rowCount', { count: n })}>{badge(n)}</span>{/if}
-              </div>
-            {:else}
-              <button class="row-btn muted" onclick={() => (ui.newDatabase = { parentId: null })}>
-                <span class="lead"><Icon name="plus" /></span>
-                <span class="label">{t('shell.sidebar.addDatabase')}</span>
+        {#if !prefs.sections.resources}
+          {#if databases.loaded}
+            <div class="section-head sub">
+              <button class="section-title subsection-title" onclick={() => toggleSection('resources.databases')} aria-expanded={!prefs.sections['resources.databases']}>
+                {t('shell.sidebar.sections.databases')}
+                <span class="caret" class:closed={prefs.sections['resources.databases']}><Icon name="chevron-down" size={11} stroke={2.4} /></span>
               </button>
-            {/each}
+            </div>
+            {#if !prefs.sections['resources.databases']}
+              <div class="tag-list">
+                {#each dbList as d (d.id)}
+                  {@const n = databases.rowCount(d.id)}
+                  <div class="nav-row db-row" class:active={openDb === d.id} class:menu-open={dbMenuFor === d.id}>
+                    <button
+                      class="nav-main"
+                      draggable="true"
+                      onclick={() => store.open(d.id)}
+                      onpointerenter={() => void databases.ensure([d.id])}
+                      oncontextmenu={(e) => dbMenu(e, d.id)}
+                      ondragstart={(e) => {
+                        drag.id = d.id;
+                        drag.from = undefined;
+                        e.dataTransfer?.setData('text/plain', d.title || t('common.untitledDatabase'));
+                        pageDragImage(e, d);
+                      }}
+                      ondragend={() => (drag.id = null)}
+                    >
+                      <span class="lead">{#if d.icon}<span class="emoji"><PageIcon icon={d.icon} /></span>{:else}<Icon name="database" />{/if}</span>
+                      <span class="label">{d.title || t('common.untitledDatabase')}</span>
+                      {#if builtins.roleOf(d.id)}<span class="lock" data-tip={t('shell.sidebar.builtIn')}><Icon name="lock" size={12} /></span>{/if}
+                    </button>
+                    <button class="row-more" onclick={(e) => dbMenu(e, d.id, e.currentTarget as Element)} aria-label={t('common.actions.more')} data-tip={t('common.actions.more')}><Icon name="more" size={15} /></button>
+                    {#if n}<span class="count" data-tip={t('shell.rowCount', { count: n })}>{badge(n)}</span>{/if}
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          {/if}
+
+          <div class="section-head sub">
+            <button class="section-title subsection-title" onclick={() => toggleSection('resources.pages')} aria-expanded={!prefs.sections['resources.pages']}>
+              {t('shell.sidebar.sections.pages')}
+              <span class="caret" class:closed={prefs.sections['resources.pages']}><Icon name="chevron-down" size={11} stroke={2.4} /></span>
+            </button>
           </div>
+          {#if !prefs.sections['resources.pages']}
+            <div role="tree" aria-label={t('shell.sidebar.sections.pages')}>
+              {#each roots as p (p.id)}
+                <TreeItem page={p} />
+              {/each}
+              {#if roots.length < liveRoots.length}<div {@attach lazyRoots.more}></div>{/if}
+            </div>
+            {#if store.loaded && liveRoots.length === 0}
+              <button class="row-btn muted" onclick={() => void store.create(null)}>
+                <span class="lead"><Icon name="plus" /></span>
+                <span class="label">{t('shell.sidebar.addPage')}</span>
+              </button>
+            {/if}
+            <div
+              class="root-drop"
+              class:over={rootDrop}
+              role="presentation"
+              ondragover={onRootDragOver}
+              ondragleave={() => (rootDrop = false)}
+              ondrop={onRootDrop}
+            ></div>
+          {/if}
         {/if}
+      </section>
+    {/if}
+
+    {#if shownInSidebar('archives')}
+      <section>
+        <div class="section-head">
+          <button class="section-title" class:current={store.view === 'archives'} onclick={(e) => (e.ctrlKey || e.metaKey ? tabs.open({ view: 'archives', id: null }, { focus: false }) : store.go('archives'))} oncontextmenu={(e) => sidebarItemMenu(e, 'archives')} aria-current={store.view === 'archives' ? 'page' : undefined}>
+            {t('common.views.archives')}
+          </button>
+        </div>
       </section>
     {/if}
 
@@ -481,38 +429,6 @@
         {/if}
       </section>
     {/if}
-
-    <section>
-      <div class="section-head">
-        <button class="section-title" onclick={() => toggleSection('pages')} aria-expanded={!prefs.sections.pages}>
-          {t('shell.sidebar.sections.pages')}
-          <span class="caret" class:closed={prefs.sections.pages}><Icon name="chevron-down" size={11} stroke={2.4} /></span>
-        </button>
-        <button class="section-add" onclick={() => void store.create(null)} data-tip={t('shell.newPage')}><Icon name="plus" size={14} stroke={2} /></button>
-      </div>
-      {#if !prefs.sections.pages}
-        <div role="tree" aria-label={t('shell.sidebar.sections.pages')}>
-          {#each roots as p (p.id)}
-            <TreeItem page={p} />
-          {/each}
-          {#if roots.length < liveRoots.length}<div {@attach lazyRoots.more}></div>{/if}
-        </div>
-        {#if store.loaded && liveRoots.length === 0}
-          <button class="row-btn muted" onclick={() => void store.create(null)}>
-            <span class="lead"><Icon name="plus" /></span>
-            <span class="label">{t('shell.sidebar.addPage')}</span>
-          </button>
-        {/if}
-        <div
-          class="root-drop"
-          class:over={rootDrop}
-          role="presentation"
-          ondragover={onRootDragOver}
-          ondragleave={() => (rootDrop = false)}
-          ondrop={onRootDrop}
-        ></div>
-      {/if}
-    </section>
   </div>
 
   <div
@@ -688,35 +604,26 @@
     background: var(--fill-2);
     color: var(--text);
   }
+  .section-add + .section-add {
+    margin-left: 2px;
+  }
+  /* Archives' heading is a place to go: it reads as one when open. */
+  .section-title.current {
+    color: var(--text);
+  }
+  /* Resources' groups (Databases, Pages): a step in from the section. */
+  .section-head.sub {
+    padding-left: 16px;
+  }
+  .lock {
+    flex: none;
+    display: grid;
+    color: var(--text-3);
+  }
 
   /* Navigation rows share the tree rows' metrics: a 30px row
      inset 10px from the edges, a 20px icon slot, and trailing accessories
      that sit 4px from the right edge, like a tree row's actions. */
-  .nav-row.dragging {
-    opacity: 0.4;
-  }
-  /* Where a dragged course will go: a line above or below a row, as in the page tree. */
-  .nav-row.drop-before,
-  .nav-row.drop-after {
-    position: relative;
-  }
-  .nav-row.drop-before::before,
-  .nav-row.drop-after::after {
-    content: '';
-    position: absolute;
-    left: 8px;
-    right: 8px;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--text);
-    pointer-events: none;
-  }
-  .nav-row.drop-before::before {
-    top: -1px;
-  }
-  .nav-row.drop-after::after {
-    bottom: -1px;
-  }
   .nav-row {
     display: flex;
     align-items: center;
@@ -749,15 +656,7 @@
     font-size: var(--fs-body-ui);
     text-align: left;
   }
-  /* The project's dot as a progress ring: filled clockwise to the share of tasks done, the rest a faint track. */
-  .dot.ring {
-    width: 12px;
-    height: 12px;
-    background: conic-gradient(var(--dot) var(--pct), color-mix(in srgb, var(--dot) 28%, transparent) 0);
-    -webkit-mask: radial-gradient(circle, transparent 3.2px, #000 3.8px);
-    mask: radial-gradient(circle, transparent 3.2px, #000 3.8px);
-  }
-  /* A finished project stays listed (until archived), quietly. */
+  /* A done project stays listed (until archived), quietly. */
   .nav-main.finished .label {
     color: var(--text-3);
     text-decoration: line-through;
@@ -796,10 +695,6 @@
   }
   .db-row.menu-open {
     background: var(--fill);
-  }
-  .count.alert {
-    color: var(--danger);
-    font-weight: var(--fw-600);
   }
   .count.news {
     color: var(--accent);

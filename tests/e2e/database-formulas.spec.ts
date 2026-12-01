@@ -8,7 +8,8 @@ const colOf = async (page: Page, name: string) =>
   (await page.locator('.head .th').allTextContents()).findIndex((t) => t.trim().startsWith(name));
 
 async function newDatabase(page: Page, template: string, name: string) {
-  await page.click('.section-head:has-text("Databases") .section-add', { force: true });
+  await page.click('.section-head:has-text("Resources") .section-add', { force: true });
+  await page.getByRole('menuitem', { name: 'New database' }).click();
   await page.click(`.tile:has-text("${template}")`);
   await page.waitForTimeout(500);
   await page.keyboard.type(name);
@@ -130,7 +131,8 @@ test('formulas reaching through a relation stay quick on 3000 rows', async ({ pa
   test.setTimeout(180_000);
   await open(page);
   const importCsv = async (name: string, rows: string[]) => {
-    await page.click('.section-head:has-text("Databases") .section-add', { force: true });
+    await page.click('.section-head:has-text("Resources") .section-add', { force: true });
+    await page.getByRole('menuitem', { name: 'New database' }).click();
     await page.setInputFiles('input[type=file][accept*=csv]', { name, mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n') + '\n') });
     await expect(page.locator('h1.title')).toHaveText(name.replace('.csv', ''), { timeout: 30_000 });
   };
@@ -201,7 +203,8 @@ test('formulas reaching through a relation stay quick on 3000 rows', async ({ pa
 
 test('formulas that read each other through a relation: loops and long chains are errors, short chains work', async ({ page }) => {
   await open(page);
-  await page.click('.section-head:has-text("Databases") .section-add', { force: true });
+  await page.click('.section-head:has-text("Resources") .section-add', { force: true });
+  await page.getByRole('menuitem', { name: 'New database' }).click();
   const csv = ['Name', ...[0, 1, 2, 3, 4, 5].map((i) => `R${i}`)].join('\n') + '\n';
   await page.setInputFiles('input[type=file][accept*=csv]', { name: 'chain.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await expect(page.locator('h1.title')).toHaveText('chain', { timeout: 15_000 });

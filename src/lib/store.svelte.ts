@@ -5,6 +5,7 @@ import { api } from './api';
 import { t } from './i18n';
 import { prefs } from './prefs.svelte';
 import { ui } from './ui.svelte';
+import { ROLE_IDS } from './builtin-rules';
 import type { PageMeta, PagePatch } from './types';
 
 const SAVE_DELAY = 400;
@@ -206,6 +207,24 @@ class Store {
     return ids;
   });
 
+  /** The sidebar tree's rows under each page: its pages and the databases in it (not their rows). */
+  #treeIds = $derived.by(() => {
+    void this.#place;
+    const pages = untrack(() => this.pages);
+    const databases = new Set(pages.filter((p) => p.kind === 'database').map((p) => p.id));
+    const map = new Map<string, PageMeta[]>();
+    for (const p of pages) {
+      if (p.deletedAt || (p.parentId && databases.has(p.parentId))) continue;
+      const key = p.parentId ?? '';
+      let list = map.get(key);
+      if (!list) map.set(key, (list = []));
+      list.push(p);
+    }
+    const ids = new Map<string, string[]>();
+    for (const [key, list] of map) ids.set(key, list.sort((a, b) => a.position - b.position).map((p) => p.id));
+    return ids;
+  });
+
   #favoriteIds = $derived.by(() => {
     void this.#place;
     return untrack(() => this.pages)
@@ -269,6 +288,11 @@ class Store {
 
   children(id: string | null): PageMeta[] {
     return this.#pagesOf(this.#childIds.get(id ?? '') ?? []);
+  }
+
+  /** The sidebar tree's rows under a page (or the top level): pages and databases, in order. */
+  treeChildren(id: string | null): PageMeta[] {
+    return this.#pagesOf(this.#treeIds.get(id ?? '') ?? []);
   }
 
   /** Whether a page has pages under it in the tree (follows only moves, not edits). */
@@ -370,9 +394,14 @@ class Store {
 
   // ------------------------------------------------------------- navigation
 
-  open(id: string, { push = true }: { push?: boolean } = {}) {
+  /**
+   * Opens a page. A row of the Areas database opens the Area's screen
+   * instead, unless `asPage` asks for the row's own page.
+   */
+  open(id: string, { push = true, asPage = false }: { push?: boolean; asPage?: boolean } = {}) {
     const page = this.byId.get(id);
     if (!page || page.deletedAt) return;
+    if (!asPage && page.parentId === ROLE_IDS.areas) return this.openArea(id, { push });
     if (this.view === 'page' && this.currentId === id) return;
     this.view = 'page';
     this.tag = null;
@@ -503,7 +532,8 @@ class Store {
     else if (entry.view === 'course') this.openCourse(entry.id ?? '', { push: false });
     else if (entry.view === 'project') this.openProject(entry.id ?? '', { push: false });
     else if (entry.view === 'area') this.openArea(entry.id ?? '', { push: false });
-    else if (entry.view === 'page') this.open(entry.id ?? '', { push: false });
+    // A page in history was opened as one, even an Area's.
+    else if (entry.view === 'page') this.open(entry.id ?? '', { push: false, asPage: true });
     else this.go(entry.view, { push: false });
   }
 

@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 
 const VIEWS: [string, (page: Page) => Promise<unknown>][] = [
   ['Home', (p) => p.click('.sidebar >> text=Home')],
-  ['Assignments', (p) => p.click('.sidebar >> text=Assignments')],
+  ['Tasks', (p) => p.click('.sidebar nav.views >> text=Tasks')],
   ['the month calendar', (p) => p.click('.sidebar >> text=Calendar')],
   [
     'the week calendar',

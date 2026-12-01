@@ -60,7 +60,7 @@
         <p class="view-sub">{t('pages.area.items', { count: total })}</p>
       </div>
       <div class="view-actions">
-        <button class="btn" onclick={() => store.open(id)}><Icon name="page" size={15} /> {t('pages.area.openPage')}</button>
+        <button class="btn" onclick={() => store.open(id, { asPage: true })}><Icon name="page" size={15} /> {t('pages.area.openPage')}</button>
       </div>
     </header>
 

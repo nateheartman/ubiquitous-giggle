@@ -51,6 +51,7 @@ interface Stored {
   sidebarOpen: boolean;
   sidebarWidth: number;
   expanded: Record<string, boolean>;
+  /** Sidebar sections folded shut (true = closed): "favorites", "projects", "resources", "resources.pages"… */
   sections: Record<string, boolean>;
   /** Sidebar items turned off (see SIDEBAR_ITEMS): true = hidden. */
   sidebarHidden: Record<string, boolean>;
@@ -178,6 +179,18 @@ function read(): Stored {
       if (!stored.syncWelcomed || typeof stored.syncWelcomed !== 'object') stored.syncWelcomed = {};
       if (!stored.coworkPages || typeof stored.coworkPages !== 'object') stored.coworkPages = {};
       if (!stored.sidebarHidden || typeof stored.sidebarHidden !== 'object') stored.sidebarHidden = {};
+      if (!stored.sections || typeof stored.sections !== 'object') stored.sections = {};
+      // Pages and Databases became Resources' groups, and Assignments the Tasks item.
+      for (const [from, to] of [['pages', 'resources.pages'], ['databases', 'resources.databases']]) {
+        if (from in stored.sections) {
+          stored.sections[to] ??= stored.sections[from];
+          delete stored.sections[from];
+        }
+      }
+      if ('assignments' in stored.sidebarHidden) {
+        stored.sidebarHidden.tasks ??= stored.sidebarHidden.assignments;
+        delete stored.sidebarHidden.assignments;
+      }
       // "Small text" was a switch before there were sizes.
       if (!('textSize' in parsed)) stored.textSize = parsed.smallText ? 'small' : 'default';
       if (!['small', 'default', 'large', 'xlarge'].includes(stored.textSize)) stored.textSize = 'default';

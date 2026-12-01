@@ -1,4 +1,4 @@
-/** The sidebar items that can be turned off (Pages always shows), and hiding them. */
+/** The sidebar items that can be turned off, and hiding them. */
 
 import { t, type MessageKey } from './i18n';
 import { CLOUD_FEATURES } from './features';
@@ -6,35 +6,39 @@ import { prefs } from './prefs.svelte';
 import { ui } from './ui.svelte';
 
 /** An item's id, as prefs.sidebarHidden keeps it. */
-export type SidebarItem = 'home' | 'assignments' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy' | 'favorites' | 'courses' | 'databases' | 'tags';
+export type SidebarItem = 'home' | 'tasks' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy' | 'favorites' | 'projects' | 'areas' | 'resources' | 'archives' | 'tags';
 
 /** Friends is one of Thought Desk's online features (features.ts). */
 export const SIDEBAR_ITEMS: { key: SidebarItem; label: string }[] = [
   { key: 'home', label: t('common.views.home') },
-  { key: 'assignments', label: t('common.views.assignments') },
+  { key: 'tasks', label: t('shell.sidebar.tasks') },
   { key: 'calendar', label: t('common.views.calendar') },
   { key: 'files', label: t('common.views.files') },
   { key: 'cards', label: t('common.views.flashcards') },
   { key: 'friends', label: t('common.views.friends') },
   { key: 'galaxy', label: t('common.views.galaxy') },
   { key: 'favorites', label: t('shell.sidebar.sections.favorites') },
-  { key: 'courses', label: t('shell.sidebar.sections.courses') },
-  { key: 'databases', label: t('shell.sidebar.sections.databases') },
+  { key: 'projects', label: t('shell.sidebar.sections.projects') },
+  { key: 'areas', label: t('shell.sidebar.sections.areas') },
+  { key: 'resources', label: t('shell.sidebar.sections.resources') },
+  { key: 'archives', label: t('common.views.archives') },
   { key: 'tags', label: t('common.tags') },
 ].filter((item) => CLOUD_FEATURES || item.key !== 'friends') as { key: SidebarItem; label: string }[];
 
 /** What the toast says once an item is hidden: a sentence for each, since another language may word it around the name. */
 const HIDDEN = {
   home: 'shell.sidebar.hidden.home',
-  assignments: 'shell.sidebar.hidden.assignments',
+  tasks: 'shell.sidebar.hidden.tasks',
   calendar: 'shell.sidebar.hidden.calendar',
   files: 'shell.sidebar.hidden.files',
   cards: 'shell.sidebar.hidden.flashcards',
   friends: 'shell.sidebar.hidden.friends',
   galaxy: 'shell.sidebar.hidden.galaxy',
   favorites: 'shell.sidebar.hidden.favorites',
-  courses: 'shell.sidebar.hidden.courses',
-  databases: 'shell.sidebar.hidden.databases',
+  projects: 'shell.sidebar.hidden.projects',
+  areas: 'shell.sidebar.hidden.areas',
+  resources: 'shell.sidebar.hidden.resources',
+  archives: 'shell.sidebar.hidden.archives',
   tags: 'shell.sidebar.hidden.tags',
 } as const satisfies Record<SidebarItem, MessageKey>;
 

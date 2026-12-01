@@ -177,9 +177,7 @@
   "settings": {
     "sidebar": {
       "show": {
-        "assignments": "Show Tasks in the sidebar",
-        "files": "Show Resources in the sidebar",
-        "courses": "Show Areas in the sidebar"
+        "files": "Show Resources in the sidebar"
       }
     },
     "calendar": {
@@ -293,19 +291,8 @@
   },
   "shell": {
     "sidebar": {
-      "sections": {
-        "courses": "Areas"
-      },
-      "openAssignments": {
-        "one": "{count} open task",
-        "other": "{count} open tasks"
-      },
-      "newCourse": "New area",
-      "addCourse": "Add an area",
       "hidden": {
-        "assignments": "Tasks is hidden. Settings → Sidebar shows it again.",
-        "files": "Resources is hidden. Settings → Sidebar shows it again.",
-        "courses": "Areas is hidden. Settings → Sidebar shows it again."
+        "files": "Resources is hidden. Settings → Sidebar shows it again."
       }
     }
   }

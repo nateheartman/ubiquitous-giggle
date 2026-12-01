@@ -33,7 +33,7 @@
               icon: 'pencil',
               action: () => {
                 onclose();
-                store.open(tpl.id);
+                store.open(tpl.id, { asPage: true });
               },
             },
             { label: t('common.actions.duplicate'), icon: 'copy', action: () => void databases.duplicateRows([tpl.id]) },
@@ -66,7 +66,7 @@
         class="more"
         onclick={() => {
           onclose();
-          store.open(tpl.id);
+          store.open(tpl.id, { asPage: true });
         }}
         aria-label={page?.title ? t('dbAuto.templates.editNamed', { title: page.title }) : t('dbAuto.templates.editUnnamed')}
         data-tip={t('common.actions.edit')}><Icon name="pencil" size={13} /></button

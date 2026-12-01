@@ -68,7 +68,10 @@
 
   let { page, depth = 0, favorite = false }: { page: PageMeta; depth?: number; favorite?: boolean } = $props();
 
-  const kids = $derived(favorite ? [] : store.children(page.id).filter((p) => !builtins.isArchived(p.id)));
+  // Pages and the user's databases under this one; the built-ins have their own places in the sidebar.
+  const kids = $derived(favorite ? [] : store.treeChildren(page.id).filter((p) => !builtins.roleOf(p.id) && !builtins.isArchived(p.id)));
+  /** Only rows go in a database, so nothing is dropped or added into one here. */
+  const isDb = $derived(page.kind === 'database');
   /** The icon shown when the page has none of its own: it branches once pages go under it. */
   const glyph = $derived(store.defaultIcon(page));
   const expanded = $derived(!favorite && !!prefs.expanded[page.id]);
@@ -125,7 +128,7 @@
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const y = (e.clientY - r.top) / r.height;
-    const next = y < 0.28 ? 'before' : y > 0.72 ? 'after' : 'inside';
+    const next = isDb ? (y < 0.5 ? 'before' : 'after') : y < 0.28 ? 'before' : y > 0.72 ? 'after' : 'inside';
     if (next !== zone) {
       zone = next;
       clearTimeout(expandTimer);
@@ -149,11 +152,11 @@
     e.preventDefault();
     if (where === 'inside') {
       settling = !kids.length;
-      const count = store.children(page.id).filter((p) => p.id !== id).length;
+      const count = store.treeChildren(page.id).filter((p) => p.id !== id).length;
       void store.move(id, page.id, count);
       return;
     }
-    const siblings = store.children(page.parentId).filter((p) => p.id !== id);
+    const siblings = store.treeChildren(page.parentId).filter((p) => p.id !== id);
     const at = siblings.findIndex((p) => p.id === page.id);
     void store.move(id, page.parentId, where === 'before' ? at : at + 1);
   }
@@ -196,10 +199,10 @@
       </button>
     {/if}
   </span>
-  <span class="title">{page.title || t('common.untitled')}</span>
+  <span class="title">{page.title || (isDb ? t('common.untitledDatabase') : t('common.untitled'))}</span>
   <span class="actions">
     <button class="act" tabindex="-1" onclick={(e) => menu(e, e.currentTarget as Element)} data-tip={t('common.actions.more')}><Icon name="more" size={15} /></button>
-    {#if !favorite}
+    {#if !favorite && !isDb}
       <button
         class="act"
         tabindex="-1"

@@ -8,7 +8,8 @@ const colOf = async (page: Page, name: string) =>
   (await page.locator('.head .th').allTextContents()).findIndex((t) => t.trim().startsWith(name));
 
 async function newDatabase(page: Page, template: string, name: string) {
-  await page.click('.section-head:has-text("Databases") .section-add', { force: true });
+  await page.click('.section-head:has-text("Resources") .section-add', { force: true });
+  await page.getByRole('menuitem', { name: 'New database' }).click();
   await page.click(`.tile:has-text("${template}")`);
   await page.waitForTimeout(500);
   await page.keyboard.type(name);
@@ -28,7 +29,8 @@ async function addRows(page: Page, titles: string[]) {
 
 /** Imports CSV text through the new-database sheet. */
 async function importCsv(page: Page, name: string, csv: string) {
-  await page.click('.section-head:has-text("Databases") .section-add', { force: true });
+  await page.click('.section-head:has-text("Resources") .section-add', { force: true });
+  await page.getByRole('menuitem', { name: 'New database' }).click();
   await page.setInputFiles('input[type=file][accept*=csv]', { name, mimeType: 'text/csv', buffer: Buffer.from(csv) });
 }
 

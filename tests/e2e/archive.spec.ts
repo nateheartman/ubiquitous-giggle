@@ -18,9 +18,10 @@ const archivedNames = (page: Page) => archives(page).locator('.a-item .title').a
 const invoke = <T>(p: Page, cmd: string, args: object = {}) =>
   p.evaluate(([cmd, args]) => (window as any).__TAURI_INTERNALS__.invoke(cmd, args) as Promise<T>, [cmd, args] as const);
 
-/** Opens a built-in database from the sidebar's Databases. */
+/** Opens a built-in database: Projects from its section's table button, Tasks from Databases. */
 async function openDatabase(page: Page, name: 'Projects' | 'Tasks') {
-  await page.locator('.sidebar .db-row', { hasText: name }).click();
+  if (name === 'Projects') await page.locator('.sidebar').getByRole('button', { name: `Open ${name} as a table` }).click();
+  else await page.locator('.sidebar .db-row', { hasText: name }).click();
   await expect(title(page)).toHaveText(name);
 }
 

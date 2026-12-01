@@ -1388,9 +1388,9 @@ class Databases {
     const tpl = made[0] ?? null;
     if (!tpl) return null;
     if (from) {
-      ui.toast(t('database.savedAsTemplate', { title: page?.title || t('common.untitled') }), { label: t('common.actions.edit'), run: () => store.open(tpl.id) });
+      ui.toast(t('database.savedAsTemplate', { title: page?.title || t('common.untitled') }), { label: t('common.actions.edit'), run: () => store.open(tpl.id, { asPage: true }) });
     } else {
-      store.open(tpl.id);
+      store.open(tpl.id, { asPage: true });
       ui.focusTitle = tpl.id;
     }
     return tpl;
