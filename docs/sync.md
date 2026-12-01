@@ -48,7 +48,8 @@ v16), and so did an event's `course_id`. They're retired quietly (`RETIRED` in
 `sync/records.rs`):
 
 - The v16 migration forgets what sync knew of them (`sync_record`, `sync_changed`,
-  `sync_parked`, `sync_quarantine`) and drops stamps for fields no spec has any more. It
+  `sync_parked`, `sync_quarantine`), and drops stamps and parked values for fields no spec
+  has any more. It
   runs before the triggers exist, so dropping the tables is never noted as a delete, and
   no tombstone is sent.
 - A record is only ever sent with fields its spec accepts (and `order`), so a leftover

@@ -1883,7 +1883,10 @@ mod tests {
                      ('attachment', 'a1/f1', '{"position":["0000000000001-0000-aa",""]}', 4, 0),
                      ('event', 'e1', '{"title":["0000000000001-0000-aa",""],"course_id":["0000000000001-0000-aa",""]}', 5, 0);
                    INSERT INTO sync_changed (entity, id) VALUES ('course', 'c1'), ('assignment', 'a1');
-                   INSERT INTO sync_parked (entity, id, field, logical, shown) VALUES ('course', 'c1', 'page_id', '"x"', 'null');
+                   INSERT INTO sync_parked (entity, id, field, logical, shown) VALUES
+                     ('course', 'c1', 'page_id', '"x"', 'null'),
+                     ('event', 'e1', 'course_id', '"c1"', 'null'),
+                     ('nonsense', 'n1', 'x', '1', 'null');
                    INSERT INTO sync_quarantine (seq, key, kind, data, reason) VALUES (9, 'assignment/a2', 'r', x'00', 'merge');"#,
             )
             .unwrap();
@@ -1892,7 +1895,7 @@ mod tests {
         let retired = |sql: &str| -> i64 { db.conn().query_row(sql, [], |r| r.get(0)).unwrap() };
         assert_eq!(retired("SELECT COUNT(*) FROM sync_record WHERE entity IN ('course', 'assignment', 'attachment')"), 0);
         assert_eq!(retired("SELECT COUNT(*) FROM sync_changed WHERE entity IN ('course', 'assignment', 'attachment')"), 0);
-        assert_eq!(retired("SELECT COUNT(*) FROM sync_parked WHERE entity IN ('course', 'assignment', 'attachment')"), 0);
+        assert_eq!(retired("SELECT COUNT(*) FROM sync_parked"), 0, "nor parked values for what's gone");
         assert_eq!(retired("SELECT COUNT(*) FROM sync_quarantine"), 0);
         let stamps: String = db.conn().query_row("SELECT stamps FROM sync_record WHERE entity = 'event'", [], |r| r.get(0)).unwrap();
         assert!(!stamps.contains("course_id") && stamps.contains("title"), "{stamps}");

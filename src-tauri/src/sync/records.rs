@@ -1646,10 +1646,23 @@ fn stale(state: &State, fields: Option<&Fields>) -> bool {
 /// a tombstone or a NULL from here would reach copies that haven't upgraded.
 pub(crate) fn retire(tx: &Transaction) -> Result<()> {
     for entity in RETIRED {
-        for table in ["sync_record", "sync_changed", "sync_parked"] {
+        for table in ["sync_record", "sync_changed"] {
             tx.execute(&format!("DELETE FROM {table} WHERE entity = ?1"), [entity])?;
         }
-        tx.execute("DELETE FROM sync_quarantine WHERE key LIKE ?1 || '/%'", [entity])?;
+        tx.execute("DELETE FROM sync_quarantine WHERE substr(key, 1, length(?1) + 1) = ?1 || '/'", [entity])?;
+    }
+    // A parked value for something gone (an event's dangling course) would come
+    // back as a change, and could never be put back.
+    let parked: Vec<(String, String, String)> = {
+        let mut stmt = tx.prepare("SELECT entity, id, field FROM sync_parked")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    for (entity, id, field) in parked {
+        let known = spec_of(&entity).is_some_and(|(_, spec)| field == WHOLE || field == ROW_PART || accepts(spec, &field));
+        if !known {
+            tx.execute("DELETE FROM sync_parked WHERE entity = ?1 AND id = ?2 AND field = ?3", [&entity, &id, &field])?;
+        }
     }
     let all: Vec<(String, String, String)> = {
         let mut stmt = tx.prepare("SELECT entity, id, stamps FROM sync_record WHERE gone IS NULL")?;
