@@ -122,6 +122,8 @@ const isDateValue = (v: unknown): v is DateValue =>
 /** A list cell's ids, each once: stored lists can repeat one (an import, a
  *  sync merge), and every list is drawn keyed by id. */
 const asList = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : []);
+/** The id filters and sorts give the Archived property (see `archived`). */
+export const ARCHIVED = 'archived';
 const pad = (n: number) => String(n).padStart(2, '0');
 export const stamp = (ms: number) => {
   const d = new Date(ms);
@@ -429,6 +431,22 @@ class Databases {
     return list.some((p) => p.config.system) ? list.filter((p) => !p.config.system) : list;
   }
 
+  /**
+   * "Archived": a property no database stores, there to filter and sort by.
+   * A view leaves archived rows out unless one of its filters asks about it.
+   */
+  readonly archived: Property = { id: ARCHIVED, name: t('database.archived'), type: 'checkbox', config: {}, sortKey: '' };
+
+  /** The properties a view can filter or sort by: those people see, and Archived. */
+  filterProps(dbId: string): Property[] {
+    return [...this.visibleProps(dbId).filter((p) => p.type !== 'button'), this.archived];
+  }
+
+  /** A property a filter or sort names (Archived among them). */
+  filterProp(dbId: string, propId: string | undefined | null): Property | undefined {
+    return this.prop(dbId, propId) ?? (propId === ARCHIVED ? this.archived : undefined);
+  }
+
   prop(dbId: string, propId: string | undefined | null): Property | undefined {
     if (!propId) return undefined;
     const plain = this.#copies?.get(dbId);
@@ -521,6 +539,7 @@ class Databases {
 
   /** What a property holds for a row, normalised for sorting and filtering. */
   get(row: DbRow, p: Property): Plain {
+    if (p === this.archived) return builtins.isArchived(row.id);
     this.#track(row.dbId);
     const page = this.#page(row.id, p.type === 'created' || p.type === 'edited');
     const c = row.cells[p.id];
@@ -846,6 +865,8 @@ class Databases {
       JSON.stringify(view.config),
       JSON.stringify(props),
       ...[...reach].map((db) => `${this.#version[db] ?? 0}:${store.stamp(db, this.props(db).some((p) => p.type === 'edited'))}`),
+      // Which rows are archived: pages archived or moved anywhere above them.
+      store.archiveStamp,
       // An Area is read off pages: its name, and the Areas of a task's projects.
       props.some((p) => p.type === 'area') ? [ROLE_IDS.areas, ROLE_IDS.projects].map((db) => `${this.#version[db] ?? 0}:${store.stamp(db)}`).join(':') : '',
     ].join('\n');
@@ -897,15 +918,19 @@ class Databases {
 
   #query(dbId: string, view: DbView, search: string): { rows: DbRow[]; groups: Group[] | null } {
     const ctx = this.ctx(dbId);
-    const map = this.propMap(dbId);
+    let map = this.propMap(dbId);
     const c = view.config;
+    const tree = viewTree(c);
     let rows = this.rowsOf(dbId);
+    // Archived rows stay out of sight unless a filter asks about them.
+    if (!rulesOf(tree).some((r) => r.prop === ARCHIVED)) rows = rows.filter((r) => !builtins.isArchived(r.id));
+    if (!map.has(ARCHIVED)) map = new Map(map).set(ARCHIVED, this.archived);
     if (search.trim()) {
       const hidden = new Set(c.hidden ?? []);
       const searched = this.visibleProps(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
       rows = searchRows(rows, search, searched, ctx, this.#haystack(dbId, searched));
     }
-    rows = filterRows(rows, viewTree(c), map, ctx, prefs.weekStart === 0);
+    rows = filterRows(rows, tree, map, ctx, prefs.weekStart === 0);
     rows = sortRows(rows, c.sorts ?? [], map, ctx);
     const gp = c.group ? map.get(c.group) : undefined;
     return { rows, groups: gp ? groupRows(rows, gp, ctx) : null };

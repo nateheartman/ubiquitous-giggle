@@ -39,6 +39,8 @@
     "@galaxy": "the view that shows every page as a star and links between pages as lines, like a map of your notes",
     "trash": "Trash",
     "@trash": "where deleted pages and items go before they're gone for good",
+    "archives": "Archives",
+    "@archives": "the view listing everything archived: out of sight everywhere else, kept until restored or trashed",
     "settings": "Settings",
     "@settings": "the app's settings window",
     "search": "Search",

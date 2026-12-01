@@ -915,6 +915,8 @@
     },
     "@advanced": "the one chip above a database whose filter has groups or uses Or; {count} is how many filters it has"
   },
+  "archived": "Archived",
+  "@archived": "a property every database can be filtered and sorted by: whether the row is archived (out of sight until restored)",
   "deletedArea": "Deleted area",
   "areaFromProject": "From project {name}",
   "@areaFromProject": "tooltip on an Area shown dimmed: the page has no Area of its own and takes it from the project it belongs to; {name} is that project"

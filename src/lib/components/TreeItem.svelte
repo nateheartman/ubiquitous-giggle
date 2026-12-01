@@ -63,11 +63,12 @@
   import { ui } from '../ui.svelte';
   import { swap } from '../motion';
   import { pageMenuItems } from '../page-actions';
+  import { builtins } from '../builtins.svelte';
   import { Progressive, sliceKeeping } from '../progressive.svelte';
 
   let { page, depth = 0, favorite = false }: { page: PageMeta; depth?: number; favorite?: boolean } = $props();
 
-  const kids = $derived(favorite ? [] : store.children(page.id));
+  const kids = $derived(favorite ? [] : store.children(page.id).filter((p) => !builtins.isArchived(p.id)));
   /** The icon shown when the page has none of its own: it branches once pages go under it. */
   const glyph = $derived(store.defaultIcon(page));
   const expanded = $derived(!favorite && !!prefs.expanded[page.id]);

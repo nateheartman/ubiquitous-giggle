@@ -31,6 +31,7 @@ const VIEW_LABELS: Record<AppView, { title: Exclude<MessageKey, PluralKey>; icon
   cards: { title: 'common.views.flashcards', icon: 'cards' },
   friends: { title: 'common.views.friends', icon: 'users' },
   galaxy: { title: 'common.views.galaxy', icon: 'galaxy' },
+  archives: { title: 'common.views.archives', icon: 'archive' },
 };
 
 const KNOWN_VIEWS = new Set<string>(['page', 'tag', 'course', 'project', 'area', ...VIEWS]);

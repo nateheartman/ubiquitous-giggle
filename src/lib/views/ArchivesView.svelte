@@ -1,0 +1,302 @@
+<script lang="ts">
+  /**
+   * Archives: one table of everything archived. Each item that was archived
+   * on its own is a row; what went with it (the pages under it, a database's
+   * rows, a project's tasks and notes) is listed under it, folded away until
+   * opened. Restoring an item brings all of that back where it was.
+   */
+  import PageIcon from '../components/PageIcon.svelte';
+  import Icon from '../components/Icon.svelte';
+  import EmptyState from '../ui/EmptyState.svelte';
+  import SearchField from '../ui/SearchField.svelte';
+  import { builtins, P, ROLE_IDS } from '../builtins.svelte';
+  import { idsIn } from '../builtin-rules';
+  import { databases } from '../databases.svelte';
+  import { store } from '../store.svelte';
+  import { t } from '../i18n';
+  import { fmt } from '../i18n/format';
+  import type { PageMeta } from '../types';
+
+  // A task or note is archived with its project: their rows (and the projects) must be read first.
+  $effect(() => {
+    void databases.ensure([ROLE_IDS.areas, ROLE_IDS.projects, ROLE_IDS.tasks, ROLE_IDS.notes]);
+  });
+
+  type Kind = 'project' | 'area' | 'task' | 'note' | 'database' | 'page';
+  type Chip = 'all' | 'projects' | 'areas' | 'resources';
+  const CHIPS: { value: Chip; label: string }[] = [
+    { value: 'all', label: t('pages.archives.all') },
+    { value: 'projects', label: t('pages.archives.projects') },
+    { value: 'areas', label: t('pages.archives.areas') },
+    { value: 'resources', label: t('pages.archives.resources') },
+  ];
+  const TYPES: Record<Kind, string> = {
+    project: t('pages.archives.types.project'),
+    area: t('pages.archives.types.area'),
+    task: t('pages.archives.types.task'),
+    note: t('pages.archives.types.note'),
+    database: t('pages.archives.types.database'),
+    page: t('pages.archives.types.page'),
+  };
+  /** How many of what went with an item are listed when it's opened. */
+  const SHOWN = 200;
+
+  let chip = $state<Chip>('all');
+  let query = $state('');
+  let open = $state<Record<string, boolean>>({});
+
+  function kindOf(p: PageMeta): Kind {
+    if (p.kind === 'database') return 'database';
+    const role = builtins.roleOf(databases.dbOf(p.id));
+    return role === 'projects' ? 'project' : role === 'areas' ? 'area' : role === 'tasks' ? 'task' : role === 'notes' ? 'note' : 'page';
+  }
+
+  function fits(k: Kind, c: Chip): boolean {
+    return c === 'all' || (c === 'projects' ? k === 'project' : c === 'areas' ? k === 'area' : k !== 'project' && k !== 'area');
+  }
+
+  /** Everything archived, by the item it was archived with (itself, for those archived on their own). */
+  const archived = $derived.by(() => {
+    const roots: PageMeta[] = [];
+    const under = new Map<string, PageMeta[]>();
+    for (const p of store.all) {
+      if (p.deletedAt || databases.isTemplate(p.id) || !builtins.isArchived(p.id)) continue;
+      const root = builtins.archiveRoot(p.id);
+      if (!root) continue;
+      if (root === p.id) roots.push(p);
+      else {
+        let list = under.get(root);
+        if (!list) under.set(root, (list = []));
+        list.push(p);
+      }
+    }
+    roots.sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
+    for (const list of under.values()) list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    return { roots, under };
+  });
+
+  const rows = $derived.by(() => {
+    const q = query.trim().toLowerCase();
+    return archived.roots.filter((p) => fits(kindOf(p), chip) && (!q || (p.title || '').toLowerCase().includes(q)));
+  });
+
+  /** The Area a page is in: its own or its project's (even an archived one, which it went with). */
+  function areaOf(p: PageMeta): string {
+    const id = builtins.effectiveArea(p.id) ?? idsIn(databases.rows[p.id]?.cells[P.tasks.project]).map((x) => store.byId.get(x)?.areaId).find(Boolean) ?? null;
+    const area = id ? store.byId.get(id) : undefined;
+    return area && !area.deletedAt ? area.title || t('common.untitled') : '';
+  }
+
+  /** Where a page sits: the pages above it. */
+  function locationOf(p: PageMeta): string {
+    return store
+      .ancestors(p.id)
+      .map((a) => a.title || (a.kind === 'database' ? t('common.untitledDatabase') : t('common.untitled')))
+      .join(' / ');
+  }
+
+  const day = (ms: number | null) => (ms ? fmt.date(ms, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+
+  function toggle(id: string) {
+    open[id] = !open[id];
+  }
+</script>
+
+{#snippet item(p: PageMeta, root: PageMeta, depth: number)}
+  {@const kids = depth ? [] : (archived.under.get(p.id) ?? [])}
+  <tr class="a-item" class:inner={depth > 0}>
+    <td>
+      <div class="name">
+        <span class="lead">
+          {#if kids.length}
+            <button class="icon-btn small fold" class:open={open[p.id]} onclick={() => toggle(p.id)} aria-expanded={!!open[p.id]} aria-label={open[p.id] ? t('pages.archives.collapse') : t('pages.archives.expand')} data-tip={open[p.id] ? t('pages.archives.collapse') : t('pages.archives.expand')}>
+              <Icon name="chevron-right" size={13} stroke={2.2} />
+            </button>
+          {/if}
+        </span>
+        <button class="open-page" onclick={() => store.open(p.id)}>
+          <span class="icon">{#if p.icon}<PageIcon icon={p.icon} />{:else}<Icon name={store.defaultIcon(p)} size={15} />{/if}</span>
+          <span class="title">{p.title || (p.kind === 'database' ? t('common.untitledDatabase') : t('common.untitled'))}</span>
+        </button>
+        {#if kids.length}<span class="inside">{t('pages.archives.inside', { count: kids.length })}</span>{/if}
+      </div>
+    </td>
+    <td class="type">{TYPES[kindOf(p)]}</td>
+    <td class="area">{areaOf(p)}</td>
+    <td class="when">{day(p.archivedAt ?? root.archivedAt)}</td>
+    <td class="where">{locationOf(p)}</td>
+    <td class="actions">
+      {#if !depth}
+        <div class="row-actions">
+          <button class="btn small" onclick={() => void store.setArchived(p.id, false)} data-tip={t('pages.archives.restoreHint')}>{t('pages.menu.restore')}</button>
+          <button class="icon-btn small" onclick={() => void store.trashPage(p.id)} aria-label={t('common.actions.moveToTrash')} data-tip={t('common.actions.moveToTrash')}><Icon name="trash" size={14} /></button>
+        </div>
+      {/if}
+    </td>
+  </tr>
+  {#if kids.length && open[p.id]}
+    {#each kids.slice(0, SHOWN) as k (k.id)}{@render item(k, p, depth + 1)}{/each}
+    {#if kids.length > SHOWN}
+      <tr class="a-more"><td colspan="6">{t('pages.archives.more', { count: kids.length - SHOWN })}</td></tr>
+    {/if}
+  {/if}
+{/snippet}
+
+<div class="view" data-testid="archives-view">
+  <header class="view-head">
+    <div>
+      <h1 class="view-title">{t('common.views.archives')}</h1>
+      <p class="view-sub">{t('pages.archives.subtitle', { count: archived.roots.length })}</p>
+    </div>
+  </header>
+
+  {#if archived.roots.length}
+    <div class="toolbar">
+      <div class="kinds" role="radiogroup" aria-label={t('pages.archives.kindFilter')}>
+        {#each CHIPS as c (c.value)}
+          <button class="chip" class:on={chip === c.value} role="radio" aria-checked={chip === c.value} onclick={() => (chip = c.value)}>{c.label}</button>
+        {/each}
+      </div>
+      <span class="spacer"></span>
+      <SearchField bind:value={query} placeholder={t('pages.archives.search')} width={200} small />
+    </div>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>{t('pages.archives.columns.name')}</th>
+          <th>{t('pages.archives.columns.type')}</th>
+          <th>{t('pages.archives.columns.area')}</th>
+          <th>{t('pages.archives.columns.archivedOn')}</th>
+          <th>{t('pages.archives.columns.location')}</th>
+          <th><span class="sr-only">{t('pages.archives.columns.actions')}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each rows as p (p.id)}{@render item(p, p, 0)}{/each}
+      </tbody>
+    </table>
+    {#if !rows.length}
+      <EmptyState compact icon="archive" title={t('pages.archives.noMatch')} />
+    {/if}
+  {:else}
+    <EmptyState icon="archive" title={t('pages.archives.empty')} text={t('pages.archives.emptyText')} />
+  {/if}
+</div>
+
+<style>
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-ui);
+  }
+  th {
+    padding: 6px 8px;
+    text-align: left;
+    font-size: var(--fs-footnote);
+    font-weight: var(--fw-500);
+    color: var(--text-3);
+    border-bottom: 1px solid var(--separator);
+    white-space: nowrap;
+  }
+  td {
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--separator);
+    color: var(--text-2);
+    vertical-align: middle;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    color: var(--text);
+  }
+  .inner .name {
+    padding-left: 36px;
+  }
+  .lead {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    flex: none;
+  }
+  .fold :global(svg) {
+    transition: transform var(--dur-fast) var(--ease);
+  }
+  .fold.open :global(svg) {
+    transform: rotate(90deg);
+  }
+  .open-page {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 4px 6px;
+    border-radius: var(--r-sm);
+    text-align: left;
+    color: inherit;
+  }
+  .open-page:hover {
+    background: var(--fill);
+  }
+  .icon {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    color: var(--text-3);
+  }
+  .title {
+    font-weight: var(--fw-500);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .inside {
+    font-size: var(--fs-footnote);
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+  .when {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .where {
+    color: var(--text-3);
+  }
+  .actions {
+    width: 1%;
+  }
+  .row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .a-more td {
+    padding-left: 44px;
+    color: var(--text-3);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+</style>

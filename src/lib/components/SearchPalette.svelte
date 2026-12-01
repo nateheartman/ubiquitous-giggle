@@ -8,6 +8,7 @@
   import { tabs } from '../tabs.svelte';
   import { cards } from '../cards.svelte';
   import { databases } from '../databases.svelte';
+  import { builtins } from '../builtins.svelte';
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
@@ -164,6 +165,7 @@
     command('importSheet', 'onboarding.search.commands.importSpreadsheet', 'onboarding.search.commands.importSpreadsheetWords', 'upload', () => (ui.newDatabase = { parentId: null })),
     command('settings', 'common.views.settings', 'onboarding.search.commands.settingsWords', 'settings', () => (ui.settingsOpen = true)),
     command('shortcuts', 'onboarding.search.commands.shortcuts', 'onboarding.search.commands.shortcutsWords', 'keyboard', () => (ui.shortcutsHelp = true)),
+    command('archives', 'common.views.archives', 'onboarding.search.commands.archivesWords', 'archive', () => store.go('archives')),
     command('trash', 'common.views.trash', 'onboarding.search.commands.trashWords', 'trash', () => (ui.trashOpen = true)),
     // Friends and the account are Thought Desk's online features (features.ts).
   ].filter((c) => CLOUD_FEATURES || (c.id !== 'friends' && c.id !== 'account'));
@@ -181,7 +183,8 @@
   const rows = $derived.by((): Row[] => {
     const q = query.trim();
     const out: Row[] = [];
-    const pages = hits.map(
+    // Archived pages stay out of search; Archives lists them.
+    const pages = hits.filter((hit) => !builtins.isArchived(hit.id)).map(
       (hit): Row => ({
         key: `p:${hit.id}`,
         group: q ? 'pages' : 'recent',
@@ -258,7 +261,7 @@
     out.push(
       ...databases
         .findRows(q, 5)
-        .filter(({ row }) => !hits.some((h) => h.id === row.id))
+        .filter(({ row }) => !hits.some((h) => h.id === row.id) && !builtins.isArchived(row.id))
         .map(
           ({ row, prop, text }): Row => ({
             key: `r:${row.id}`,

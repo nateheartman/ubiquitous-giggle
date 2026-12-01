@@ -7,6 +7,7 @@ import { toMarkdown, type JNode } from './markdown';
 import { titleOf } from './editor/page-link';
 import { buildExtensions } from './editor/extensions';
 import { store } from './store.svelte';
+import { builtins } from './builtins.svelte';
 import { ui, type MenuItem } from './ui.svelte';
 import { prefs } from './prefs.svelte';
 import { toDocx } from './docx';
@@ -113,6 +114,18 @@ export async function exportPdf(id: string) {
   }
 }
 
+/**
+ * Archive (or Restore, when it's archived itself) for a page, row or
+ * database's menu. None for the built-ins and the pages holding them.
+ */
+export function archiveItems(id: string): MenuItem[] {
+  const page = store.byId.get(id);
+  if (!page || builtins.holdsBuiltin(id)) return [];
+  return page.archivedAt
+    ? [{ label: t('pages.menu.restore'), icon: 'restore', action: () => void store.setArchived(id, false) }]
+    : [{ label: t('pages.menu.archive'), icon: 'archive', action: () => void store.setArchived(id, true) }];
+}
+
 /** A database's menu: no sub-pages or document exports, but CSV. */
 function databaseMenuItems(id: string, sidebar: boolean): MenuItem[] {
   const page = store.byId.get(id)!;
@@ -138,6 +151,7 @@ function databaseMenuItems(id: string, sidebar: boolean): MenuItem[] {
     { separator: true },
     { label: t('pages.menu.exportCsv'), icon: 'download', hint: view?.name, action: () => view && void databases.exportCsv(id, view.id) },
     { separator: true },
+    ...archiveItems(id),
     { label: t('common.actions.moveToTrash'), icon: 'trash', danger: true, action: () => void store.trashPage(id) },
     { separator: true },
     { header: t('pages.menu.databaseInfo', { count: databases.rowCount(id), date: createdOn(page.createdAt) }) },
@@ -239,6 +253,7 @@ export function pageMenuItems(id: string, opts: { words?: number; sidebar?: bool
       },
     },
     { separator: true },
+    ...archiveItems(id),
     { label: t('common.actions.moveToTrash'), icon: 'trash', danger: true, action: () => void store.trashPage(id) },
   );
   if (opts.words !== undefined) {

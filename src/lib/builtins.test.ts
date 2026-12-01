@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archivedBy, effectiveAreaOf, type ArchiveDeps, type PageLike, type Role } from './builtin-rules';
+import { archiveRoot, archivedBy, effectiveAreaOf, type ArchiveDeps, type PageLike, type Role } from './builtin-rules';
 
 /** A small workspace: pages by id, rows by database, and each row's projects. */
 function workspace(pages: Record<string, Partial<PageLike>>, rows: Record<string, string> = {}, projects: Record<string, string[]> = {}): ArchiveDeps {
@@ -85,5 +85,43 @@ describe('effectiveAreaOf', () => {
     expect(effectiveAreaOf({ areaId: null }, { project: ['p2'] }, projectArea)).toBeNull();
     expect(effectiveAreaOf({ areaId: null }, {}, projectArea)).toBeNull();
     expect(effectiveAreaOf({ areaId: null }, null, projectArea)).toBeNull();
+  });
+});
+
+describe('archiveRoot', () => {
+  it('is the page itself when it was archived on its own', () => {
+    const ws = workspace({ a: { archivedAt: 5 }, b: {} });
+    expect(archiveRoot('a', ws)).toBe('a');
+    expect(archiveRoot('b', ws), 'not archived').toBeNull();
+  });
+
+  it('is the topmost archived page above it', () => {
+    const ws = workspace({ top: { archivedAt: 5 }, mid: { parentId: 'top', archivedAt: 9 }, leaf: { parentId: 'mid' } });
+    expect(archiveRoot('leaf', ws)).toBe('top');
+    expect(archiveRoot('mid', ws)).toBe('top');
+  });
+
+  it('is the archived database of a row', () => {
+    const ws = workspace({ db: { archivedAt: 5 }, row: { parentId: 'db' } }, { row: 'db' });
+    expect(archiveRoot('row', ws)).toBe('db');
+  });
+
+  it("is a task's archived project", () => {
+    const ws = workspace(
+      { ...builtins, p1: { parentId: 'builtin-projects', archivedAt: 5 }, p2: { parentId: 'builtin-projects' }, t1: { parentId: 'builtin-tasks' }, t2: { parentId: 'builtin-tasks' } },
+      { p1: 'builtin-projects', p2: 'builtin-projects', t1: 'builtin-tasks', t2: 'builtin-tasks' },
+      { t1: ['p1'], t2: ['p1', 'p2'] },
+    );
+    expect(archiveRoot('t1', ws)).toBe('p1');
+    expect(archiveRoot('t2', ws), 'still tied to a live project').toBeNull();
+  });
+
+  it('a task archived on its own is its own root, whatever its project', () => {
+    const ws = workspace(
+      { ...builtins, p: { parentId: 'builtin-projects', archivedAt: 5 }, t: { parentId: 'builtin-tasks', archivedAt: 7 } },
+      { p: 'builtin-projects', t: 'builtin-tasks' },
+      { t: ['p'] },
+    );
+    expect(archiveRoot('t', ws)).toBe('t');
   });
 });

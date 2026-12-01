@@ -17,6 +17,7 @@
   import { library } from '../library.svelte';
   import { cards } from '../cards.svelte';
   import { databases } from '../databases.svelte';
+  import { builtins } from '../builtins.svelte';
   import { pageMenuItems } from '../page-actions';
   import { itemsByDay } from '../calendar.svelte';
   import { clock } from '../clock.svelte';
@@ -38,7 +39,11 @@
 
   // Thousands of top-level pages render as you scroll to them.
   const lazyRoots = new Progressive(100, 200);
-  const roots = $derived(sliceKeeping(store.roots, lazyRoots.limit, (p) => store.openPath.has(p.id)));
+  // Archived pages (and what's under them) are out of sight until restored.
+  const liveRoots = $derived(store.roots.filter((p) => !builtins.isArchived(p.id)));
+  const roots = $derived(sliceKeeping(liveRoots, lazyRoots.limit, (p) => store.openPath.has(p.id)));
+  const favorites = $derived(store.favorites.filter((p) => !builtins.isArchived(p.id)));
+  const dbList = $derived(databases.list.filter((d) => !builtins.isArchived(d.id)));
 
   function startResize(e: PointerEvent) {
     e.preventDefault();
@@ -85,7 +90,8 @@
     return d ? d.allDay.length + d.timed.length : 0;
   });
 
-  const nav: { view: AppView; label: string; icon: string; key: ShortcutId }[] = [
+  // Archives gets its own section of the sidebar.
+  const nav: { view: Exclude<AppView, 'archives'>; label: string; icon: string; key: ShortcutId }[] = [
     { view: 'home', label: t('common.views.home'), icon: 'home', key: 'goHome' },
     { view: 'assignments', label: t('common.views.assignments'), icon: 'assignment', key: 'goAssignments' },
     { view: 'calendar', label: t('common.views.calendar'), icon: 'calendar', key: 'goCalendar' },
@@ -273,7 +279,7 @@
   {/if}
 
   <div class="scroll">
-    {#if store.favorites.length && shownInSidebar('favorites')}
+    {#if favorites.length && shownInSidebar('favorites')}
       <section>
         <div class="section-head">
           <button class="section-title" onclick={() => toggleSection('favorites')} oncontextmenu={(e) => sidebarItemMenu(e, 'favorites')} aria-expanded={!prefs.sections.favorites}>
@@ -283,7 +289,7 @@
         </div>
         {#if !prefs.sections.favorites}
           <div role="tree" aria-label={t('shell.sidebar.sections.favorites')}>
-            {#each store.favorites as p (p.id)}
+            {#each favorites as p (p.id)}
               <TreeItem page={p} favorite />
             {/each}
           </div>
@@ -418,7 +424,7 @@
         </div>
         {#if !prefs.sections.databases}
           <div class="tag-list">
-            {#each databases.list as d (d.id)}
+            {#each dbList as d (d.id)}
               {@const n = databases.rowCount(d.id)}
               <div class="nav-row db-row" class:active={openDb === d.id} class:menu-open={dbMenuFor === d.id}>
                 <button
@@ -489,9 +495,9 @@
           {#each roots as p (p.id)}
             <TreeItem page={p} />
           {/each}
-          {#if roots.length < store.roots.length}<div {@attach lazyRoots.more}></div>{/if}
+          {#if roots.length < liveRoots.length}<div {@attach lazyRoots.more}></div>{/if}
         </div>
-        {#if store.loaded && store.roots.length === 0}
+        {#if store.loaded && liveRoots.length === 0}
           <button class="row-btn muted" onclick={() => void store.create(null)}>
             <span class="lead"><Icon name="plus" /></span>
             <span class="label">{t('shell.sidebar.addPage')}</span>

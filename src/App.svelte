@@ -59,6 +59,7 @@
   import CourseView from './lib/views/CourseView.svelte';
   import ProjectView from './lib/views/ProjectView.svelte';
   import AreaView from './lib/views/AreaView.svelte';
+  import ArchivesView from './lib/views/ArchivesView.svelte';
   import CaptureSheet from './lib/sheets/CaptureSheet.svelte';
   import AssignmentsView from './lib/views/AssignmentsView.svelte';
   import CalendarView from './lib/views/CalendarView.svelte';
@@ -418,6 +419,8 @@
         {#if planner.loaded}<CalendarView />{/if}
       {:else if store.view === 'files'}
         {#if library.loaded}<FilesView />{/if}
+      {:else if store.view === 'archives'}
+        <ArchivesView />
       {:else if store.view === 'cards'}
         <FlashcardsView />
       {:else if store.view === 'friends'}

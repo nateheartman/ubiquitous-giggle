@@ -20,6 +20,10 @@
     "@databaseHint": "tooltip of the Database button under an empty page"
   },
   "menu": {
+    "archive": "Archive",
+    "@archive": "page, row and database menu command (a verb): hides it, and what's under it, everywhere until it's restored from Archives",
+    "restore": "Restore",
+    "@restore": "page menu command (a verb) on an archived page: takes it out of Archives, back where it was",
     "addToFavorites": "Add to Favorites",
     "@addToFavorites": "page menu command; shown when the page isn't a favorite (its opposite is Remove from Favorites)",
     "removeFromFavorites": "Remove from Favorites",
@@ -231,6 +235,74 @@
     "@gathering": "shown briefly while the Galaxy view works out where every page goes, in big workspaces",
     "failed": "Couldn't read the links between your pages",
     "@failed": "message when the Galaxy view couldn't load which pages link to which; the stars are still shown, without their lines"
+  },
+  "archives": {
+    "subtitle": {
+      "one": "{count} archived item",
+      "other": "{count} archived items"
+    },
+    "@subtitle": "line under the Archives title; {count} is how many things were archived (each with what's under it)",
+    "kindFilter": "Show",
+    "@kindFilter": "screen-reader name of the row of chips (All, Projects, Areas, Resources) that narrows the Archives table",
+    "all": "All",
+    "@all": "chip over the Archives table that shows everything archived",
+    "projects": "Projects",
+    "@projects": "chip over the Archives table that shows only archived projects; one word",
+    "areas": "Areas",
+    "@areas": "chip over the Archives table that shows only archived Areas; one word",
+    "resources": "Resources",
+    "@resources": "chip over the Archives table that shows everything archived that isn't a project or an Area (pages, tasks, notes, databases); one word",
+    "search": "Filter archives",
+    "@search": "placeholder of the box that narrows the Archives table by name",
+    "columns": {
+      "name": "Name",
+      "@name": "column heading in the Archives table; one word",
+      "type": "Type",
+      "@type": "column heading in the Archives table: Project, Area, Task, Note, Database or Page; one word",
+      "area": "Area",
+      "@area": "column heading in the Archives table: the Area the item was in; one word",
+      "archivedOn": "Archived on",
+      "@archivedOn": "column heading in the Archives table: the day the item was archived",
+      "location": "Location",
+      "@location": "column heading in the Archives table: where the item sits (the pages above it); one word",
+      "actions": "Actions",
+      "@actions": "screen-reader name of the Archives table's last column, with the Restore and Move to trash buttons; one word"
+    },
+    "types": {
+      "project": "Project",
+      "@project": "type of an item in the Archives table: a row of Projects; one word",
+      "area": "Area",
+      "@area": "type of an item in the Archives table: a row of Areas; one word",
+      "task": "Task",
+      "@task": "type of an item in the Archives table: a row of Tasks; one word",
+      "note": "Note",
+      "@note": "type of an item in the Archives table: a row of Notes; one word",
+      "database": "Database",
+      "@database": "type of an item in the Archives table: a database; one word",
+      "page": "Page",
+      "@page": "type of an item in the Archives table: any other page; one word"
+    },
+    "expand": "Show what’s in it",
+    "@expand": "button beside an archived item in the Archives table: lists the pages, rows or tasks archived along with it",
+    "collapse": "Hide what’s in it",
+    "@collapse": "button beside an archived item in the Archives table, while what's archived along with it is listed: hides that list",
+    "inside": {
+      "one": "{count} inside",
+      "other": "{count} inside"
+    },
+    "@inside": "small count beside an archived item: how many pages, rows or tasks were archived along with it",
+    "more": {
+      "one": "{count} more",
+      "other": "{count} more"
+    },
+    "@more": "last line of a long list of what's archived along with an item, standing for the ones not shown",
+    "restoreHint": "Put it back where it was",
+    "@restoreHint": "tooltip of the Restore button in the Archives table",
+    "empty": "Nothing is archived",
+    "emptyText": "Archive a page, project or database from its menu to put it out of sight. It waits here until you restore it.",
+    "@emptyText": "text under \"Nothing is archived\" in the empty Archives view",
+    "noMatch": "Nothing archived here",
+    "@noMatch": "shown in the Archives table when the chosen chip or filter leaves no items"
   },
   "area": {
     "open": "Open {name}",

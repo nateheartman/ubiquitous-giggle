@@ -152,6 +152,8 @@
       "@shortcuts": "command in search that shows the list of keyboard shortcuts",
       "shortcutsWords": "keys hotkeys help cheat sheet",
       "@shortcutsWords": "search words (never shown) that also find Keyboard Shortcuts, separated by spaces",
+      "archivesWords": "archived old hidden restore",
+      "@archivesWords": "search words (never shown) that also find the Archives command, separated by spaces",
       "trashWords": "deleted restore",
       "@trashWords": "search words (never shown) that also find the Trash command, separated by spaces"
     },

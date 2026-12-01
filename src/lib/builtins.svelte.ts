@@ -9,10 +9,10 @@ import { databases } from './databases.svelte';
 import { colorVar } from './colors';
 import { option } from './db/schema';
 import { store } from './store.svelte';
-import { CORE, P, ROLE_IDS, archivedBy, effectiveAreaOf, idsIn, type ArchiveDeps, type Role } from './builtin-rules';
+import { CORE, P, ROLE_IDS, archiveRoot, archivedBy, effectiveAreaOf, idsIn, type ArchiveDeps, type Role } from './builtin-rules';
 import type { PageMeta } from './types';
 
-export { P, ROLE_IDS, archivedBy, effectiveAreaOf, type Role } from './builtin-rules';
+export { P, ROLE_IDS, archiveRoot, archivedBy, effectiveAreaOf, type Role } from './builtin-rules';
 
 class Builtins {
   /**
@@ -69,6 +69,20 @@ class Builtins {
     let v = memo.archived.get(pageId);
     if (v === undefined) memo.archived.set(pageId, (v = untrack(() => archivedBy(pageId, this.#deps))));
     return v;
+  }
+
+  /**
+   * The archived page the Archives table lists a page under (itself, a page
+   * above it, its database or its project), or null when it isn't archived.
+   */
+  archiveRoot(pageId: string): string | null {
+    void this.#memo;
+    return untrack(() => archiveRoot(pageId, this.#deps));
+  }
+
+  /** Whether a page holds a built-in database (or is one), so it can't be archived or trashed. */
+  holdsBuiltin(pageId: string): boolean {
+    return Object.values(ROLE_IDS).some((id) => id === pageId || store.ancestors(id).some((a) => a.id === pageId));
   }
 
   /**

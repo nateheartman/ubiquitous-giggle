@@ -10,9 +10,9 @@ import type { PageMeta, PagePatch } from './types';
 const SAVE_DELAY = 400;
 
 /** What fills the main area: a page, a tag's items, a course, or an app view. */
-export type View = 'page' | 'tag' | 'course' | 'project' | 'area' | 'home' | 'assignments' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy';
+export type View = 'page' | 'tag' | 'course' | 'project' | 'area' | 'home' | 'assignments' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy' | 'archives';
 export type AppView = Exclude<View, 'page' | 'tag' | 'course' | 'project' | 'area'>;
-export const VIEWS: AppView[] = ['home', 'assignments', 'calendar', 'files', 'cards', 'friends', 'galaxy'];
+export const VIEWS: AppView[] = ['home', 'assignments', 'calendar', 'files', 'cards', 'friends', 'galaxy', 'archives'];
 
 /** A place in the app (one step of back/forward history). */
 export interface Entry {
@@ -43,6 +43,8 @@ function localFields(page: PageMeta, patch: PagePatch): Partial<PageMeta> | null
  * it shows.
  */
 const PLACE_FIELDS = new Set<keyof PageMeta>(['parentId', 'position', 'deletedAt', 'kind', 'favorite', 'tags', 'areaId', 'archivedAt']);
+/** The fields that decide whether a page, or one under it, counts as archived. */
+const ARCHIVE_FIELDS = new Set<keyof PageMeta>(['parentId', 'deletedAt', 'archivedAt']);
 
 class Store {
   /**
@@ -65,6 +67,8 @@ class Store {
   #stamped = $state<Record<string, number>>({});
   /** Bumped when the whole list is replaced (loads, reloads, new pages). */
   #reloads = $state(0);
+  /** Bumped when a page is archived or restored, moved, or trashed: what can archive the pages under it. */
+  #archives = $state(0);
   /** Pages by id and their index in `pages`, kept up to date as they change. */
   #map = new Map<string, PageMeta>();
   #index = new Map<string, number>();
@@ -109,6 +113,11 @@ class Store {
     return `${this.#reloads}:${this.#under[parentId] ?? 0}:${stamps ? (this.#stamped[parentId] ?? 0) : ''}`;
   }
 
+  /** Changes so far to which pages are archived (or under one that is), as a key. */
+  get archiveStamp(): string {
+    return `${this.#reloads}:${this.#archives}`;
+  }
+
   /** The map without following anything (for loops whose caller already does). */
   get untracked(): Map<string, PageMeta> {
     return this.#map;
@@ -143,6 +152,7 @@ class Store {
   edit(changes: Map<string, Partial<PageMeta>>) {
     let next: PageMeta[] | null = null;
     let moved = false;
+    let archives = false;
     const under = new Set<string>();
     const stamped = new Set<string>();
     for (const [id, fields] of changes) {
@@ -155,6 +165,7 @@ class Store {
       this.#map.set(id, page);
       const keys = Object.keys(fields);
       if (keys.some((k) => PLACE_FIELDS.has(k as keyof PageMeta))) moved = true;
+      if (keys.some((k) => ARCHIVE_FIELDS.has(k as keyof PageMeta))) archives = true;
       (keys.every((k) => k === 'updatedAt') ? stamped : under).add(page.parentId ?? '');
       if (was.parentId !== page.parentId) under.add(was.parentId ?? '');
     }
@@ -162,6 +173,7 @@ class Store {
     this.pages = next;
     this.#ver++;
     if (moved) this.#place++;
+    if (archives) this.#archives++;
     for (const p of under) this.#under[p] = (this.#under[p] ?? 0) + 1;
     for (const p of stamped) this.#stamped[p] = (this.#stamped[p] ?? 0) + 1;
   }
@@ -374,7 +386,7 @@ class Store {
     if (push) this.#push({ view: 'page', id });
   }
 
-  /** Shows Home, Assignments, Calendar, Files or Flashcards. */
+  /** Shows Home, Assignments, Calendar, Files, Flashcards, Archives… */
   go(view: AppView, { push = true }: { push?: boolean } = {}) {
     if (this.view === view) return;
     this.view = view;

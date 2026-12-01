@@ -4,6 +4,7 @@
   import { untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import Value from './Value.svelte';
+  import { archiveItems } from '../page-actions';
   import { databases } from '../databases.svelte';
   import { fileUrl, normalizeFileUrl } from '../api';
   import { library } from '../library.svelte';
@@ -84,6 +85,7 @@
         { label: t('common.actions.open'), icon: 'expand', action: () => store.open(row.id) },
         { label: t('common.actions.duplicate'), icon: 'copy', action: () => void databases.duplicateRows([row.id]) },
         { separator: true },
+        ...archiveItems(row.id),
         { label: t('common.actions.delete'), icon: 'trash', danger: true, action: () => void databases.deleteRows([row.id]) },
       ],
     });

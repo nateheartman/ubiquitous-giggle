@@ -79,6 +79,39 @@ export function archivedBy(pageId: string, deps: ArchiveDeps): boolean {
   return projects.length > 0 && projects.every((p) => placeArchived(p, deps));
 }
 
+/** The topmost page that is archived itself among the page, the pages above it and its database (null if none). */
+function placeRoot(id: string, deps: ArchiveDeps): string | null {
+  const seen = new Set<string>();
+  let found: string | null = null;
+  let cur: string | null = id;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const page = deps.meta(cur);
+    if (!page) break;
+    if (page.archivedAt) found = cur;
+    const db = deps.dbOf(cur);
+    if (db && db !== page.parentId && deps.meta(db)?.archivedAt) found = db;
+    cur = page.parentId;
+  }
+  return found;
+}
+
+/**
+ * The archived page the Archives table lists a page under: the page itself
+ * when it was archived on its own (and nothing above it was), else the
+ * topmost archived page above it or its database, else (a task or note) the
+ * one its first archived project comes under. Null when it isn't archived.
+ */
+export function archiveRoot(pageId: string, deps: ArchiveDeps): string | null {
+  const own = placeRoot(pageId, deps);
+  if (own || !archivedBy(pageId, deps)) return own;
+  for (const p of deps.projectOf(pageId)) {
+    const root = placeRoot(p, deps);
+    if (root) return root;
+  }
+  return null;
+}
+
 /** The row ids a relation cell holds. */
 export function idsIn(v: CellValue | undefined): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];

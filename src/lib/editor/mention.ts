@@ -7,6 +7,7 @@ import { t, type MessageKey } from '../i18n';
 import { KINDS, fileKind, library } from '../library.svelte';
 import { planner } from '../planner.svelte';
 import { store } from '../store.svelte';
+import { builtins } from '../builtins.svelte';
 import type { MentionKind } from './page-link';
 import { rankGroups, suggestionRenderer, type MenuEntry } from './suggestion.svelte';
 
@@ -43,7 +44,7 @@ export const MentionSuggest = Extension.create({
         items: ({ query }) => {
           const q = query.trim();
           const pages: MenuEntry[] = store.all
-            .filter((p) => !p.deletedAt && p.id !== store.currentId)
+            .filter((p) => !p.deletedAt && p.id !== store.currentId && !builtins.isArchived(p.id))
             .sort((a, b) => b.updatedAt - a.updatedAt)
             .map((p) => {
               const path = store.ancestors(p.id).map((a) => a.title || t('common.untitled'));

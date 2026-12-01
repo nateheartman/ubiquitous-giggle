@@ -37,7 +37,7 @@
   } = $props();
   const scope = useViewScope();
 
-  const allProps = $derived(databases.visibleProps(dbId).filter((p) => p.type !== 'button'));
+  const allProps = $derived(databases.filterProps(dbId));
 
   function setItems(items: FilterNode[]) {
     onchange({ ...group, items });
@@ -93,7 +93,7 @@
   }
 
   function setProp(i: number, rule: FilterRule, propId: string) {
-    const p = databases.prop(dbId, propId);
+    const p = databases.filterProp(dbId, propId);
     patch(i, rule, { prop: propId, op: opsFor(p)[0]?.op ?? 'isNotEmpty', value: undefined });
   }
 
@@ -137,7 +137,7 @@
         </div>
       {:else}
         {@const rule = n}
-        {@const p = databases.prop(dbId, rule.prop)}
+        {@const p = databases.filterProp(dbId, rule.prop)}
         {@const info = opsFor(p).find((o) => o.op === rule.op)}
         <div class="rule">
           <select class="pop-input" value={rule.prop} onchange={(e) => setProp(i, rule, (e.currentTarget as HTMLSelectElement).value)} aria-label={t('dbEdit.filter.property')}>

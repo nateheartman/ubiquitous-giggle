@@ -170,10 +170,10 @@
   const templateCount = $derived(databases.templatesOf(id).length);
 
   const filterTree = $derived(view ? viewTree(view.config) : toTree());
-  const activeFilters = $derived(rulesOf(filterTree).filter((r) => ruleActive(r, databases.prop(id, r.prop), databases.ctx(id))));
+  const activeFilters = $derived(rulesOf(filterTree).filter((r) => ruleActive(r, databases.filterProp(id, r.prop), databases.ctx(id))));
   /** One "and" group of rules keeps a chip per rule; groups or "or" show one "Advanced filter" chip instead. */
   const simpleFilter = $derived(!filterTree.items.some(isGroup) && (filterTree.match === 'and' || filterTree.items.length < 2));
-  const sorts = $derived((view?.config.sorts ?? []).filter((s) => databases.prop(id, s.prop)));
+  const sorts = $derived((view?.config.sorts ?? []).filter((s) => databases.filterProp(id, s.prop)));
 
   async function filterOn(p: Property) {
     if (!view) return;
@@ -191,7 +191,7 @@
 
   /** "Status is Done, Doing", "Due is before today"… for the chips (worded by query.ts, beside the filters' labels). */
   function describe(r: FilterRule): string {
-    const p = databases.prop(id, r.prop);
+    const p = databases.filterProp(id, r.prop);
     if (!p) return '';
     const names = Array.isArray(r.value)
       ? (r.value as string[]).map((k) => (k === THIS_PAGE ? t('dbEdit.filter.thisPage') : p.type === 'select' || p.type === 'status' || p.type === 'multiSelect' ? (option(p, k)?.name ?? '') : databases.labelFor(p, k)))
@@ -465,7 +465,7 @@
         {#each sorts as s (s.prop)}
           <button class="chip small" onclick={(e) => (panel = { kind: 'sort', anchor: e.currentTarget as Element })}>
             <Icon name={s.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size={12} />
-            {databases.prop(id, s.prop)?.name}
+            {databases.filterProp(id, s.prop)?.name}
           </button>
         {/each}
         {#if simpleFilter}
