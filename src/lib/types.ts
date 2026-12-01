@@ -416,7 +416,9 @@ export interface CellAction {
 }
 
 /** The rows an "edit pages in" action changes. */
-export type EditTarget = { mode: 'filter'; filters: FilterRule[]; match: 'all' | 'any' } | { mode: 'var'; name: string };
+export type EditTarget =
+  | { mode: 'filter'; filter?: FilterGroup; /** Legacy (read only): flat rules, converted with `toTree`. Required until Task 2 moves readers/writers to `filter`. */ filters: FilterRule[]; match: 'all' | 'any' }
+  | { mode: 'var'; name: string };
 
 /** Who a notification or email is for: a row (of a People database, say), the rows (or address) in a property of the trigger page, or an address. */
 export type Recipient = { kind: 'row'; id: string } | { kind: 'prop'; prop: string } | { kind: 'email'; email: string };
@@ -426,7 +428,7 @@ export interface AutoVar {
   name: string;
   formula: string;
   /** Instead of the formula: these pages (a list of rows, like a relation's). */
-  query?: { db: string; filters: FilterRule[]; match: 'all' | 'any' } | null;
+  query?: { db: string; filter?: FilterGroup; /** Legacy (read only): flat rules, converted with `toTree`. Required until Task 2 moves readers/writers to `filter`. */ filters: FilterRule[]; match: 'all' | 'any' } | null;
 }
 
 /** The value a "set" action gives. */
@@ -484,7 +486,9 @@ export interface Automation {
     /** What starts it; with several, any of them (or all within a few seconds, with `match: 'all'`). */
     triggers?: AutoTrigger[];
     match?: 'any' | 'all';
-    /** Only when the trigger page also matches these. */
+    /** Only when the trigger page also matches this filter. */
+    condition?: FilterGroup;
+    /** Legacy (read only): flat conditions; `condition` wins when set. */
     conditions?: FilterRule[];
     conditionMatch?: 'all' | 'any';
     actions: DbAction[];
@@ -569,14 +573,26 @@ export interface FilterRule {
   value?: unknown;
 }
 
+/** A group of filter rules and nested groups, joined by and / or. */
+export interface FilterGroup {
+  id: string;
+  match: 'and' | 'or';
+  items: FilterNode[];
+}
+
+export type FilterNode = FilterRule | FilterGroup;
+
 export interface SortRule {
   prop: string;
   dir: 'asc' | 'desc';
 }
 
 export interface ViewConfig {
+  /** The filter tree; wins over the legacy fields below. */
+  filter?: FilterGroup;
+  /** Legacy (read only): flat rules, converted with `toTree`. */
   filters?: FilterRule[];
-  /** Whether rows must match every filter or any of them. */
+  /** Legacy (read only): whether rows must match every filter or any of them. */
   match?: 'all' | 'any';
   sorts?: SortRule[];
   /** Property to group by (a board's columns). */
