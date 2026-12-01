@@ -915,6 +915,7 @@
         >
           <Icon name={typeInfo(p.type).icon} size={14} />
           <span class="name">{p.name}</span>
+          {#if p.type === 'course'}<span class="legacy" data-tip={t('dbTable.legacyHint')}>{t('database.types.legacy')}</span>{/if}
           {#if (c.sorts ?? []).some((s) => s.prop === p.id)}
             <Icon name={(c.sorts ?? []).find((s) => s.prop === p.id)?.dir === 'desc' ? 'arrow-down' : 'arrow-up'} size={12} />
           {/if}
@@ -1146,6 +1147,15 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* A retired property (a school course): it shows nothing until retyped or deleted. */
+  .th .legacy {
+    flex: none;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--fill);
+    font-size: var(--fs-caption);
+    color: var(--text-3);
   }
   .th.add {
     justify-content: center;

@@ -175,3 +175,67 @@ test('deleting an Area for good unlinks what was in it (Review Focus 5)', async 
     await expect(page.locator('.titlebar [role=tab]').first()).toHaveText('Area');
   });
 });
+
+test('a user database can sit in an Area, and shows under its Resources', async ({ page }) => {
+  await open(page);
+  await openDatabase(page, 'Areas');
+  await addRow(page, 'Marketing');
+  await page.locator('.sidebar .db-row', { hasText: 'Reading list' }).click();
+  await expect(title(page)).toHaveText('Reading list');
+  await expect(chip(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add area' }).click();
+  await page.getByRole('menuitem', { name: 'Marketing' }).click();
+  await expect(chip(page)).toContainText('Marketing');
+  await openAreaFromChip(page, 'Marketing');
+  await expect(page.getByTestId('area-resources')).toContainText('Reading list');
+
+  await test.step('the built-in databases have no Area', async () => {
+    await openDatabase(page, 'Tasks');
+    await expect(page.getByRole('button', { name: 'Add area' })).toHaveCount(0);
+  });
+});
+
+const invoke = <T>(p: Page, cmd: string, args: object = {}) =>
+  p.evaluate(([cmd, args]) => (window as any).__TAURI_INTERNALS__.invoke(cmd, args) as Promise<T>, [cmd, args] as const);
+
+test('a retired course property loads empty, marked Legacy, and can be retyped or deleted', async ({ page }) => {
+  await open(page);
+  // A database made before school mode went: a course property with a value in it.
+  const pages = await invoke<{ id: string; title: string; parentId: string | null }[]>(page, 'list_pages');
+  const db = pages.find((p) => p.title === 'Reading list')!;
+  const row = pages.find((p) => p.parentId === db.id)!;
+  await invoke(page, 'save_property', { dbId: db.id, property: { id: 'oldCourse', name: 'Class', type: 'course', config: {}, sortKey: 'z' } });
+  await invoke(page, 'update_rows', { changes: [{ id: row.id, cells: { oldCourse: 'course-1234' } }] });
+  await page.reload();
+  await page.locator('.sidebar').waitFor();
+
+  await page.locator('.sidebar .db-row', { hasText: 'Reading list' }).click();
+  await page.click('.tab:has-text("Table")');
+  const head = page.locator('.head .th', { hasText: 'Class' });
+  await expect(head).toContainText('Legacy');
+  const col = await colOf(page, 'Class');
+  for (const text of await page.locator(`.td[data-c="${col}"]`).allInnerTexts()) expect(text.trim()).toBe('');
+  await expect(page.locator('.grid')).not.toContainText('course-1234');
+
+  await test.step('its menu offers only its type, hiding and deleting', async () => {
+    await head.click();
+    const menu = page.locator('.db-pop').last();
+    await expect(menu).toContainText('retired course property');
+    await expect(menu.getByRole('button', { name: 'Sort ascending' })).toHaveCount(0);
+    await expect(menu.getByRole('button', { name: 'Duplicate' })).toHaveCount(0);
+    await menu.getByRole('button', { name: /Type/ }).click();
+    await page.locator('.db-pop .pop-item').filter({ has: page.locator('.grow', { hasText: /^Text$/ }) }).click();
+    await expect(page.locator('.head .th', { hasText: 'Class' })).not.toContainText('Legacy');
+  });
+
+  await test.step('or it can be deleted', async () => {
+    await invoke(page, 'save_property', { dbId: db.id, property: { id: 'older', name: 'Seminar', type: 'course', config: {}, sortKey: 'zz' } });
+    await page.reload();
+    await page.locator('.sidebar').waitFor();
+    await page.locator('.sidebar .db-row', { hasText: 'Reading list' }).click();
+    await page.click('.tab:has-text("Table")');
+    await page.locator('.head .th', { hasText: 'Seminar' }).click();
+    await page.locator('.db-pop').last().getByRole('button', { name: 'Delete property' }).click();
+    await expect(page.locator('.head .th', { hasText: 'Seminar' })).toHaveCount(0);
+  });
+});

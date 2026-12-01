@@ -101,6 +101,12 @@ class Builtins {
     return store.untracked.get(projectId)?.areaId ?? null;
   }
 
+  /** The Area a task or note takes from its projects, whatever its own (null for other pages). */
+  projectArea(pageId: string): string | null {
+    void this.#memo;
+    return untrack(() => effectiveAreaOf({ areaId: null }, this.#projectCells(pageId), (id) => this.#projectArea(pageId, id)));
+  }
+
   /**
    * The project a page's Area comes from, when it has none of its own and
    * takes its project's (null otherwise).
@@ -112,10 +118,12 @@ class Builtins {
     return untrack(() => idsIn(this.#projectCells(pageId)?.[P.tasks.project]).find((id) => !!this.#projectArea(pageId, id)) ?? null);
   }
 
-  /** Whether a page can be put in an Area: any page but a database or an Area itself. */
+  /** Whether a page can be put in an Area: any page or database but the built-ins and the Areas themselves. */
   canHaveArea(pageId: string): boolean {
     const page = store.byId.get(pageId);
-    return !!page && page.kind !== 'database' && databases.dbOf(pageId) !== ROLE_IDS.areas;
+    if (!page) return false;
+    if (page.kind === 'database') return !this.roleOf(pageId);
+    return databases.dbOf(pageId) !== ROLE_IDS.areas;
   }
 
   /**

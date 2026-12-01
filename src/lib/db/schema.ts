@@ -56,7 +56,10 @@ export const TYPES: TypeInfo[] = [
   { type: 'edited', label: t('database.types.edited'), icon: 'clock', hint: t('database.typeHints.edited'), group: 'automatic' },
 ];
 
-export const typeInfo = (type: PropertyType): TypeInfo => TYPES.find((x) => x.type === type) ?? TYPES[1];
+/** A retired type an old database may still have (not offered for new properties). */
+const LEGACY: TypeInfo = { type: 'course', label: t('database.types.legacy'), icon: 'book', hint: '', group: 'basic' };
+
+export const typeInfo = (type: PropertyType): TypeInfo => TYPES.find((x) => x.type === type) ?? (type === 'course' ? LEGACY : TYPES[1]);
 
 /** Types whose values are typed in (not calculated or automatic). */
 export const EDITABLE = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'files', 'relation', 'tags', 'area']);

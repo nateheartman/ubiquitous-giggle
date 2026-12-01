@@ -22,6 +22,8 @@
   import FilterPanel from './FilterPanel.svelte';
   import SortPanel from './SortPanel.svelte';
   import ViewSettings from './ViewSettings.svelte';
+  import AreaChip, { openAreaMenu } from '../ui/AreaChip.svelte';
+  import { builtins } from '../builtins.svelte';
   import { databases, VIEW_NAMES } from '../databases.svelte';
   import { prefs } from '../prefs.svelte';
   import { store } from '../store.svelte';
@@ -69,6 +71,13 @@
   provideViewScope(scope);
 
   const meta = $derived(store.byId.get(id));
+  /** Whether this database can sit in an Area (any but the built-ins), and the one it's in. */
+  const areaable = $derived(builtins.canHaveArea(id));
+  const area = $derived.by(() => {
+    const a = areaable ? builtins.effectiveArea(id) : null;
+    const p = a ? store.byId.get(a) : undefined;
+    return p && !p.deletedAt ? p : undefined;
+  });
   const schema = $derived(databases.schemas[id]);
   const views = $derived(scope.views(id));
   const chosen = $derived(embedded ? viewId : prefs.dbViews[id]);
@@ -328,9 +337,15 @@
       <header class="head" class:has-icon={!!meta.icon}>
         {#if meta.icon}
           <button class="db-icon" onclick={pickIcon} data-tip={t('dbTable.header.changeIcon')}><PageIcon icon={meta.icon} /></button>
-        {:else}
+        {/if}
+        {#if !meta.icon || (areaable && !area)}
           <div class="head-tools">
-            <button class="tool" onclick={() => store.update(id, { icon: randomIcon() }, { immediate: true })}><Icon name="smile" size={16} /> {t('dbTable.header.addIcon')}</button>
+            {#if !meta.icon}
+              <button class="tool" onclick={() => store.update(id, { icon: randomIcon() }, { immediate: true })}><Icon name="smile" size={16} /> {t('dbTable.header.addIcon')}</button>
+            {/if}
+            {#if areaable && !area}
+              <button class="tool" onclick={(e) => openAreaMenu(e.currentTarget, id)}><Icon name="layers" size={16} /> {t('pages.head.addArea')}</button>
+            {/if}
           </div>
         {/if}
         <!-- svelte-ignore a11y_missing_content -->
@@ -356,6 +371,7 @@
           oninput={() => databases.setDescription(id, descEl?.textContent ?? '')}
           onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), descEl?.blur())}
         ></p>
+        {#if area}<div class="db-area"><AreaChip pageId={id} /></div>{/if}
       </header>
     {/if}
 
@@ -571,7 +587,15 @@
   .db-icon:hover {
     background: var(--fill);
   }
+  .head.has-icon .head-tools {
+    top: 12px;
+  }
+  .db-area {
+    margin: -8px 0 16px;
+  }
   .head-tools {
+    display: flex;
+    gap: 2px;
     position: absolute;
     top: 32px;
     left: calc(var(--page-pad) - 8px);

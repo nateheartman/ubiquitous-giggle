@@ -48,13 +48,18 @@
     friends: { label: t('common.views.friends'), icon: 'users' },
     galaxy: { label: t('common.views.galaxy'), icon: 'galaxy' },
   };
+  /** The showing Area's name ('' once it's gone or in the trash). */
+  function areaTitle(): string {
+    const area = store.areaId ? store.byId.get(store.areaId) : undefined;
+    return area && !area.deletedAt ? area.title : '';
+  }
   const viewCrumb = $derived(
     store.view === 'tag'
       ? { label: `#${store.tag ?? ''}`, icon: 'tag' }
       : store.view === 'course'
         ? { label: planner.courseById.get(store.courseId ?? '')?.name || t('common.course'), icon: 'book' }
         : store.view === 'area'
-          ? { label: (store.areaId && store.byId.get(store.areaId)?.title) || t('common.area'), icon: 'layers' }
+          ? { label: areaTitle() || t('common.area'), icon: 'layers' }
           : VIEW_CRUMBS[store.view],
   );
   const crumbs = $derived.by(() => {

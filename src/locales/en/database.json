@@ -49,7 +49,9 @@
     "edited": "Last edited",
     "@edited": "property type: when the row last changed. Also the name a new property of this type gets, written into the database",
     "area": "Area",
-    "@area": "property type whose value is the Area a row sits in (an Area is an ongoing part of work, like Marketing); one word"
+    "@area": "property type whose value is the Area a row sits in (an Area is an ongoing part of work, like Marketing); one word",
+    "legacy": "Legacy",
+    "@legacy": "label of a retired property type (a school course) that old databases may still have; it shows no values; one word"
   },
   "typeHints": {
     "title": "The row’s name",

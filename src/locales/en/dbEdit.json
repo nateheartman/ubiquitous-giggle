@@ -66,7 +66,9 @@
     "insertRight": "Insert right",
     "@insertRight": "menu command: add a new property (a column) just after this one",
     "duplicate": "Duplicate property",
-    "delete": "Delete property"
+    "delete": "Delete property",
+    "legacyNote": "“{name}” is a retired course property and shows no values. Change its type or delete it.",
+    "@legacyNote": "note at the top of a retired property's menu (a school course property from before); {name} is the property's name"
   },
   "choices": {
     "heading": "Choices",

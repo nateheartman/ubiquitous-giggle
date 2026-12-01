@@ -238,6 +238,8 @@ export type PropertyType =
   | 'edited'
   | 'tags'
   | 'area'
+  /** Retired (a school course): old databases may still have one; it shows empty and can only be retyped or deleted. */
+  | 'course'
   | 'id'
   | 'button';
 

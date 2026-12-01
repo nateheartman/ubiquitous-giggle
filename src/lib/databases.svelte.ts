@@ -81,7 +81,7 @@ export interface UndoLabel {
 type Key = TextKey;
 
 /** The undo toasts for turning a property into each type (any but title). */
-const CHANGE_TYPE: Record<Exclude<PropertyType, 'title'>, { undone: Key; redone: Key }> = {
+const CHANGE_TYPE: Record<Exclude<PropertyType, 'title' | 'course'>, { undone: Key; redone: Key }> = {
   text: { undone: 'database.history.changeType.text.undone', redone: 'database.history.changeType.text.redone' },
   number: { undone: 'database.history.changeType.number.undone', redone: 'database.history.changeType.number.redone' },
   select: { undone: 'database.history.changeType.select.undone', redone: 'database.history.changeType.select.redone' },
@@ -537,6 +537,9 @@ class Databases {
       case 'select':
       case 'status':
         return typeof c === 'string' && option(p, c) ? c : null;
+      case 'course':
+        // Retired: whatever it holds isn't shown.
+        return null;
       case 'area':
         // Not a cell: the page's own Area, else (a task or note) its project's.
         return page ? builtins.effectiveArea(row.id) : null;
@@ -1057,7 +1060,9 @@ class Databases {
     let all = changes;
     let was = before;
     if (run) {
-      const extra = automate.handle(changes.map((c, i) => ({ kind: 'changed' as const, row: c.row, prop: c.prop, before: before[i].value, after: c.value })));
+      // An Area is the one a row ends up in: clearing its own while it still takes its project's isn't "emptied".
+      const seen = (c: CellSet, v: CellValue) => (c.prop.type === 'area' ? (typeof v === 'string' && v) || builtins.projectArea(c.row.id) : v);
+      const extra = automate.handle(changes.map((c, i) => ({ kind: 'changed' as const, row: c.row, prop: c.prop, before: seen(c, before[i].value), after: seen(c, c.value) })));
       if (extra.length) {
         const extraBefore = extra.map((c) => ({ row: c.row, prop: c.prop, value: this.raw(c.row, c.prop) }));
         for (const c of extra) this.#write(c.row, c.prop, c.value, true);
@@ -1838,7 +1843,7 @@ class Databases {
    */
   async changeType(dbId: string, propId: string, type: PropertyType) {
     const p = this.prop(dbId, propId);
-    if (!p || p.type === type || p.type === 'title' || type === 'title') return;
+    if (!p || p.type === type || p.type === 'title' || type === 'title' || type === 'course') return;
     const rows = this.rowsOf(dbId);
     const texts = new Map(rows.map((r) => [r.id, this.text(r, p)]));
     const before = $state.snapshot(p) as Property;

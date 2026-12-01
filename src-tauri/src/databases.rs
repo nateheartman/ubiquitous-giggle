@@ -44,6 +44,8 @@ const PROPERTY_TYPES: &[&str] = &[
     "edited",
     "tags",
     "area",
+    // Retired with school mode: kept so databases made before still save and sync.
+    "course",
     "id",
     "button",
 ];
