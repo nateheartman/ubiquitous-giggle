@@ -240,3 +240,43 @@ test('a retired course property loads empty, marked Legacy, and can be retyped o
     await expect(page.locator('.head .th', { hasText: 'Seminar' })).toHaveCount(0);
   });
 });
+
+test('a project in an archived Area shows “archived”, until the Area is restored', async ({ page }) => {
+  await open(page);
+  await setUp(page);
+  await openDatabase(page, 'Areas');
+  await rowOf(page, 'Marketing').hover();
+  await rowOf(page, 'Marketing').locator('.pick').click();
+  await page.locator('.bulk').getByRole('button', { name: 'Archive' }).click();
+  await expect(rowOf(page, 'Marketing')).toHaveCount(0);
+
+  await test.step('its cell and chip say so, and its menu shows it ticked', async () => {
+    await openDatabase(page, 'Projects');
+    const cell = await cellOf(page, 'Launch', 'Area');
+    await expect(cell).toContainText('Marketing · archived');
+    await cell.click();
+    const current = page.locator('.db-pop .pop-item', { hasText: 'Marketing · archived' });
+    await expect(current).toBeDisabled();
+    await expect(page.locator('.db-pop .pop-item', { hasText: 'No area' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await openRow(page, 'Launch');
+    await expect(chip(page)).toHaveText('Marketing · archived');
+    await expect(chip(page)).toHaveAttribute('data-tip', 'Area: archived');
+    await chip(page).click();
+    const item = page.getByRole('menuitem', { name: 'Marketing · archived' });
+    await expect(item).toBeDisabled();
+    await expect(page.getByRole('menuitem', { name: 'No area' })).toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+
+  await test.step('restoring the Area takes the marker off', async () => {
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('Archives');
+    await page.locator('.hit', { hasText: 'Archives' }).first().click();
+    await page.getByTestId('archives-view').locator('.a-item', { hasText: 'Marketing' }).getByRole('button', { name: 'Restore' }).click();
+    await openDatabase(page, 'Projects');
+    await openRow(page, 'Launch');
+    await expect(chip(page)).toHaveText('Marketing');
+  });
+});

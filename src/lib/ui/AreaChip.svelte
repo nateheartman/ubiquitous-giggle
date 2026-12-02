@@ -10,8 +10,13 @@
     const shown = builtins.effectiveArea(pageId);
     const name = shown ? store.byId.get(shown)?.title || t('common.untitled') : '';
     const areas = builtins.liveAreas();
+    // An archived Area isn't offered, but the page's own still shows, ticked, so it can be seen and taken off.
+    const gone = own && !areas.some((a) => a.id === own) ? store.byId.get(own) : undefined;
     const items: MenuItem[] = [
       ...(shown ? [{ label: t('pages.area.open', { name }), icon: 'layers', action: () => store.openArea(shown) }, { separator: true } as const] : []),
+      ...(gone && !gone.deletedAt
+        ? [{ label: t('pages.area.archivedName', { name: gone.title || t('common.untitled') }), dot: builtins.areaColor(gone.id), checked: true, disabled: true, action: () => {} }]
+        : []),
       ...areas.map((a) => ({
         label: a.title || t('common.untitled'),
         dot: builtins.areaColor(a.id),
@@ -42,19 +47,21 @@
   const areaId = $derived(builtins.effectiveArea(pageId));
   const area = $derived(areaId ? store.byId.get(areaId) : undefined);
   const from = $derived(area ? builtins.areaSource(pageId) : null);
+  const archived = $derived(!!area && builtins.isArchived(area.id));
+  const name = $derived(area?.title || t('common.untitled'));
 </script>
 
 {#if area && !area.deletedAt}
   <button
     class="area-chip round"
     class:inherited={!!from}
-    style:--c={builtins.areaColor(area.id)}
+    style:--c={archived ? 'var(--text-3)' : builtins.areaColor(area.id)}
     data-testid="area-chip"
-    data-tip={from ? t('database.areaFromProject', { name: databases.title(from) }) : t('pages.area.change')}
-    aria-label={t('pages.area.label', { name: area.title || t('common.untitled') })}
+    data-tip={archived ? t('pages.area.archived') : from ? t('database.areaFromProject', { name: databases.title(from) }) : t('pages.area.change')}
+    aria-label={t('pages.area.label', { name: archived ? t('pages.area.archivedName', { name }) : name })}
     onclick={(e) => openAreaMenu(e.currentTarget, pageId)}
   >
-    <span class="dot" style:--dot="var(--c)"></span>{area.title || t('common.untitled')}
+    <span class="dot" style:--dot="var(--c)"></span>{archived ? t('pages.area.archivedName', { name }) : name}
   </button>
 {/if}
 

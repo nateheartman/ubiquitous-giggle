@@ -174,6 +174,15 @@
 {:else if prop.type === 'area'}
   <Popover {anchor} {width} onclose={() => onclose(null)} label={prop.name}>
     {@const own = databases.raw(row, prop)}
+    {@const gone = typeof own === 'string' && builtins.isArchived(own) ? store.byId.get(own) : undefined}
+    {#if gone && !gone.deletedAt}
+      <!-- The row's archived Area: shown ticked, not offered; "No area" takes it off. -->
+      <button class="pop-item" disabled data-tip={t('pages.area.archived')}>
+        <span class="dot" style:--dot={builtins.areaColor(gone.id)}></span>
+        <span class="grow">{t('pages.area.archivedName', { name: gone.title || t('common.untitled') })}</span>
+        <Icon name="check" size={14} stroke={2.4} />
+      </button>
+    {/if}
     {#each builtins.liveAreas() as a (a.id)}
       <button
         class="pop-item"

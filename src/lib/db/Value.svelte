@@ -109,11 +109,13 @@
   {@const area = v ? store.byId.get(v as string) : undefined}
   {@const from = area ? builtins.areaSource(row.id) : null}
   {#if area && !area.deletedAt}
+    {@const archived = builtins.isArchived(area.id)}
+    {@const name = area.title || t('common.untitled')}
     <span
       class="pill"
       class:inherited={!!from}
-      style:--pill={builtins.areaColor(area.id)}
-      data-tip={from ? t('database.areaFromProject', { name: databases.title(from) }) : undefined}><span>{area.title || t('common.untitled')}</span></span
+      style:--pill={archived ? 'var(--text-3)' : builtins.areaColor(area.id)}
+      data-tip={archived ? t('pages.area.archived') : from ? t('database.areaFromProject', { name: databases.title(from) }) : undefined}><span>{archived ? t('pages.area.archivedName', { name }) : name}</span></span
     >
   {/if}
 {:else if prop.type === 'tags'}
