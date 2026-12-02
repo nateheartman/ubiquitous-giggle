@@ -599,12 +599,15 @@ const WELCOME_HTML: &str = r#"<p>ThoughtNotes is a quiet place to write. Everyth
 <div data-callout="" data-icon="icon:lightbulb:yellow"><p>Pages can be nested as deep as you like. Drag pages in the sidebar to reorder them or drop one onto another to nest it.</p></div>
 <h2>Plan your work</h2>
 <ul>
-<li><p><strong>Home</strong> (<code>Ctrl+1</code>) shows your day: classes, what's due and open to-dos from every page.</p></li>
-<li><p><strong>Quick Capture</strong> (<code>Ctrl+Shift+Space</code>) saves a thought from anywhere, even with the app in the background.</p></li>
-<li><p><strong>Assignments</strong> (<code>Ctrl+2</code>) keep track of due dates by course. Give one a notes page and it links back.</p></li>
+<li><p><strong>Home</strong> (<code>Ctrl+1</code>) shows your day: events, tasks due soon and open to-dos from every page.</p></li>
+<li><p><strong>Quick Capture</strong> (<code>Ctrl+Shift+Space</code>) saves a thought or a task from anywhere, even with the app in the background.</p></li>
+<li><p><strong>Tasks</strong> (<code>Ctrl+2</code>, or Tasks in the sidebar) lists everything you have to do, by due date or on a board.</p></li>
+<li><p><strong>Projects</strong> gather the tasks and notes for one piece of work, and <strong>Areas</strong> the projects and pages for an ongoing part of your life. <strong>Resources</strong> holds your other pages and databases.</p></li>
+<li><p><strong>Archives</strong> keeps what's finished out of sight until you restore it. Nothing is deleted.</p></li>
 <li><p><strong>Calendar</strong> (<code>Ctrl+3</code>) shows events and everything that's due. Drag to reschedule.</p></li>
 <li><p><strong>Files</strong> (<code>Ctrl+4</code>) holds every file you attach, drop into a page or import.</p></li>
-<li><p>Type <code>@</code> to link a page, assignment, event or file, or <code>/assignment</code>, <code>/event</code> and <code>/file</code> to add one right here.</p></li>
+<li><p>Put a linked view of any database on a page (<code>/linked database</code>) to build a dashboard of just what you need.</p></li>
+<li><p>Type <code>@</code> to link a page, task, event or file, or <code>/task</code>, <code>/event</code> and <code>/file</code> to add one right here.</p></li>
 </ul>
 <p></p>"#;
 
@@ -1715,6 +1718,16 @@ mod tests {
         drop(db);
         let db = Db::open(&dir).unwrap();
         assert_eq!(children(&db, None).len(), 1, "reopening must not seed again");
+    }
+
+    #[test]
+    fn welcome_page_tours_tasks_projects_and_areas() {
+        for word in ["<strong>Tasks</strong> (<code>Ctrl+2</code>", "<strong>Projects</strong>", "<strong>Areas</strong>", "<strong>Resources</strong>", "<strong>Archives</strong>", "Quick Capture", "linked view", "<code>/task</code>"] {
+            assert!(WELCOME_HTML.contains(word), "mentions {word}");
+        }
+        for word in ["Assignments", "/assignment", "course", "classes"] {
+            assert!(!WELCOME_HTML.contains(word), "no longer mentions {word}");
+        }
     }
 
     #[test]
