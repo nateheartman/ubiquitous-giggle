@@ -72,6 +72,7 @@
   );
 
   /** Progress, as the Projects table shows it: its "progress" rollup of the tasks it links to. */
+  // The rollup counts every live linked task, archived ones included, so it matches the Projects table (ruling R20).
   const progress = $derived.by(() => {
     const tasksProp = prop(P.projects.tasks);
     const progressProp = prop(P.projects.progress);

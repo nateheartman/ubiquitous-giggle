@@ -504,7 +504,9 @@
         <button
           class="clear"
           onclick={() => {
-            scope.updateView(id, view.id, { filter: toTree(), sorts: [] });
+            // While a pin stands in for the view's filters, they aren't shown, so they aren't cleared either.
+            if (!pinned) scope.updateView(id, view.id, { filter: toTree(), sorts: [] });
+            else if (sorts.length) scope.updateView(id, view.id, { sorts: [] });
             search = '';
             searching = false;
           }}>{t('dbTable.clearFilters')}</button

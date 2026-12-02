@@ -70,7 +70,7 @@
     role="button"
     tabindex="0"
     onclick={() => store.open(rowId)}
-    onkeydown={(e) => e.key === 'Enter' && store.open(rowId)}
+    onkeydown={(e) => e.key === 'Enter' && e.target === e.currentTarget && store.open(rowId)}
     oncontextmenu={menu}
   >
     <StatusCheck {done} label={done ? t('planner.markNotDone') : t('planner.markDone')} ontoggle={() => builtins.setStatusGroup(rowId, done ? 'todo' : 'done')} />

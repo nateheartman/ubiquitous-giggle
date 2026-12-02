@@ -124,8 +124,9 @@ class UI {
   focusTitle = $state<string | null>(null);
   /**
    * A filter a database opens with (a project's "Open as table"): its page
-   * shows only the rows that pass it, on top of the view's own filters, until
-   * it's cleared or the page is left. Never saved in a view.
+   * shows only the rows that pass it, in place of the view's own filters
+   * (which are set aside, not changed), until it's cleared or the page is
+   * left. Never saved in a view.
    */
   dbScope = $state<{ dbId: string; rule: FilterRule; label: string } | null>(null);
   #toastId = 0;
