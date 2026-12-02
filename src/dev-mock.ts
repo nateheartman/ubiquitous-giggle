@@ -200,8 +200,6 @@ for (const x of planner.events) {
   x.sourceUid ??= null;
   delete (x as any).courseId;
 }
-// The school planner is gone (schema v16), and so is what an older preview kept of it.
-for (const k of ['courses', 'projects', 'assignments']) delete (planner as any)[k];
 const persistPlanner = () => localStorage.setItem(PLANNER_KEY, JSON.stringify(planner));
 
 function newEvent(startDate: string): CalEvent {

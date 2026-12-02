@@ -57,7 +57,7 @@ Set `THOUGHTDESK_DATA_DIR` to use a different folder, e.g. a portable copy on a 
 src/                     TypeScript + Svelte UI
   App.svelte             shell, global shortcuts, window show/close handling
   lib/store.svelte.ts    page tree state, navigation history (pages and views), debounced saving
-  lib/planner.svelte.ts  courses, assignments and events
+  lib/events.svelte.ts   calendar events; lib/builtins.svelte.ts the built-in Areas, Projects, Tasks and Notes
   lib/library.svelte.ts  the file library
   lib/tags.svelte.ts     tags; lib/todos.svelte.ts to-dos rolled up from pages; lib/capture.ts Quick Capture
   lib/databases.svelte.ts databases: rows, values, saving, undo, import and export
@@ -69,15 +69,15 @@ src/                     TypeScript + Svelte UI
   lib/db/                database views (table, board, gallery, list, calendar, chart, timeline, form), pickers, formula
                          language, query engine (filters, sorts, groups), templates, CSV, order keys
   lib/editor/            TipTap editor: slash menu, @-links, block handle, callouts, file blocks…
-  lib/views/             Home, Assignments, Calendar (month and week), Files and tag pages
-  lib/sheets/            assignment and event editors, file preview
+  lib/views/             Home, Calendar (month and week), Projects, Areas, Archives, Files and tag pages
+  lib/sheets/            event editor, Quick Capture, file preview
   lib/components/        sidebar, title bar, search, settings, trash, menus
   lib/ui/                shared controls: segmented control, switch, swatches, rows…
   dev-mock.ts            fake backend for `npm run dev` (dev only, not bundled)
 tests/e2e/               interface tests (Playwright), run against `npm run dev`
 src-tauri/src/
   db.rs                  SQLite schema and migrations, page tree, trash, FTS search (+ tests)
-  planner.rs             courses, assignments, events (+ tests)
+  planner.rs             calendar events (+ tests)
   library.rs             file library: import, rename, usage (+ tests)
   organize.rs            tags, backlinks, to-dos rolled up from pages (+ tests)
   commands.rs            Tauri commands

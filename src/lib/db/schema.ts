@@ -65,8 +65,6 @@ export const typeInfo = (type: PropertyType): TypeInfo => TYPES.find((x) => x.ty
 export const EDITABLE = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'files', 'relation', 'tags', 'area']);
 /** Types with a list of options. */
 export const HAS_OPTIONS = new Set<PropertyType>(['select', 'multiSelect', 'status']);
-/** Types whose values live on the row's page rather than in its cells. */
-export const ON_PAGE = new Set<PropertyType>(['title', 'tags', 'area', 'created', 'edited', 'id']);
 
 /** A short random id for properties, views and options. */
 export function shortId(): string {
