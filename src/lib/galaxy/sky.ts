@@ -5,6 +5,7 @@
  * back to the view with nothing changed is instant.
  */
 import { api } from '../api';
+import { builtins } from '../builtins.svelte';
 import { store } from '../store.svelte';
 import type { PageMeta } from '../types';
 import { layoutGalaxy, type GalaxyInput, type GalaxyLayout } from './layout';
@@ -44,7 +45,7 @@ export function starOf(id: string): string | undefined {
 
 /** Live pages and databases, without database rows, siblings in sidebar order. */
 export function starPages(): PageMeta[] {
-  return store.all.filter((p) => !p.deletedAt && !store.isRow(p)).sort((a, b) => a.position - b.position);
+  return store.all.filter((p) => !p.deletedAt && !store.isRow(p) && !builtins.isArchived(p.id)).sort((a, b) => a.position - b.position);
 }
 
 /** Changes when stars come, go or move: worth reading the sky again for. */

@@ -52,19 +52,19 @@
   const due = $derived(dueWeek.slice(0, 6));
   const overdue = $derived(dueWeek.filter((d) => d.date < clock.today || (d.date === clock.today && d.time !== null && d.time < clock.time)).length);
 
-  /** To-dos grouped by the page they're written in. */
+  /** To-dos grouped by the page they're written in (not in the trash or archived). */
   const todoGroups = $derived.by(() => {
     const groups = new Map<string, Todo[]>();
     for (const todo of todos.items) {
       const page = store.byId.get(todo.pageId);
-      if (!page || page.deletedAt) continue;
+      if (!page || page.deletedAt || builtins.isArchived(page.id)) continue;
       let list = groups.get(todo.pageId);
       if (!list) groups.set(todo.pageId, (list = []));
       list.push(todo);
     }
     return [...groups].map(([pageId, items]) => ({ page: store.byId.get(pageId)!, items }));
   });
-  const openTodos = $derived(todos.items.length - Object.values(todos.done).filter(Boolean).length);
+  const openTodos = $derived(todoGroups.reduce((n, g) => n + g.items.filter((x) => !todos.isDone(x)).length, 0));
   // Thousands of to-dos render as you scroll down to them.
   const lazyTodos = new Progressive(40);
   const shownTodos = $derived(takeGrouped(todoGroups, (g) => g.items, lazyTodos.limit));
@@ -74,7 +74,7 @@
   const recentPages = $derived.by(() => {
     const top: PageMeta[] = [];
     for (const p of store.all) {
-      if (p.deletedAt || (top.length === 6 && p.updatedAt <= top[5].updatedAt) || store.isRow(p)) continue;
+      if (p.deletedAt || (top.length === 6 && p.updatedAt <= top[5].updatedAt) || store.isRow(p) || builtins.isArchived(p.id)) continue;
       top.push(p);
       top.sort((a, b) => b.updatedAt - a.updatedAt);
       if (top.length > 6) top.pop();

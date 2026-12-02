@@ -1,6 +1,7 @@
 /** Tags on pages, events and files. */
 
 import { api } from './api';
+import { builtins } from './builtins.svelte';
 import { colorVar } from './colors';
 import { library } from './library.svelte';
 import { events } from './events.svelte';
@@ -95,7 +96,7 @@ class Tags {
 
   itemsWith(name: string): Tagged {
     return {
-      pages: store.all.filter((p) => !p.deletedAt && p.tags.includes(name)),
+      pages: store.all.filter((p) => !p.deletedAt && p.tags.includes(name) && !builtins.isArchived(p.id)),
       events: events.live.filter((e) => e.tags.includes(name)),
       files: library.live.filter((f) => f.tags.includes(name)),
     };

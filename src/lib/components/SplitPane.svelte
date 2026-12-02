@@ -14,6 +14,7 @@
   import PageView from './PageView.svelte';
   import DatabaseView from '../db/DatabaseView.svelte';
   import { api } from '../api';
+  import { builtins } from '../builtins.svelte';
   import { databases } from '../databases.svelte';
   import { split } from '../split.svelte';
   import { store } from '../store.svelte';
@@ -72,7 +73,7 @@
     const untitled = searchText('common.untitled');
     const out: PageMeta[] = [];
     for (const p of store.all) {
-      if (p.deletedAt || store.isRow(p) || (store.view === 'page' && p.id === store.currentId)) continue;
+      if (p.deletedAt || store.isRow(p) || (store.view === 'page' && p.id === store.currentId) || builtins.isArchived(p.id)) continue;
       if (q && !(p.title || untitled).toLowerCase().includes(q)) continue;
       out.push(p);
     }

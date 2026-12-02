@@ -236,3 +236,32 @@ test('the built-in databases have no Archive item; a database of your own does',
   await page.getByRole('menuitem', { name: 'Archive' }).click();
   await expect(page.locator('.sidebar .db-row', { hasText: 'Reading list' })).toHaveCount(0);
 });
+
+test('an archived page leaves Home’s to-dos and Recent pages, and its tag’s pages', async ({ page }) => {
+  await open(page);
+  const section = (name: string) => page.locator('section', { has: page.locator('.group-title', { hasText: name }) });
+  const tagPages = page.locator('.view', { has: page.locator('h1.tag-title') });
+  // An edit puts it at the top of Recent pages.
+  await tree(page, 'Study plan').first().click();
+  await title(page).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' 2');
+  await expect(title(page)).toHaveText('Study plan 2');
+
+  await page.keyboard.press('Control+1');
+  await expect(section('To-dos').locator('.todo-page', { hasText: 'Study plan' })).toHaveCount(1);
+  await expect(section('To-dos')).toContainText('Redo practice exam');
+  await expect(section('Recent pages').locator('.link-row', { hasText: 'Study plan' })).toHaveCount(1);
+  await page.locator('.sidebar .nav-main', { hasText: '#exam' }).click();
+  await expect(tagPages).toContainText('Study plan');
+
+  await archiveInTree(page, 'Study plan');
+
+  await page.keyboard.press('Control+1');
+  await expect(section('To-dos')).not.toContainText('Redo practice exam');
+  await expect(section('To-dos').locator('.todo-page', { hasText: 'Study plan' })).toHaveCount(0);
+  await expect(section('Recent pages').locator('.link-row', { hasText: 'Study plan' })).toHaveCount(0);
+  await page.locator('.sidebar .nav-main', { hasText: '#exam' }).click();
+  await expect(tagPages.locator('h1.tag-title')).toBeVisible();
+  await expect(tagPages).not.toContainText('Study plan');
+});
