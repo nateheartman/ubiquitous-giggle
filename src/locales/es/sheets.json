@@ -118,7 +118,7 @@
     "updateTip": "Ya se importó antes; se actualizará",
     "importAs": "Importar como",
     "asEvent": "Evento",
-    "asAssignment": "Tarea",
+    "asTask": "Tarea",
     "selected": {
       "one": "{count} de {total} seleccionado",
       "other": "{count} de {total} seleccionados"

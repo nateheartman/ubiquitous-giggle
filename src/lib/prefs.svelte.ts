@@ -68,8 +68,8 @@ interface Stored {
   studyReverse: boolean;
   /** System-wide Quick Capture shortcut (Ctrl+Shift+Space). */
   globalCapture: boolean;
-  /** The page captured notes and to-dos go to. */
-  inboxId: string | null;
+  /** The page the Home item opens (null: the built-in Home). */
+  homePage: string | null;
   /** The "Get set up" card on Home was closed. */
   setupHidden: boolean;
   /** The Galaxy was turned on. It asks first: it's new, and it costs memory while open. */
@@ -141,7 +141,7 @@ const defaults: Stored = {
   studyShuffle: false,
   studyReverse: false,
   globalCapture: true,
-  inboxId: null,
+  homePage: null,
   setupHidden: false,
   galaxyOn: false,
   goalHidden: '',
@@ -234,7 +234,7 @@ class Prefs {
   studyShuffle = $state(this.#initial.studyShuffle);
   studyReverse = $state(this.#initial.studyReverse);
   globalCapture = $state(this.#initial.globalCapture);
-  inboxId = $state<string | null>(this.#initial.inboxId);
+  homePage = $state<string | null>(this.#initial.homePage);
   setupHidden = $state(this.#initial.setupHidden);
   galaxyOn = $state(this.#initial.galaxyOn);
   goalHidden = $state(this.#initial.goalHidden);
@@ -281,7 +281,7 @@ class Prefs {
       studyShuffle: this.studyShuffle,
       studyReverse: this.studyReverse,
       globalCapture: this.globalCapture,
-      inboxId: this.inboxId,
+      homePage: this.homePage,
       setupHidden: this.setupHidden,
       galaxyOn: this.galaxyOn,
       goalHidden: this.goalHidden,

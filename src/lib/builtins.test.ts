@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archiveRoot, archivedBy, effectiveAreaOf, firstInStage, type ArchiveDeps, type PageLike, type Role } from './builtin-rules';
+import { archiveRoot, archivedBy, dueOf, effectiveAreaOf, firstInStage, type ArchiveDeps, type PageLike, type Role } from './builtin-rules';
 
 /** A small workspace: pages by id, rows by database, and each row's projects. */
 function workspace(pages: Record<string, Partial<PageLike>>, rows: Record<string, string> = {}, projects: Record<string, string[]> = {}): ArchiveDeps {
@@ -146,5 +146,19 @@ describe('firstInStage', () => {
 
   it('nothing when no option is in the stage', () => {
     expect(firstInStage(opts.slice(0, 2), 'done')).toBeUndefined();
+  });
+});
+
+describe('dueOf', () => {
+  it('a date, with or without a time', () => {
+    expect(dueOf({ start: '2026-12-03' })).toEqual({ date: '2026-12-03', time: null });
+    expect(dueOf({ start: '2026-12-03T09:30', end: '2026-12-04' })).toEqual({ date: '2026-12-03', time: '09:30' });
+  });
+
+  it('nothing for an empty cell or anything else', () => {
+    expect(dueOf(null)).toBeNull();
+    expect(dueOf(undefined)).toBeNull();
+    expect(dueOf({ start: '' })).toBeNull();
+    expect(dueOf('soon')).toBeNull();
   });
 });

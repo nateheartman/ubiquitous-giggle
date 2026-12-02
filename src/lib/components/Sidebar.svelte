@@ -24,6 +24,7 @@
   import { Progressive, sliceKeeping } from '../progressive.svelte';
   import { ui } from '../ui.svelte';
   import { t } from '../i18n';
+  import { homePage } from '../home-page';
   import { fmt } from '../i18n/format';
 
   const MIN = 208;
@@ -115,10 +116,17 @@
   /** A count at the end of a row: the locale's digits, no thousands separator (there's little room). */
   const badge = (n: number) => fmt.number(n, { useGrouping: false });
 
-  const navActive = (n: NavItem) => (n.view ? store.view === n.view : store.view === 'page' && store.currentId === n.page);
+  /** The page an item opens: Tasks' database, or the page set as Home (Settings). */
+  const pageOf = (n: NavItem) => (n.key === 'home' ? homePage() : null) ?? n.page;
+
+  const navActive = (n: NavItem) => {
+    const page = pageOf(n);
+    return page ? store.view === 'page' && store.currentId === page : store.view === n.view;
+  };
 
   function goNav(n: NavItem, e: MouseEvent, background = e.ctrlKey || e.metaKey) {
-    if (n.page) background ? tabs.openPage(n.page, { focus: false }) : store.open(n.page);
+    const page = pageOf(n);
+    if (page) background ? tabs.openPage(page, { focus: false }) : store.open(page);
     else if (n.view) background ? tabs.open({ view: n.view, id: null }, { focus: false }) : store.go(n.view);
   }
 

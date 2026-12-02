@@ -18,15 +18,16 @@ test('Home, capture, tags and backlinks', async ({ page }) => {
     await expect(page.locator('.prose li[data-checked="true"]', { hasText: 'Redo practice exam' })).toBeVisible();
   });
 
-  await test.step('capturing a to-do creates Inbox', async () => {
+  await test.step('capturing a to-do adds it to Tasks', async () => {
     await page.keyboard.press('Control+1');
     await page.fill('.capture-card textarea', 'Email the TA about lab');
     await page.keyboard.press('Enter');
-    await expect(page.locator('.sidebar .row', { hasText: 'Inbox' })).toBeVisible();
-    await expect(page.locator('.todo-text', { hasText: 'Email the TA about lab' })).toBeVisible();
+    await expect(page.locator('.toast', { hasText: 'Added to Tasks' })).toBeVisible();
+    await page.keyboard.press('Control+2');
+    await expect(page.locator('.tr', { hasText: 'Email the TA about lab' })).toBeVisible();
   });
 
-  await test.step('Ctrl+Shift+Space captures a note under Inbox', async () => {
+  await test.step('Ctrl+Shift+Space captures a note into Notes', async () => {
     await page.keyboard.press('Control+Shift+Space');
     await expect(page.locator('.modal', { hasText: 'Quick Capture' })).toBeVisible();
     await page.click('.modal [role=radio] >> text=Note');
@@ -35,19 +36,18 @@ test('Home, capture, tags and backlinks', async ({ page }) => {
     await page.keyboard.type('Compare two cell models');
     await page.click('.modal-foot >> text=Save');
     await expect(page.locator('.modal', { hasText: 'Quick Capture' })).toHaveCount(0);
-    await page.click('.sidebar .row >> text=Inbox');
-    await expect(page.locator('.sidebar .row', { hasText: 'Thesis idea' })).toBeVisible();
+    await page.locator('.sidebar .db-row', { hasText: 'Notes' }).click();
+    await expect(page.locator('.tr', { hasText: 'Thesis idea' })).toBeVisible();
   });
 
-  await test.step('capturing an assignment with a date', async () => {
+  await test.step('capturing a to-do with a due date', async () => {
     await page.keyboard.press('Control+1');
-    await page.click('.capture-card [role=radio] >> text=Assignment');
     await page.fill('.capture-card input[type=date]', '2026-10-20');
     await page.fill('.capture-card textarea', 'Reading response');
     await page.keyboard.press('Enter');
     await wait(300);
     await page.keyboard.press('Control+2');
-    await expect(page.locator('.a-row', { hasText: 'Reading response' })).toBeVisible();
+    await expect(page.locator('.tr', { hasText: 'Reading response' })).toContainText('Oct 20');
   });
 
   await test.step('tagging a page and opening the tag view', async () => {

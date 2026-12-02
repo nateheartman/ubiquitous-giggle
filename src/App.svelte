@@ -79,6 +79,7 @@
   import DatabaseView from './lib/db/DatabaseView.svelte';
   import FormulaEditor from './lib/db/FormulaEditor.svelte';
   import NewDatabaseSheet from './lib/db/NewDatabaseSheet.svelte';
+  import { goHome } from './lib/home-page';
 
   const win = getCurrentWindow();
   const webviewWin = getCurrentWebviewWindow();
@@ -135,7 +136,7 @@
     closeTab: () => (isMac && tabs.list.length < 2 ? void hideMainWindow(flushAll) : tabs.close(tabs.activeId)),
     nextTab: () => tabs.step(1),
     prevTab: () => tabs.step(-1),
-    goHome: () => store.go('home'),
+    goHome,
     // ⌘2 opens Tasks, which took Assignments' place.
     goAssignments: () => store.open(ROLE_IDS.tasks),
     goCalendar: () => store.go('calendar'),

@@ -139,3 +139,10 @@ export function effectiveAreaOf(
 export function firstInStage(opts: SelectOption[], stage: 'todo' | 'doing' | 'done'): SelectOption | undefined {
   return opts.find((o) => (o.group ?? 'todo') === stage);
 }
+
+/** A date cell's day ("2026-12-03") and time ("09:30", or null), or null when it holds none. */
+export function dueOf(v: CellValue | undefined): { date: string; time: string | null } | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v) || typeof v.start !== 'string' || !v.start) return null;
+  const [date, time] = v.start.split('T');
+  return { date, time: time ? time.slice(0, 5) : null };
+}

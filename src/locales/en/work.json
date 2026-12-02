@@ -120,12 +120,6 @@
   },
   "planner": {
     "newAssignment": "New Task",
-    "capture": {
-      "assignmentAdded": "Task added",
-      "kind": {
-        "assignment": "Task"
-      }
-    },
     "archive": {
       "course": "Archive Area"
     },
@@ -145,12 +139,8 @@
     "sessionNotes": {
       "untitled": "Notes — {date}"
     },
-    "reminders": {
-      "untitledAssignment": "Untitled task"
-    },
     "home": {
-      "freeDayText": "No meetings or events today.",
-      "nothingDueText": "Tasks due in the next 7 days show up here."
+      "freeDayText": "No meetings or events today."
     },
     "assignments": {
       "intro": "Track tasks and deadlines",
@@ -163,15 +153,10 @@
       "emptyStart": "Add tasks with their due dates. They show up in your calendar too."
     },
     "calendar": {
-      "assignmentsDue": {
-        "one": "{count} task due",
-        "other": "{count} tasks due"
-      },
       "importTip": "Your calendar from Google Calendar or Outlook (.ics)",
       "firstRunTitle": "Bring in your calendar",
       "firstRunText": "In Google Calendar or Outlook, export or download the calendar as an .ics file, then import it here. Events, deadlines and repeats come along.",
-      "addClass": "Add an event",
-      "newAssignmentShort": "Task"
+      "addClass": "Add an event"
     }
   },
   "settings": {
@@ -230,9 +215,6 @@
       "sessionNotesSaved": "Saved in the area’s notes",
       "sessionNotesNone": "A dated page for this event",
       "notesPageLinked": "Meeting notes"
-    },
-    "import": {
-      "asAssignment": "Task"
     },
     "courseView": {
       "classesThisWeek": {

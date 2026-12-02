@@ -17,6 +17,15 @@
     "yourName": "Your name",
     "@yourName": "Settings → General: placeholder and accessible name of the field for the person's own name"
   },
+  "home": {
+    "label": "Home page",
+    "@label": "Settings → General: the row that picks what the sidebar's Home item opens",
+    "hint": "What Home opens",
+    "builtIn": "Built-in Home",
+    "@builtIn": "Settings → General: the choice of the app's own Home screen (greeting, today, due soon) rather than a page",
+    "choice": "Home page: {name}",
+    "@choice": "accessible name of the Home page button; {name} is the page chosen, or “Built-in Home”"
+  },
   "account": {
     "title": "Account",
     "@title": "Settings: the pane about the signed-in account, at the top of the list",

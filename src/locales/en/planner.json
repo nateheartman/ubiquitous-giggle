@@ -9,6 +9,8 @@
   "@dueDate": "label and tooltip of the date field for when an assignment is due",
   "newAssignment": "New Assignment",
   "@newAssignment": "button and menu command that opens the sheet for a new assignment",
+  "newTask": "New Task",
+  "@newTask": "menu command in the calendar's day panel that adds a task due that day",
   "newEvent": "New Event",
   "@newEvent": "button and menu command that opens the sheet for a new calendar event",
   "untitledEvent": "New Event",
@@ -69,31 +71,25 @@
     "monthly": "Repeats every month until {date}",
     "@monthly": "sentence at the foot of an event's sheet; {date} is the last date it repeats on (Mar 3)"
   },
-  "inboxTitle": "Inbox",
-  "@inboxTitle": "the title of the page Quick Capture creates for to-dos and notes; written into the person's notes as the page's name",
   "capture": {
-    "addedToInbox": "Added to Inbox",
-    "@addedToInbox": "message after a to-do was captured into the Inbox page",
-    "noteSaved": "Note saved to Inbox",
-    "@noteSaved": "message after a note was captured as a page inside the Inbox page",
-    "assignmentAdded": "Assignment added",
+    "addedToTasks": "Added to Tasks",
+    "@addedToTasks": "message after a to-do was captured as a row of the Tasks database; “Tasks” is that database's name",
+    "noteSaved": "Note saved to Notes",
+    "@noteSaved": "message after a note was captured as a row of the Notes database; the second “Notes” is that database's name",
     "eventAdded": "Event added",
     "kindLabel": "Capture as",
-    "@kindLabel": "label (for screen readers) of the choice of what a capture becomes: to-do, note, assignment or event",
+    "@kindLabel": "label (for screen readers) of the choice of what a capture becomes: to-do, note or event",
     "kind": {
       "todo": "To-do",
-      "@todo": "Quick Capture choice: the text becomes a to-do (a checkbox item)",
+      "@todo": "Quick Capture choice: the text becomes a task in the Tasks database",
       "note": "Note",
-      "@note": "Quick Capture choice: the text becomes a note (a page)",
-      "assignment": "Assignment",
-      "@assignment": "Quick Capture choice: the text becomes a school assignment",
+      "@note": "Quick Capture choice: the text becomes a note in the Notes database",
       "event": "Event",
       "@event": "Quick Capture choice: the text becomes a calendar event"
     },
     "placeholder": {
       "todo": "Something to do…",
       "note": "A thought — the first line becomes the title",
-      "assignment": "What’s due?",
       "event": "What’s happening?"
     },
     "eventDateTip": "Date (today if empty)",
@@ -158,8 +154,6 @@
     "@movedToTrash": "message after an assignment or event was moved to the Trash; {title} is its title"
   },
   "reminders": {
-    "untitledAssignment": "Untitled assignment",
-    "@untitledAssignment": "title of a reminder notification for an assignment that has no title",
     "untitledEvent": "Event",
     "@untitledEvent": "title of a reminder notification for a calendar event that has no title",
     "dueTomorrow": "Due tomorrow",
@@ -238,7 +232,7 @@
     "dueSoon": "Due Soon",
     "@dueSoon": "heading of Home's list of assignments due within a week",
     "nothingDue": "Nothing due this week",
-    "nothingDueText": "Assignments due in the next 7 days show up here.",
+    "nothingDueText": "Tasks due in the next 7 days show up here.",
     "todosTitle": "To-dos",
     "@todosTitle": "heading of Home's list of to-dos (checkbox items written in pages)",
     "openTodos": {
@@ -345,11 +339,11 @@
       "other": "{count} events"
     },
     "@events": "in the summary under the calendar's title; {count} is how many events there are in the month or week shown",
-    "assignmentsDue": {
-      "one": "{count} assignment due",
-      "other": "{count} assignments due"
+    "tasksDue": {
+      "one": "{count} task due",
+      "other": "{count} tasks due"
     },
-    "@assignmentsDue": "in the summary under the calendar's title; {count} is how many open assignments are due in the month or week shown",
+    "@tasksDue": "in the summary under the calendar's title; {count} is how many open tasks are due in the month or week shown",
     "previousMonth": "Previous month",
     "previousWeek": "Previous week",
     "nextMonth": "Next month",
@@ -374,7 +368,7 @@
     "addToDay": "Add to this day",
     "@addToDay": "tooltip of the + button in the day panel",
     "due": "Due",
-    "@due": "heading in the day panel over the assignments due that day",
+    "@due": "heading in the day panel over the tasks due that day",
     "eventsHeading": "Events",
     "@eventsHeading": "heading in the day panel over that day's calendar events",
     "fromDatabases": "From Databases",
@@ -392,8 +386,8 @@
     "emptyDayText": "Double-click a day to add an event.",
     "newEventShort": "Event",
     "@newEventShort": "small button in an empty day panel that adds an event",
-    "newAssignmentShort": "Assignment",
-    "@newAssignmentShort": "small button in an empty day panel that adds an assignment due that day",
+    "newTaskShort": "Task",
+    "@newTaskShort": "small button in an empty day panel that adds a task due that day",
     "monthGrid": "Month",
     "@monthGrid": "label (for screen readers) of the grid of days in the month calendar",
     "more": {
@@ -489,11 +483,7 @@
     },
     "@deleteInUse": "message of the dialog that asks before deleting a project that has tasks; {name} is the project's name, {count} how many tasks",
     "deleteUnused": "“{name}” will be deleted.",
-    "@deleteUnused": "message of the dialog that asks before deleting a project with no tasks; {name} is the project's name",
-    "deadlineTip": "Deadline: {name}",
-    "@deadlineTip": "tooltip on a project's deadline in the calendar; {name} is the project's name",
-    "deadlines": "Deadlines",
-    "@deadlines": "heading over the projects whose deadline is the selected day in the calendar's day panel"
+    "@deleteUnused": "message of the dialog that asks before deleting a project with no tasks; {name} is the project's name"
   },
   "archive": {
     "course": "Archive Course",

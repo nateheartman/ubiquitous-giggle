@@ -148,7 +148,7 @@ test('archiving a project hides its tasks, and Archives brings them back (Review
 });
 
 // Home and Calendar read the built-in Tasks from Task 13 on.
-test.fixme('an archived project’s task leaves Home “Due soon” and the Calendar (Review Focus 3)', async ({ page }) => {
+test('an archived project’s task leaves Home “Due soon” and the Calendar (Review Focus 3)', async ({ page }) => {
   await open(page);
   await setUp(page);
   const dueSoon = page.locator('section', { has: page.locator('.group-title', { hasText: 'Due soon' }) });

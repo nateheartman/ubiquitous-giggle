@@ -1,7 +1,7 @@
 /**
  * Reads iCalendar (.ics) files: the class schedules and due dates schools
  * publish from Canvas, Google Calendar, Outlook and the like. Turns each
- * entry into an event or an assignment in Thought Desk's own shape, with
+ * entry into an event or a task (something due) in Thought Desk's own shape, with
  * times converted to the local time zone.
  *
  * Repeats Thought Desk can't express (every other week, the 2nd Tuesday of
@@ -16,7 +16,7 @@ import { t } from './i18n';
 export interface IcsItem {
   /** Stable id from the file (with a suffix when one entry becomes several). */
   uid: string;
-  kind: 'event' | 'assignment';
+  kind: 'event' | 'task';
   title: string;
   /** Course name from a Canvas-style "Title [Course]" summary. */
   course: string | null;
@@ -310,7 +310,7 @@ export function parseIcs(text: string): IcsItem[] {
     const location = unescape(first(e, 'LOCATION')?.value ?? '');
     const pointInTime = !start.time ? endDate === start.date : endDate === start.date && endTime === start.time;
     const kind: IcsItem['kind'] =
-      /assignment/i.test(uid) || (pointInTime && ASSIGNMENT_WORDS.test(title)) ? 'assignment' : 'event';
+      /assignment/i.test(uid) || (pointInTime && ASSIGNMENT_WORDS.test(title)) ? 'task' : 'event';
 
     const exdates: string[] = [];
     for (const p of e.props.get('EXDATE') ?? []) {

@@ -156,8 +156,9 @@ class Planner {
     return c ? colorVar(c.color) : 'var(--accent)';
   }
 
+  /** An event's own colour (the accent when it has none). */
   eventColor(e: CalEvent): string {
-    return e.color ? colorVar(e.color) : this.courseColor(e.courseId);
+    return e.color ? colorVar(e.color) : 'var(--accent)';
   }
 
   // ------------------------------------------------------------- courses

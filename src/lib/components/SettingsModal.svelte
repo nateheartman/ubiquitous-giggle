@@ -27,6 +27,9 @@
   import { planner } from '../planner.svelte';
   import { prefs, type Font, type TextSize, type RemindAssignments, type RemindEvents, type Theme, type WeekStart } from '../prefs.svelte';
   import { importCalendar } from '../ics-import.svelte';
+  import { builtins } from '../builtins.svelte';
+  import { homePage } from '../home-page';
+  import { store } from '../store.svelte';
   import { exportWorkspace } from '../export-workspace';
   import { account } from '../account.svelte';
   import SyncMeter from '../ui/SyncMeter.svelte';
@@ -142,6 +145,29 @@
         { label: systemLanguage, checked: i18n.choice === 'system', action: () => chooseLanguage('system') },
         { separator: true },
         ...LANGUAGES.map((l) => ({ label: languageName(l), checked: i18n.choice === l.code, action: () => chooseLanguage(l.code) })),
+      ],
+      { alignRight: true },
+    );
+  }
+
+  /** What the Home item opens: the page set as Home, else the built-in Home. */
+  const homeLabel = $derived.by(() => {
+    const id = homePage();
+    return id ? store.byId.get(id)?.title || t('common.untitled') : t('settings.home.builtIn');
+  });
+
+  /** The Home page choice: the built-in Home, or any page or database (not a row), by name. */
+  function homeMenu(e: MouseEvent) {
+    const current = homePage();
+    const pages = store.all
+      .filter((p) => !p.deletedAt && !store.isRow(p) && !builtins.isArchived(p.id))
+      .sort((a, b) => (a.title || t('common.untitled')).localeCompare(b.title || t('common.untitled')));
+    ui.openMenuAt(
+      e.currentTarget as Element,
+      [
+        { label: t('settings.home.builtIn'), checked: !current, action: () => (prefs.homePage = null) },
+        { separator: true },
+        ...pages.map((p) => ({ label: p.title || t('common.untitled'), checked: current === p.id, action: () => (prefs.homePage = p.id) })),
       ],
       { alignRight: true },
     );
@@ -467,14 +493,24 @@
                 </div>
                 <Segmented options={modes} value={mode.current} onchange={chooseMode} label={t('settings.mode.label')} />
               </div>
+              <div class="group-row">
+                <div class="row-label">
+                  {t('settings.home.label')}
+                  <small>{t('settings.home.hint')}</small>
+                </div>
+                <button class="btn small raised picker" onclick={homeMenu} aria-haspopup="menu" aria-label={t('settings.home.choice', { name: homeLabel })}>
+                  <span class="picker-name">{homeLabel}</span>
+                  <Icon name="chevron-down" size={12} stroke={2.2} />
+                </button>
+              </div>
               {#if LANGUAGES.length > 1}
                 <div class="group-row">
                   <div class="row-label">
                     {t('settings.language.label')}
                     <small>{t('settings.language.hint')}</small>
                   </div>
-                  <button class="btn small raised language" onclick={languageMenu} aria-haspopup="menu" aria-label={`${t('settings.language.label')}: ${languageLabel}`}>
-                    <span class="language-name">{languageLabel}</span>
+                  <button class="btn small raised picker language" onclick={languageMenu} aria-haspopup="menu" aria-label={`${t('settings.language.label')}: ${languageLabel}`}>
+                    <span class="picker-name">{languageLabel}</span>
                     <Icon name="chevron-down" size={12} stroke={2.2} />
                   </button>
                 </div>
@@ -1230,17 +1266,18 @@
     align-items: center;
     gap: 12px;
   }
-  .language {
+  /* A button that opens a menu of choices (the language, the Home page). */
+  .picker {
     flex: none;
     gap: 8px;
     max-width: 240px;
   }
-  .language-name {
+  .picker-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .language :global(svg) {
+  .picker :global(svg) {
     flex: none;
     color: var(--text-3);
   }

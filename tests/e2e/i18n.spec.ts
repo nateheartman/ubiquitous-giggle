@@ -29,14 +29,6 @@ test('a language chosen in Settings applies after the window restarts, and Syste
     expect(await page.evaluate(() => document.documentElement.lang)).toBe('en');
   });
 
-  await test.step('names the app wrote into notes are still recognised in another language', async () => {
-    // The Inbox page is created in English by a capture, then found again (not duplicated) in the pseudo-language.
-    await page.keyboard.press('Control+Shift+Space');
-    await page.keyboard.type('a note in another language');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.sidebar .tree-item, .sidebar [role=treeitem]').filter({ hasText: /Inbox|Ĩƞƀǿẋ|Īƞƀǿẋ/ })).toHaveCount(1);
-  });
-
   await test.step('System brings English back', async () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press(`${MOD}+Comma`);

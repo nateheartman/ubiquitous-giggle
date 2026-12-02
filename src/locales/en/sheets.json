@@ -198,11 +198,11 @@
     "@update": "tag on an entry imported before: importing it again updates it",
     "updateTip": "Imported before; it will be updated",
     "importAs": "Import as",
-    "@importAs": "accessible name of the Event / Assignment choice for each entry",
+    "@importAs": "accessible name of the Event / Task choice for each entry",
     "asEvent": "Event",
     "@asEvent": "choice: import the entry as a calendar event",
-    "asAssignment": "Assignment",
-    "@asAssignment": "choice: import the entry as an assignment (homework or other school work)",
+    "asTask": "Task",
+    "@asTask": "choice: import the entry as a task (a row of Tasks, due on the entry's date)",
     "selected": {
       "one": "{count} of {total} selected",
       "other": "{count} of {total} selected"

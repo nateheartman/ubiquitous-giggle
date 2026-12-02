@@ -3,13 +3,15 @@
   import { shortcuts } from '../shortcuts.svelte';
   import { importCalendar } from '../ics-import.svelte';
   import Icon from '../components/Icon.svelte';
-  import AssignmentRow from '../ui/AssignmentRow.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import EventRow from '../ui/EventRow.svelte';
   import Segmented from '../ui/Segmented.svelte';
+  import TaskRow from '../ui/TaskRow.svelte';
   import MonthGrid from './MonthGrid.svelte';
   import WeekGrid from './WeekGrid.svelte';
+  import { builtins, P, ROLE_IDS } from '../builtins.svelte';
   import { calendar, itemsByDay } from '../calendar.svelte';
+  import { databases } from '../databases.svelte';
   import { clock } from '../clock.svelte';
   import {
     formatTime,
@@ -68,15 +70,17 @@
   const summary = $derived.by(() => {
     const days = itemsByDay(range[0], range[1]);
     const events = new Set<string>();
-    let due = 0;
+    // Open tasks due in the range (a task with a date range counts once).
+    const tasks = new Set<string>();
     for (const d of days.values()) {
       for (const o of [...d.allDay, ...d.timed]) events.add(o.key);
-      due += d.due.filter((a) => a.status !== 'done').length;
+      for (const r of d.rows) if (r.task && builtins.statusGroup(r.dbId, r.row.id) !== 'done') tasks.add(r.row.id);
     }
+    const due = tasks.size;
     if (!events.size && !due) return prefs.calendarMode === 'month' ? t('planner.calendar.nothingThisMonth') : t('planner.calendar.nothingThisWeek');
     const parts = [];
     if (events.size) parts.push(t('planner.calendar.events', { count: events.size }));
-    if (due) parts.push(t('planner.calendar.assignmentsDue', { count: due }));
+    if (due) parts.push(t('planner.calendar.tasksDue', { count: due }));
     return parts.join(' · ');
   });
 
@@ -90,7 +94,10 @@
       .slice(0, 8),
   );
   const occurrencesForDay = $derived(day ? [...day.allDay, ...day.timed] : []);
-  const isEmptyDay = $derived(!occurrencesForDay.length && !day?.due.length && !day?.deadlines.length && !day?.rows.length && !dayPages.length);
+  /** The day's tasks (by due date), and its other rows with a date on the Calendar. */
+  const dayTasks = $derived(day?.rows.filter((r) => r.task) ?? []);
+  const dayRows = $derived(day?.rows.filter((r) => !r.task) ?? []);
+  const isEmptyDay = $derived(!occurrencesForDay.length && !day?.rows.length && !dayPages.length);
 
   function step(dir: 1 | -1) {
     if (prefs.calendarMode === 'month') {
@@ -111,12 +118,18 @@
     planner.newEvent({ startDate: date, endDate: date, startTime: time, endTime: fromMinutes(end) });
   }
 
+  /** Adds a task due on `date` (it lands in Tasks › Unsorted) and opens it. */
+  async function newTask(date = calendar.selected) {
+    const row = await databases.addRow(ROLE_IDS.tasks, { cells: { [P.tasks.due]: { start: date } } });
+    if (row) store.open(row.id);
+  }
+
   function newMenu(e: MouseEvent) {
     ui.openMenuAt(
       e.currentTarget as Element,
       [
         { label: t('planner.newEvent'), icon: 'calendar', action: () => newEvent() },
-        { label: t('planner.newAssignment'), icon: 'assignment', action: () => planner.newAssignment({ dueDate: calendar.selected }) },
+        { label: t('planner.newTask'), icon: 'check-square', action: () => void newTask() },
       ],
       { alignRight: true },
     );
@@ -213,24 +226,11 @@
           <button class="icon-btn" onclick={newMenu} data-tip={t('planner.calendar.addToDay')}><Icon name="plus" /></button>
         </div>
 
-        {#if day?.deadlines.length}
-          <h3 class="group-title">{t('planner.project.deadlines')}</h3>
-          <div class="group">
-            {#each day.deadlines as p (p.id)}
-              <button class="group-row page-row" onclick={() => store.openProject(p.id)}>
-                <span class="page-icon"><Icon name="flag" size={16} /></span>
-                <span class="page-title">{p.name || t('common.untitled')}</span>
-                <span class="page-meta">{p.outcome}</span>
-              </button>
-            {/each}
-          </div>
-        {/if}
-
-        {#if day?.due.length}
+        {#if dayTasks.length}
           <h3 class="group-title">{t('planner.calendar.due')}</h3>
           <div class="group">
-            {#each day.due as a (a.id)}
-              <AssignmentRow {a} compact />
+            {#each dayTasks as r (r.key)}
+              <TaskRow rowId={r.row.id} />
             {/each}
           </div>
         {/if}
@@ -244,10 +244,10 @@
           </div>
         {/if}
 
-        {#if day?.rows.length}
+        {#if dayRows.length}
           <h3 class="group-title">{t('planner.calendar.fromDatabases')}</h3>
           <div class="group">
-            {#each day.rows as r (r.key)}
+            {#each dayRows as r (r.key)}
               {@const p = store.byId.get(r.row.id)}
               <button class="group-row page-row" onclick={() => store.open(r.row.id)}>
                 <span class="page-icon">{#if p?.icon}<PageIcon icon={p.icon} />{:else}<span class="square" style:--c={r.color}></span>{/if}</span>
@@ -274,7 +274,7 @@
         {#if isEmptyDay}
           <EmptyState compact icon="calendar" title={t('planner.calendar.nothingScheduled')} text={t('planner.calendar.emptyDayText')}>
             <button class="btn small" onclick={() => newEvent()}>{t('planner.calendar.newEventShort')}</button>
-            <button class="btn small" onclick={() => planner.newAssignment({ dueDate: calendar.selected })}>{t('planner.calendar.newAssignmentShort')}</button>
+            <button class="btn small" onclick={() => void newTask()}>{t('planner.calendar.newTaskShort')}</button>
           </EmptyState>
         {/if}
       </aside>

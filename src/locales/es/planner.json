@@ -41,23 +41,19 @@
     "weekly": "Se repite cada semana hasta el {date}",
     "monthly": "Se repite cada mes hasta el {date}"
   },
-  "inboxTitle": "Bandeja de entrada",
   "capture": {
-    "addedToInbox": "Añadido a la bandeja de entrada",
-    "noteSaved": "Nota guardada en la bandeja de entrada",
-    "assignmentAdded": "Tarea añadida",
+    "addedToTasks": "Añadido a Tareas",
+    "noteSaved": "Nota guardada en Notas",
     "eventAdded": "Evento añadido",
     "kindLabel": "Capturar como",
     "kind": {
       "todo": "Por hacer",
       "note": "Nota",
-      "assignment": "Tarea",
       "event": "Evento"
     },
     "placeholder": {
       "todo": "Algo por hacer…",
       "note": "Una idea: la primera línea será el título",
-      "assignment": "¿Qué hay que entregar?",
       "event": "¿Qué va a pasar?"
     },
     "eventDateTip": "Fecha (hoy si está vacía)",
@@ -98,7 +94,6 @@
     "movedToTrash": "“{title}” se movió a la papelera"
   },
   "reminders": {
-    "untitledAssignment": "Tarea sin título",
     "untitledEvent": "Evento",
     "dueTomorrow": "Vence mañana",
     "dueTomorrowAt": "Vence mañana a las {time}",
@@ -213,7 +208,7 @@
       "one": "{count} evento",
       "other": "{count} eventos"
     },
-    "assignmentsDue": {
+    "tasksDue": {
       "one": "{count} tarea por entregar",
       "other": "{count} tareas por entregar"
     },
@@ -241,7 +236,7 @@
     "nothingScheduled": "Nada programado",
     "emptyDayText": "Haz doble clic en un día para añadir un evento.",
     "newEventShort": "Evento",
-    "newAssignmentShort": "Tarea",
+    "newTaskShort": "Tarea",
     "monthGrid": "Mes",
     "more": {
       "one": "{count} más",

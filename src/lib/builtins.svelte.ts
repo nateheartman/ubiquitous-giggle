@@ -9,10 +9,18 @@ import { databases } from './databases.svelte';
 import { colorVar } from './colors';
 import { option, options } from './db/schema';
 import { store } from './store.svelte';
-import { CORE, P, ROLE_IDS, archiveRoot, archivedBy, effectiveAreaOf, firstInStage, idsIn, type ArchiveDeps, type Role } from './builtin-rules';
+import { CORE, P, ROLE_IDS, archiveRoot, archivedBy, dueOf, effectiveAreaOf, firstInStage, idsIn, type ArchiveDeps, type Role } from './builtin-rules';
 import type { PageMeta } from './types';
 
-export { P, ROLE_IDS, archiveRoot, archivedBy, effectiveAreaOf, idsIn, type Role } from './builtin-rules';
+export { P, ROLE_IDS, archiveRoot, archivedBy, dueOf, effectiveAreaOf, idsIn, type Role } from './builtin-rules';
+
+/** An open task with a due date (see `dueTasks`). */
+export interface DueTask {
+  id: string;
+  title: string;
+  date: string;
+  time: string | null;
+}
 
 class Builtins {
   /**
@@ -165,6 +173,27 @@ class Builtins {
     const row = databases.rows[rowId];
     if (!p || p.type !== 'status' || !row || row.dbId !== dbId) return null;
     return option(p, databases.cell(row, p.id))?.group ?? null;
+  }
+
+  /**
+   * Open tasks with a due date (not done, in the trash or archived), soonest
+   * first. Their "due" is found by id, so renaming it changes nothing. Tasks'
+   * rows are read at start-up (they're on the Calendar); until then there
+   * are none.
+   */
+  dueTasks(): DueTask[] {
+    const db = ROLE_IDS.tasks;
+    const p = databases.prop(db, P.tasks.due);
+    if (!p) return [];
+    const out: DueTask[] = [];
+    for (const row of databases.rowsOf(db)) {
+      const due = dueOf(databases.cell(row, p.id));
+      const page = due && store.byId.get(row.id);
+      if (!due || !page || page.deletedAt || this.isArchived(row.id) || this.statusGroup(db, row.id) === 'done') continue;
+      out.push({ id: row.id, title: page.title, ...due });
+    }
+    // Without a time, a task is due by the end of its day.
+    return out.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '24').localeCompare(b.time ?? '24'));
   }
 
   /**
