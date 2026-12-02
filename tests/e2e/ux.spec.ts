@@ -32,14 +32,14 @@ test('a new install guides you in', async ({ page }) => {
     await wait(1500);
   });
 
-  await test.step('a new page offers starters; Lecture notes fills it in', async () => {
+  await test.step('a new page offers starters; Notes fills it in', async () => {
     await page.keyboard.press('Control+n');
     await expect(page.locator('.starters')).toBeVisible();
-    await page.click('.starter:has-text("Lecture notes")');
+    await page.locator('.starter', { hasText: /^\s*Notes\s*$/ }).click();
     await expect(page.locator('.starters')).toHaveCount(0);
     await expect(page.locator('.ProseMirror h2', { hasText: 'Key ideas' })).toHaveCount(1);
     await expect(page.locator('.ProseMirror h2', { hasText: 'Summary' })).toHaveCount(1);
-    await expect(page.locator('h1.title')).toContainText('Lecture notes');
+    await expect(page.locator('h1.title')).toContainText('Notes ·');
   });
 
   await test.step('the caret lands in the first empty block', async () => {

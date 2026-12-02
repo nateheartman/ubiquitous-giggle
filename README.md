@@ -4,7 +4,7 @@ Based on Thought Desk 0.8.4.
 
 ## About this fork
 
-ThoughtNotes is a macOS-native fork of [Thought Desk](https://github.com/kusule1351-hue/thought-desk) by Kusule. It keeps the same Rust + Tauri 2 + Svelte 5 core and adds a real menu bar, hide-on-close with Dock reopen, a light-colour PDF export through WKWebView, and `.app` / `.dmg` bundles. Everything upstream has for writing, planning and studying is here: pages inside pages, a block editor, databases with formulas, assignments, a calendar, flashcards, tabs and split view, and Spanish and English interfaces. Windows builds keep working. Like upstream, it is licensed under **AGPL-3.0-or-later**; the original copyright belongs to Kusule.
+ThoughtNotes is a macOS-native fork of [Thought Desk](https://github.com/kusule1351-hue/thought-desk) by Kusule. It keeps the same Rust + Tauri 2 + Svelte 5 core and adds a real menu bar, hide-on-close with Dock reopen, a light-colour PDF export through WKWebView, and `.app` / `.dmg` bundles. Everything upstream has for writing, planning and studying is here: pages inside pages, a block editor, databases with formulas, projects and tasks, a calendar, flashcards, tabs and split view, and Spanish and English interfaces. Windows builds keep working. Like upstream, it is licensed under **AGPL-3.0-or-later**; the original copyright belongs to Kusule.
 
 ThoughtNotes is fully local. Thought Desk's online features (sync, writing together, accounts, sponsor links and its update feed) are switched off in the interface (`src/lib/features.ts`) and never contact the upstream author's servers.
 

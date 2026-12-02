@@ -39,7 +39,7 @@ test('⌘K with text selected makes a link, not a search', async ({ page, mod })
   await page.keyboard.press(`${mod}+k`);
   const input = page.locator('.bubble .link-form input');
   await expect(input).toBeFocused();
-  await expect(page.getByPlaceholder('Search pages, assignments, events and files')).toHaveCount(0);
+  await expect(page.getByPlaceholder('Search pages, tasks, events and files')).toHaveCount(0);
   await page.keyboard.type('example.com');
   await page.keyboard.press('Enter');
   await expect(page.locator('.ProseMirror a')).toHaveText('visit docs');
@@ -49,7 +49,7 @@ test('⌘K with text selected makes a link, not a search', async ({ page, mod })
 test('⌘K without a selection is search', async ({ page, mod }) => {
   await newPage(page, 'Search', mod);
   await page.keyboard.press(`${mod}+k`);
-  await expect(page.getByPlaceholder('Search pages, assignments, events and files')).toBeVisible();
+  await expect(page.getByPlaceholder('Search pages, tasks, events and files')).toBeVisible();
 });
 
 test('⌘⇧E opens an inline formula', async ({ page, mod }) => {

@@ -17,13 +17,21 @@ const VIEWS: [string, (page: Page) => Promise<unknown>][] = [
   ['Files', (p) => p.click('.sidebar >> text=Files')],
   ['Flashcards', (p) => p.click('.sidebar >> text=Flashcards')],
   ['Galaxy', (p) => p.click('.sidebar >> text=Galaxy')],
-  ['a course', (p) => p.click('.sidebar >> text=Biology')],
+  [
+    'a project',
+    async (p) => {
+      await p.getByTestId('projects-section').getByRole('button', { name: 'New project' }).click();
+      await p.getByPlaceholder('Project name').fill('Launch website');
+      await p.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(p.getByTestId('project-view')).toBeVisible();
+    },
+  ],
   ['a tag', (p) => p.click('.sidebar >> text=#exam')],
   ['a database', (p) => p.click('.sidebar .db-row >> text=Reading list')],
 ];
 
 const CASES = [
-  // Half of a wide window: Home and courses drop to one column.
+  // Half of a wide window: Home and projects drop to one column.
   { name: 'beside a split view', width: 1360, prefs: { splitOpen: true, splitRatio: 0.5 }, below: 'data-below-720', homeColumns: 1 },
   // A smaller window: still room for two columns on Home.
   { name: 'in a narrow window', width: 1000, prefs: {}, below: 'data-below-820', homeColumns: 2 },
@@ -57,7 +65,7 @@ for (const { name, width, prefs, below, homeColumns } of CASES) {
           .poll(() => scroller.evaluate((el) => el.scrollWidth - el.clientWidth), { message: `${view} overflows` })
           .toBeLessThanOrEqual(1);
         if (view === 'Home') expect(await columns(page, '.scroller .columns'), 'Home columns').toBe(homeColumns);
-        if (view === 'a course') expect(await columns(page, '.scroller .columns'), 'course columns').toBe(homeColumns);
+        if (view === 'a project') expect(await columns(page, '.scroller .columns'), 'project columns').toBe(homeColumns);
         if (view === 'the month calendar') {
           // The day panel moves under the month instead of squeezing it.
           const grid = (await page.locator('.scroller .grid-wrap').boundingBox())!;

@@ -7,7 +7,7 @@ test.use({ platform: 'mac' });
 
 const sidebar = (page: Page) => page.locator('.sidebar');
 const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
-const searchBox = (page: Page) => page.getByPlaceholder('Search pages, assignments, events and files');
+const searchBox = (page: Page) => page.getByPlaceholder('Search pages, tasks, events and files');
 const sheet = (page: Page) => page.locator('[aria-label="Keyboard shortcuts"]');
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 const viewTitle = (page: Page, text: string) => page.locator('.sidebar .nav-main[aria-current=page]', { hasText: text });

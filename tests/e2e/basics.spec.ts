@@ -64,23 +64,24 @@ test('Home, capture, tags and backlinks', async ({ page }) => {
     await expect(page.locator('.link-row', { hasText: 'Getting started' })).toBeVisible();
   });
 
-  await test.step('tagging an assignment; #search finds it', async () => {
-    await page.keyboard.press('Control+2');
-    await page.click('.a-row >> text=Problem set 3');
-    await page.click('.modal .add >> text=Add tag');
+  await test.step('tagging a task; #search finds it', async () => {
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('Email the TA');
+    await page.locator('.hit-title', { hasText: 'Email the TA about lab' }).first().click();
+    await expect(page.locator('h1.title', { hasText: 'Email the TA about lab' })).toBeVisible();
+    await page.hover('h1.title');
+    await page.click('.head-tools >> text=Add tag');
     await page.keyboard.type('exam');
     await wait(200);
     await page.keyboard.press('Enter');
     await wait();
-    await page.keyboard.press('Escape');
-    await wait(200);
     await page.keyboard.press('Escape');
     await wait();
     await page.keyboard.press('Control+k');
     await page.keyboard.type('#ex');
     await expect(page.locator('.hit', { hasText: '#exam' })).toBeVisible();
     await page.keyboard.press('Enter');
-    await expect(page.locator('.a-row', { hasText: 'Problem set 3' })).toBeVisible();
+    await expect(page.locator('.link-row', { hasText: 'Email the TA about lab' })).toBeVisible();
   });
 
   await test.step('backlinks on a page', async () => {
@@ -88,18 +89,18 @@ test('Home, capture, tags and backlinks', async ({ page }) => {
     await expect(page.locator('.backlinks', { hasText: 'Study plan' })).toBeVisible();
   });
 
-  await test.step('backlinks on an assignment sheet', async () => {
+  await test.step('backlinks on a task', async () => {
     await page.click('.sidebar >> text=Design review');
     await wait(600);
     await page.evaluate(() => (window as any).__editor.chain().focus('end').run());
-    await page.keyboard.type('@lab r');
+    await page.keyboard.type('@email the');
     await wait(400);
     await page.keyboard.press('Enter');
     await wait(600);
-    await page.keyboard.press('Control+2');
-    await page.click('.a-row >> text=Lab report: osmosis');
-    await expect(page.locator('.modal .backlinks', { hasText: 'Design review' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('Email the TA');
+    await page.locator('.hit-title', { hasText: 'Email the TA about lab' }).first().click();
+    await expect(page.locator('.backlinks', { hasText: 'Design review' })).toBeVisible();
   });
 
   await test.step('back and forward across the tag view and Home', async () => {
