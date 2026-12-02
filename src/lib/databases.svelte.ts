@@ -249,7 +249,7 @@ class Databases {
     this.rows = Object.fromEntries(rows.map((r) => [r.id, r]));
     this.#have = new Set(have);
     this.#ready = Object.fromEntries(have.map((db) => [db, true] as const));
-    await this.ensure(calendarDatabases(next));
+    await this.ensure(keptDatabases(next));
     this.loaded = true;
     automate.start();
     // The databases opened lately are read once start-up has settled, so
@@ -285,7 +285,7 @@ class Databases {
    */
   async release() {
     const keep = new Set<string>();
-    for (const db of [...this.#shown.keys(), ...calendarDatabases(this.schemas)]) for (const d of this.#reach(db)) keep.add(d);
+    for (const db of [...this.#shown.keys(), ...keptDatabases(this.schemas)]) for (const d of this.#reach(db)) keep.add(d);
     const drop = new Set([...this.#have].filter((db) => !keep.has(db) && !this.#loading.has(db)));
     if (!drop.size) return;
     await this.flush();
@@ -2382,6 +2382,16 @@ function calendarDatabases(schemas: Record<string, DatabaseSchema>): string[] {
     .map((s) => s.id);
 }
 
+/**
+ * Databases whose rows are read at start-up and never let go: those on the
+ * Calendar, and Tasks, which Home and reminders read whatever the Calendar
+ * shows.
+ */
+function keptDatabases(schemas: Record<string, DatabaseSchema>): string[] {
+  const ids = calendarDatabases(schemas);
+  return schemas[ROLE_IDS.tasks] && !ids.includes(ROLE_IDS.tasks) ? [...ids, ROLE_IDS.tasks] : ids;
+}
+
 export const databases = new Databases();
 
 // After a while in the background, rows of databases not on screen are let
@@ -2407,7 +2417,7 @@ window.addEventListener('focus', () => {
 // Putting a date property on the Calendar brings that database's rows in.
 $effect.root(() => {
   $effect(() => {
-    const ids = calendarDatabases(databases.schemas);
+    const ids = keptDatabases(databases.schemas);
     if (databases.loaded) void databases.ensure(ids);
   });
 });
