@@ -1002,6 +1002,21 @@ impl Db {
             if trashed && crate::builtins::holds_builtin(&tx, id)? {
                 return err("Areas, Projects, Tasks and Notes can't be moved into the trash");
             }
+            // Nor under an archived page (or one under it): it would be archived with it.
+            let archived: bool = tx.query_row(
+                "WITH RECURSIVE up(id, depth) AS (
+                   SELECT ?1, 0
+                   UNION ALL
+                   SELECT p.parent_id, up.depth + 1 FROM pages p JOIN up ON p.id = up.id
+                   WHERE p.parent_id IS NOT NULL AND up.depth < 1000
+                 )
+                 SELECT EXISTS (SELECT 1 FROM pages p JOIN up ON p.id = up.id WHERE p.archived_at IS NOT NULL)",
+                [pid],
+                |r| r.get(0),
+            )?;
+            if archived && crate::builtins::holds_builtin(&tx, id)? {
+                return err("Areas, Projects, Tasks and Notes can't be moved into an archived page");
+            }
         }
         // Refuse to move a page into itself or one of its descendants.
         let mut cursor = parent_id.map(str::to_string);
@@ -2065,6 +2080,28 @@ mod tests {
         db.set_page_archived(&project, true).unwrap();
         assert!(db.get_page(&project).unwrap().meta.archived_at.is_some());
         assert!(db.set_page_archived("nope", true).is_err());
+    }
+
+    #[test]
+    fn builtin_cannot_move_under_an_archived_page() {
+        let db = temp_db();
+        crate::builtins::ensure_builtins(&db).unwrap();
+        let old = db.create_page(None, None, "Old", "").unwrap().id;
+        let inner = db.create_page(Some(&old), None, "Inner", "").unwrap().id;
+        db.set_page_archived(&old, true).unwrap();
+        // Into the archived page, or a page under it.
+        assert!(db.move_page("builtin-tasks", Some(&old), 0).is_err());
+        assert!(db.move_page("builtin-tasks", Some(&inner), 0).is_err());
+        // Nor with a page that holds it.
+        let folder = db.create_page(None, None, "Work", "").unwrap().id;
+        db.move_page("builtin-notes", Some(&folder), 0).unwrap();
+        assert!(db.move_page(&folder, Some(&inner), 0).is_err());
+        assert_eq!(db.get_page(&folder).unwrap().meta.parent_id, None);
+        // Other pages move in as before; once it's restored, so can a built-in.
+        let loose = db.create_page(None, None, "Loose", "").unwrap().id;
+        db.move_page(&loose, Some(&inner), 0).unwrap();
+        db.set_page_archived(&old, false).unwrap();
+        db.move_page("builtin-tasks", Some(&inner), 0).unwrap();
     }
 
     #[test]

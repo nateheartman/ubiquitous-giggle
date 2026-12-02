@@ -226,15 +226,17 @@ test('rows picked in a table can be archived together', async ({ page }) => {
   await expect(archived(page, 'Old chore')).toContainText('Tasks');
 });
 
-test('the built-in databases have no Archive item; a database of your own does', async ({ page }) => {
+test('the built-in databases have no Archive or Move to trash item; a database of your own does', async ({ page }) => {
   await open(page);
   await page.locator('.sidebar .db-row', { hasText: 'Tasks' }).click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'Move to trash' }).or(page.getByRole('menuitem', { name: 'Duplicate' })).first()).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Duplicate' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Archive' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: 'Move to trash' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menuitem')).toHaveCount(0);
 
   await page.locator('.sidebar .db-row', { hasText: 'Reading list' }).click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Move to trash' })).toBeVisible();
   await page.getByRole('menuitem', { name: 'Archive' }).click();
   await expect(page.locator('.sidebar .db-row', { hasText: 'Reading list' })).toHaveCount(0);
 });
