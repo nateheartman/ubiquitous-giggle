@@ -25,6 +25,7 @@
     depth,
     dbId,
     host = null,
+    props,
     onchange,
   }: {
     group: FilterGroup;
@@ -33,11 +34,18 @@
     dbId: string;
     /** The page a linked view sits in (for "This page" relation filters). */
     host?: string | null;
+    /** Properties to filter by instead of the database's (a table that isn't a database, like Archives). */
+    props?: Property[];
     onchange: (g: FilterGroup) => void;
   } = $props();
   const scope = useViewScope();
 
-  const allProps = $derived(databases.filterProps(dbId));
+  const allProps = $derived(props ?? databases.filterProps(dbId));
+
+  /** The property a rule names. */
+  function propOf(propId: string): Property | undefined {
+    return props ? props.find((p) => p.id === propId) : databases.filterProp(dbId, propId);
+  }
 
   function setItems(items: FilterNode[]) {
     onchange({ ...group, items });
@@ -93,7 +101,7 @@
   }
 
   function setProp(i: number, rule: FilterRule, propId: string) {
-    const p = databases.filterProp(dbId, propId);
+    const p = propOf(propId);
     patch(i, rule, { prop: propId, op: opsFor(p)[0]?.op ?? 'isNotEmpty', value: undefined });
   }
 
@@ -133,11 +141,11 @@
     <div class="body">
       {#if isGroup(n)}
         <div class="group-box">
-          <Self group={n} depth={depth + 1} {dbId} {host} onchange={(g) => replace(i, g)} />
+          <Self group={n} depth={depth + 1} {dbId} {host} {props} onchange={(g) => replace(i, g)} />
         </div>
       {:else}
         {@const rule = n}
-        {@const p = databases.filterProp(dbId, rule.prop)}
+        {@const p = propOf(rule.prop)}
         {@const info = opsFor(p).find((o) => o.op === rule.op)}
         <div class="rule">
           <select class="pop-input" value={rule.prop} onchange={(e) => setProp(i, rule, (e.currentTarget as HTMLSelectElement).value)} aria-label={t('dbEdit.filter.property')}>

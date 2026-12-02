@@ -53,6 +53,8 @@ async function archiveInTree(page: Page, name: string) {
   await tree(page, name).first().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Archive' }).click();
   await expect(tree(page, name)).toHaveCount(0);
+  // The menu fades out before another can open.
+  await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
 /** A project "Launch" with a task "Write brief" in it, due today. */
@@ -264,4 +266,70 @@ test('an archived page leaves Home’s to-dos and Recent pages, and its tag’s 
   await page.locator('.sidebar .nav-main', { hasText: '#exam' }).click();
   await expect(tagPages.locator('h1.tag-title')).toBeVisible();
   await expect(tagPages).not.toContainText('Study plan');
+});
+
+test('Archives can be filtered by its columns, with the chips and search', async ({ page }) => {
+  await open(page);
+  await openTasks(page);
+  await addRow(page, 'Old chore');
+  await rowOf(page, 'Old chore').hover();
+  await rowOf(page, 'Old chore').locator('.pick').click();
+  await page.locator('.bulk').getByRole('button', { name: 'Archive' }).click();
+  await expect(rowOf(page, 'Old chore')).toHaveCount(0);
+  await archiveInTree(page, 'Biology');
+  await archiveInTree(page, 'Study plan');
+  // Biology was archived three days ago.
+  await page.evaluate(() => {
+    const key = 'thoughtdesk.devmock.v2';
+    const rows = JSON.parse(localStorage.getItem(key)!) as { title: string; archivedAt: number | null }[];
+    const bio = rows.find((r) => r.title === 'Biology')!;
+    bio.archivedAt = bio.archivedAt! - 3 * 86_400_000;
+    localStorage.setItem(key, JSON.stringify(rows));
+  });
+  await page.reload();
+  await page.locator('.sidebar').waitFor();
+  await goTo(page, 'Archives');
+  await expect.poll(() => archivedNames(page)).toEqual(['Study plan', 'Old chore', 'Biology']);
+
+  const filterBtn = archives(page).getByRole('button', { name: 'Filter', exact: true });
+  /** A new rule on `column`, its test left as it starts. */
+  const addRule = async (column: string) => {
+    await filterBtn.click();
+    await page.click('.db-pop .add');
+    const rule = page.locator('.db-pop .item').last();
+    await rule.locator('select').first().selectOption({ label: column });
+    return rule;
+  };
+  const clearRules = async () => {
+    await filterBtn.click();
+    while (await page.locator('.db-pop .rule').count()) {
+      await page.locator('.db-pop .rule .more').first().click();
+      await page.getByRole('menuitem', { name: 'Delete' }).click();
+    }
+    await page.keyboard.press('Escape');
+  };
+
+  await test.step('Type is Task', async () => {
+    const rule = await addRule('Type');
+    await rule.locator('.choice', { hasText: 'Task' }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => archivedNames(page)).toEqual(['Old chore']);
+    await expect(filterBtn).toHaveClass(/active/);
+    await clearRules();
+    await expect.poll(() => archivedNames(page)).toEqual(['Study plan', 'Old chore', 'Biology']);
+  });
+
+  await test.step('Archived on is today', async () => {
+    const rule = await addRule('Archived on');
+    await rule.getByRole('combobox', { name: 'Day' }).selectOption({ label: 'Today' });
+    await page.keyboard.press('Escape');
+    await expect.poll(() => archivedNames(page)).toEqual(['Study plan', 'Old chore']);
+  });
+
+  await test.step('with a chip and a search too', async () => {
+    await archives(page).getByRole('radio', { name: 'Resources', exact: true }).click();
+    await expect.poll(() => archivedNames(page)).toEqual(['Study plan', 'Old chore']);
+    await archives(page).getByPlaceholder('Filter archives').fill('chore');
+    await expect.poll(() => archivedNames(page)).toEqual(['Old chore']);
+  });
 });

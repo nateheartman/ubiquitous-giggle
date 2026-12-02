@@ -123,6 +123,18 @@ class Builtins {
     return store.untracked.get(projectId)?.areaId ?? null;
   }
 
+  /**
+   * A page's Area as the Archives table shows it: its Area, else (a task or
+   * note) that of the first of its projects in one, even an archived project
+   * it went with.
+   */
+  areaIncludingArchived(pageId: string): string | null {
+    const own = this.effectiveArea(pageId);
+    if (own) return own;
+    void this.#memo;
+    return untrack(() => this.#projects(pageId).map((id) => store.untracked.get(id)?.areaId ?? null).find(Boolean) ?? null);
+  }
+
   /** The Area a task or note takes from its projects, whatever its own (null for other pages). */
   projectArea(pageId: string): string | null {
     void this.#memo;

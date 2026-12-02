@@ -9,13 +9,18 @@
   import Icon from '../components/Icon.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import SearchField from '../ui/SearchField.svelte';
-  import { builtins, P, ROLE_IDS } from '../builtins.svelte';
-  import { idsIn } from '../builtin-rules';
+  import FilterPanel from '../db/FilterPanel.svelte';
+  import Popover from '../db/Popover.svelte';
+  import { archiveProps, filterArchived, type ArchiveFacts } from '../archive-filter';
+  import { builtins, ROLE_IDS } from '../builtins.svelte';
+  import { clock } from '../clock.svelte';
+  import { toISODate } from '../dates';
   import { databases } from '../databases.svelte';
+  import { rulesOf } from '../db/filter-tree';
   import { store } from '../store.svelte';
   import { t } from '../i18n';
   import { fmt } from '../i18n/format';
-  import type { PageMeta } from '../types';
+  import type { DbView, FilterGroup, PageMeta } from '../types';
 
   // A task or note is archived with its project: their rows (and the projects) must be read first.
   $effect(() => {
@@ -43,6 +48,9 @@
 
   let chip = $state<Chip>('all');
   let query = $state('');
+  /** The filter on the columns, with the chips and the search (kept while the app is open, not saved). */
+  let filter = $state<FilterGroup>({ id: 'root', match: 'and', items: [] });
+  let filterAnchor = $state<Element | null>(null);
   let open = $state<Record<string, boolean>>({});
   /** The column the items are sorted by (what went with each stays under it). */
   type SortBy = 'name' | 'type' | 'area' | 'archivedOn';
@@ -79,9 +87,41 @@
     return { roots, under };
   });
 
+  /** The columns as properties the filter panel offers: every Area (archived ones too) is a choice. */
+  const filterProps = $derived.by(() => {
+    const areas = [...store.placed.values()]
+      .filter((p) => p.parentId === ROLE_IDS.areas && !p.deletedAt && !databases.isTemplate(p.id))
+      .map((p) => ({ id: p.id, name: p.title || t('common.untitled'), color: 'gray' }));
+    const types = (Object.keys(TYPES) as Kind[]).map((k) => ({ id: k, name: TYPES[k], color: 'gray' }));
+    return archiveProps(
+      {
+        name: t('pages.archives.columns.name'),
+        type: t('pages.archives.columns.type'),
+        area: t('pages.archives.columns.area'),
+        archivedOn: t('pages.archives.columns.archivedOn'),
+        location: t('pages.archives.columns.location'),
+      },
+      types,
+      areas,
+    );
+  });
+  /** The filter as a view's settings, for the panel that edits it. */
+  const filterView = $derived<DbView>({ id: 'archives', name: '', type: 'table', config: { filter }, sortKey: 'a' });
+
+  function factsOf(p: PageMeta): ArchiveFacts {
+    return {
+      name: p.title || '',
+      type: kindOf(p),
+      area: builtins.areaIncludingArchived(p.id),
+      archivedOn: p.archivedAt ? toISODate(new Date(p.archivedAt)) : null,
+      location: locationOf(p),
+    };
+  }
+
   const rows = $derived.by(() => {
     const q = query.trim().toLowerCase();
-    const shown = archived.roots.filter((p) => fits(kindOf(p), chip) && (!q || (p.title || '').toLowerCase().includes(q)));
+    const picked = archived.roots.filter((p) => fits(kindOf(p), chip) && (!q || (p.title || '').toLowerCase().includes(q)));
+    const shown = filterArchived(picked, filter, filterProps, factsOf, clock.today);
     const { by, desc } = sort;
     const key = (p: PageMeta): string | number => (by === 'archivedOn' ? (p.archivedAt ?? 0) : by === 'type' ? TYPES[kindOf(p)] : by === 'area' ? areaOf(p) : p.title || '');
     const keyed = shown.map((p) => ({ p, k: key(p) }));
@@ -106,7 +146,7 @@
 
   /** The Area a page is in: its own or its project's (even an archived one, which it went with). */
   function areaOf(p: PageMeta): string {
-    const id = builtins.effectiveArea(p.id) ?? idsIn(databases.rows[p.id]?.cells[P.tasks.project]).map((x) => store.byId.get(x)?.areaId).find(Boolean) ?? null;
+    const id = builtins.areaIncludingArchived(p.id);
     const area = id ? store.byId.get(id) : undefined;
     return area && !area.deletedAt ? area.title || t('common.untitled') : '';
   }
@@ -182,8 +222,22 @@
         {/each}
       </div>
       <span class="spacer"></span>
+      <button
+        class="icon-btn"
+        class:active={rulesOf(filter).length > 0}
+        onclick={(e) => (filterAnchor = e.currentTarget as Element)}
+        aria-label={t('dbTable.toolbar.filter')}
+        data-tip={t('dbTable.toolbar.filter')}
+      >
+        <Icon name="filter" size={15} />
+      </button>
       <SearchField bind:value={query} placeholder={t('pages.archives.search')} width={200} small />
     </div>
+    {#if filterAnchor}
+      <Popover anchor={filterAnchor} align="end" width={440} onclose={() => (filterAnchor = null)} label={t('dbTable.panel.filter')}>
+        <FilterPanel dbId="" view={filterView} props={filterProps} onchange={(patch) => (filter = patch.filter ?? filter)} />
+      </Popover>
+    {/if}
 
     <table class="table">
       <thead>

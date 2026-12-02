@@ -8,17 +8,20 @@
   import { useViewScope } from './view-scope.svelte';
   import { viewTree } from './filter-tree';
   import { t } from '../i18n';
-  import type { DbView, ViewConfig } from '../types';
+  import type { DbView, Property, ViewConfig } from '../types';
 
   let {
     dbId,
     view,
     host = null,
+    props,
     onchange,
   }: {
     dbId: string;
     view: DbView;
     host?: string | null;
+    /** Properties to filter by instead of the database's (see FilterGroupBlock). */
+    props?: Property[];
     /** Where changes go instead of the view (an automation's conditions use the same panel). */
     onchange?: (patch: Partial<ViewConfig>) => void;
   } = $props();
@@ -36,7 +39,7 @@
   {#if !tree.items.length}
     <p class="empty">{t('dbEdit.filter.empty')}</p>
   {/if}
-  <FilterGroupBlock group={tree} depth={1} {dbId} {host} onchange={(filter) => update({ filter })} />
+  <FilterGroupBlock group={tree} depth={1} {dbId} {host} {props} onchange={(filter) => update({ filter })} />
 </div>
 
 <style>
