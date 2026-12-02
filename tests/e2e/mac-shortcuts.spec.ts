@@ -7,7 +7,7 @@ test.use({ platform: 'mac' });
 
 const sidebar = (page: Page) => page.locator('.sidebar');
 const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
-const searchBox = (page: Page) => page.getByPlaceholder('Search pages, assignments, events and files');
+const searchBox = (page: Page) => page.getByPlaceholder('Search pages, tasks, events and files');
 const sheet = (page: Page) => page.locator('[aria-label="Keyboard shortcuts"]');
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 const viewTitle = (page: Page, text: string) => page.locator('.sidebar .nav-main[aria-current=page]', { hasText: text });
@@ -106,10 +106,10 @@ test.describe('⌘ fires every default shortcut', () => {
     await expect(sheet(page)).toHaveCount(0);
   });
 
-  test('⌘1–5 go Home, Assignments, Calendar, Files, Flashcards', async ({ page, mod }) => {
+  test('⌘1–5 go Home, Tasks, Calendar, Files, Flashcards', async ({ page, mod }) => {
     await open(page);
     const views: [string, string][] = [
-      ['2', 'Assignments'],
+      ['2', 'Tasks'],
       ['3', 'Calendar'],
       ['4', 'Files'],
       ['5', 'Flashcards'],
@@ -125,11 +125,11 @@ test.describe('⌘ fires every default shortcut', () => {
   test('⌘[ goes back and ⌘] goes forward', async ({ page, mod }) => {
     await open(page);
     await page.keyboard.press(`${mod}+2`);
-    await expect(viewTitle(page, 'Assignments')).toBeVisible();
+    await expect(viewTitle(page, 'Tasks')).toBeVisible();
     await page.keyboard.press(`${mod}+4`);
     await expect(viewTitle(page, 'Files')).toBeVisible();
     await page.keyboard.press(`${mod}+BracketLeft`);
-    await expect(viewTitle(page, 'Assignments')).toBeVisible();
+    await expect(viewTitle(page, 'Tasks')).toBeVisible();
     await page.keyboard.press(`${mod}+BracketRight`);
     await expect(viewTitle(page, 'Files')).toBeVisible();
   });
@@ -164,10 +164,10 @@ test.describe('Control does not fire them on a Mac', () => {
   test('Alt+ArrowLeft/Right does not go back or forward', async ({ page, mod }) => {
     await open(page);
     await page.keyboard.press(`${mod}+2`);
-    await expect(viewTitle(page, 'Assignments')).toBeVisible();
+    await expect(viewTitle(page, 'Tasks')).toBeVisible();
     await page.keyboard.press('Alt+ArrowLeft');
     await settle(page);
-    await expect(viewTitle(page, 'Assignments')).toBeVisible();
+    await expect(viewTitle(page, 'Tasks')).toBeVisible();
     await page.keyboard.press(`${mod}+BracketLeft`);
     await expect(home(page)).toBeVisible();
     await page.keyboard.press('Alt+ArrowRight');

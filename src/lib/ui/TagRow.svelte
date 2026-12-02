@@ -12,7 +12,6 @@
   const list = $derived(tags.of(table, id));
 
   function open(name: string) {
-    ui.assignmentSheet = null;
     ui.eventSheet = null;
     ui.filePreview = null;
     store.openTag(name);

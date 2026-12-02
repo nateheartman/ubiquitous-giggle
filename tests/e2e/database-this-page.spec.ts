@@ -9,7 +9,8 @@ const colOf = async (page: Page, name: string) =>
   (await page.locator('.head .th').allTextContents()).findIndex((t) => t.trim().startsWith(name));
 
 async function newDatabase(page: Page, template: string, name: string) {
-  await page.click('.section-head:has-text("Databases") .section-add', { force: true });
+  await page.click('.section-head:has-text("Resources") .section-add', { force: true });
+  await page.getByRole('menuitem', { name: 'New database' }).click();
   await page.click(`.tile:has-text("${template}")`);
   await page.waitForTimeout(500);
   await page.keyboard.type(name);
@@ -53,7 +54,7 @@ async function linkView(page: Page, database: string) {
 async function filterToThisPage(page: Page) {
   const block = page.locator('.database-block');
   await block.locator('.icon-btn[aria-label="Filter"]').click();
-  await page.click('.popover button:has-text("Add a filter")');
+  await page.click('.popover button:has-text("Add filter rule")');
   await page.locator('.filters select').first().selectOption({ label: 'ProjectRelation' });
   await page.click('.filters .choice:has-text("This page")');
   await page.keyboard.press('Escape');
@@ -130,11 +131,12 @@ test('a Tasks view filtered to "This page" shows its own page\'s tasks and files
     expect(sourceChips.join(' ')).not.toContain('This page');
     // "This page" is only offered in a linked block.
     await page.click('.tools .icon-btn[aria-label="Filter"]');
-    await page.click('.popover button:has-text("Add a filter")');
+    await page.click('.popover button:has-text("Add filter rule")');
     await page.locator('.filters select').first().selectOption({ label: 'ProjectRelation' });
     await expect(page.locator('.filters .choice', { hasText: 'Alpha' })).toBeVisible();
     await expect(page.locator('.filters .choice', { hasText: 'This page' })).toHaveCount(0);
-    await page.click('.filters button[aria-label="Remove filter"]');
+    await page.click('.filters .rule .more');
+    await page.click('.menu .item:has-text("Delete")');
     await page.keyboard.press('Escape');
   });
 

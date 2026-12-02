@@ -1,44 +1,66 @@
 <script lang="ts">
   /**
    * "Get set up" on Home, for a new workspace: the few steps that make the
-   * app useful for school, each ticked off as soon as it's done (whichever
+   * app useful, each ticked off as soon as it's done (whichever
    * way it was done). It goes away when every step is done, or when closed.
    */
   import Icon from '../components/Icon.svelte';
   import { cards } from '../cards.svelte';
   import { t } from '../i18n';
   import { importCalendar } from '../ics-import.svelte';
-  import { planner } from '../planner.svelte';
+  import { events } from '../events.svelte';
+  import { ROLE_IDS } from '../builtins.svelte';
+  import { addTask } from '../capture';
+  import { databases } from '../databases.svelte';
+  import { ui } from '../ui.svelte';
   import { prefs } from '../prefs.svelte';
   import { store } from '../store.svelte';
   import { STARTERS } from '../editor/starters';
 
   const deck = STARTERS.find((s) => s.key === 'cards')!;
 
+  /** Whether a built-in database has a row of its own (not a template, not in the trash). */
+  const hasRow = (dbId: string) => [...store.placed.values()].some((p) => p.parentId === dbId && !p.deletedAt && !databases.isTemplate(p.id));
+
+  /** Asks for a name and adds an Area (its screen opens). */
+  async function addArea() {
+    const res = await ui.prompt({ title: t('shell.sidebar.newArea'), placeholder: t('shell.sidebar.areaName'), confirmLabel: t('common.actions.add'), icon: 'layers' });
+    if (!res) return;
+    const row = await databases.addRow(ROLE_IDS.areas, { title: res.value });
+    if (row) store.openArea(row.id);
+  }
+
+  /** Asks for a name and adds a task (in Tasks › Unsorted), then opens it. */
+  async function newTask() {
+    const res = await ui.prompt({ title: t('planner.project.newTaskTitle'), placeholder: t('planner.project.taskName'), confirmLabel: t('common.actions.add'), icon: 'check-square' });
+    const id = res ? await addTask(res.value) : null;
+    if (id) store.open(id);
+  }
+
   const steps = $derived([
     {
-      key: 'courses',
-      title: t('sheets.setup.courses.title'),
-      text: t('sheets.setup.courses.text'),
-      done: planner.courses.length > 0,
-      action: t('sheets.setup.courses.action'),
-      run: () => void planner.promptCourse(),
+      key: 'areas',
+      title: t('sheets.setup.areas.title'),
+      text: t('sheets.setup.areas.text'),
+      done: hasRow(ROLE_IDS.areas),
+      action: t('sheets.setup.areas.action'),
+      run: () => void addArea(),
     },
     {
       key: 'schedule',
       title: t('sheets.setup.schedule.title'),
       text: t('sheets.setup.schedule.text'),
-      done: planner.events.some((e) => !e.deletedAt),
+      done: events.all.some((e) => !e.deletedAt),
       action: t('sheets.setup.schedule.action'),
       run: () => void importCalendar(),
     },
     {
-      key: 'assignment',
-      title: t('sheets.setup.assignment.title'),
-      text: t('sheets.setup.assignment.text'),
-      done: planner.assignments.some((a) => !a.deletedAt),
-      action: t('sheets.setup.assignment.action'),
-      run: () => planner.newAssignment(),
+      key: 'task',
+      title: t('sheets.setup.task.title'),
+      text: t('sheets.setup.task.text'),
+      done: hasRow(ROLE_IDS.tasks),
+      action: t('sheets.setup.task.action'),
+      run: () => void newTask(),
     },
     {
       key: 'cards',

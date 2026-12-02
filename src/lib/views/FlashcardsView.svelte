@@ -4,9 +4,8 @@
   import Icon from '../components/Icon.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import { cards, type Deck } from '../cards.svelte';
-  import { colorVar } from '../colors';
   import { t } from '../i18n';
-  import { planner } from '../planner.svelte';
+  import { builtins } from '../builtins.svelte';
   import { Progressive, takeGrouped } from '../progressive.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
@@ -20,19 +19,25 @@
 
   onMount(() => void cards.load());
 
-  /** Decks under each course's notes folder, then the rest. */
+  /** Decks in each Area (theirs, or the one they're filed under through a project), then the rest. */
   const groups = $derived.by(() => {
-    const used = new Set<string>();
-    const out: { key: string; label: string; color: string | null; courseId: string | null; decks: Deck[] }[] = [];
-    for (const c of planner.courses) {
-      if (!c.pageId) continue;
-      const decks = cards.decksUnder(c.pageId);
-      if (!decks.length) continue;
-      decks.forEach((d) => used.add(d.pageId));
-      out.push({ key: c.id, label: c.name || t('common.untitled'), color: colorVar(c.color), courseId: c.id, decks });
+    const byArea = new Map<string, Deck[]>();
+    const rest: Deck[] = [];
+    for (const d of cards.decks) {
+      const area = builtins.effectiveArea(d.pageId);
+      if (area) byArea.set(area, [...(byArea.get(area) ?? []), d]);
+      else rest.push(d);
     }
-    const rest = cards.decks.filter((d) => !used.has(d.pageId));
-    if (rest.length) out.push({ key: 'other', label: out.length ? t('library.flashcards.otherDecks') : t('library.flashcards.decks'), color: null, courseId: null, decks: rest });
+    const out: { key: string; label: string; color: string | null; areaId: string | null; decks: Deck[] }[] = [];
+    for (const a of builtins.liveAreas()) {
+      const decks = byArea.get(a.id);
+      if (!decks) continue;
+      out.push({ key: a.id, label: a.title || t('common.untitled'), color: builtins.areaColor(a.id), areaId: a.id, decks });
+      byArea.delete(a.id);
+    }
+    // Decks in an Area that's archived or gone count with the rest.
+    rest.push(...[...byArea.values()].flat());
+    if (rest.length) out.push({ key: 'other', label: out.length ? t('library.flashcards.otherDecks') : t('library.flashcards.decks'), color: null, areaId: null, decks: rest });
     return out;
   });
 
@@ -103,7 +108,7 @@
     <h2 class="group-title">
       <span class="g-label">
         {#if g.color}<span class="dot" style:--dot={g.color}></span>{/if}
-        {#if g.courseId}<button class="course-link" onclick={() => store.openCourse(g.courseId!)}>{g.label}</button>{:else}{g.label}{/if}
+        {#if g.areaId}<button class="area-link" onclick={() => store.open(g.areaId!)}>{g.label}</button>{:else}{g.label}{/if}
       </span>
       {#if due && g.decks.length > 1}
         <button class="see-all" onclick={() => studyGroup(g.decks, g.label)}>{t('library.flashcards.study', { count: due })} <Icon name="chevron-right" size={12} stroke={2.2} /></button>
@@ -145,11 +150,11 @@
     align-items: center;
     gap: 8px;
   }
-  .course-link {
+  .area-link {
     color: inherit;
     font: inherit;
   }
-  .course-link:hover {
+  .area-link:hover {
     color: var(--text);
   }
   .see-all {

@@ -8,7 +8,6 @@
   import { fileMenuItems, renameFile } from '../file-actions';
   import { t } from '../i18n';
   import { KINDS, fileKind, fileSrc, library, previewable } from '../library.svelte';
-  import { planner } from '../planner.svelte';
   import { store } from '../store.svelte';
   import { formatBytes, relativeTime } from '../time';
   import { ui } from '../ui.svelte';
@@ -44,11 +43,6 @@
   function openPage(pid: string) {
     close();
     store.open(pid);
-  }
-
-  function openAssignment(aid: string) {
-    close();
-    planner.openAssignment(aid);
   }
 </script>
 
@@ -105,21 +99,14 @@
         <div>
           <h3 class="group-title">{t('library.preview.usedIn')}</h3>
           <div class="group">
-            {#each used.pages as p (p.id)}
+            {#each used as p (p.id)}
               <button class="group-row compact use" onclick={() => openPage(p.id)}>
                 <span class="use-icon">{#if p.icon}<PageIcon icon={p.icon} />{:else}<Icon name={store.defaultIcon(p)} size={15} />{/if}</span>
                 <span class="use-name">{p.title || t('common.untitled')}</span>
                 <Icon name="chevron-right" size={13} stroke={2} />
               </button>
             {/each}
-            {#each used.assignments as a (a.id)}
-              <button class="group-row compact use" onclick={() => openAssignment(a.id)}>
-                <span class="use-icon" style:color={planner.courseColor(a.courseId)}><Icon name="assignment" size={15} /></span>
-                <span class="use-name">{a.title || t('common.untitled')}</span>
-                <Icon name="chevron-right" size={13} stroke={2} />
-              </button>
-            {/each}
-            {#if !used.pages.length && !used.assignments.length}
+            {#if !used.length}
               <div class="group-row compact"><span class="row-label"><small>{t('library.preview.notUsed')}</small></span></div>
             {/if}
           </div>

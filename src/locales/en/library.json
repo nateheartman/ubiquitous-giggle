@@ -52,7 +52,7 @@
       "otherKinds": "Other",
       "@otherKinds": "filter chip that shows the files of other kinds (archives, code, anything else)",
       "unused": "Unused",
-      "@unused": "filter chip that shows the files no page or assignment uses"
+      "@unused": "filter chip that shows the files no page uses"
     },
     "sortBy": "Sort By",
     "@sortBy": "heading of the menu that chooses the order of files",
@@ -72,19 +72,19 @@
       "one": "Used in {count} place",
       "other": "Used in {count} places"
     },
-    "@usedInPlaces": "tooltip on a file tile's link icon: how many pages and assignments use the file",
+    "@usedInPlaces": "tooltip on a file tile's link icon: how many pages use the file",
     "uses": {
       "=0": "Unused",
       "one": "Used in {count}",
       "other": "Used in {count}"
     },
-    "@uses": "a narrow column in the list of files: how many pages and assignments use the file, or that none do",
+    "@uses": "a narrow column in the list of files: how many pages use the file, or that none do",
     "noMatches": "No matches",
     "noMatchesText": "Try a different name.",
     "nothingHere": "Nothing here",
     "nothingHereText": "No files of this kind.",
     "empty": "No files yet",
-    "emptyText": "Drop files here, attach them to assignments, or drag them into a page. They’re kept on this computer.",
+    "emptyText": "Drop files here, or drag them into a page. They’re kept on this computer.",
     "dropToAdd": "Drop to add to Files",
     "@dropToAdd": "shown while files are dragged over the Files view; Files is the view's name",
     "addedFile": "Added “{name}”",
@@ -101,7 +101,7 @@
       "one": "“{name}” is used in {count} place. It keeps working there until you empty the Trash.",
       "other": "“{name}” is used in {count} places. It keeps working there until you empty the Trash."
     },
-    "@trashInUse": "asks before moving a file that pages or assignments use to the Trash; {name} is the file's name, {count} how many places use it",
+    "@trashInUse": "asks before moving a file that pages use to the Trash; {name} is the file's name, {count} how many places use it",
     "movedToTrash": "Moved “{name}” to Trash",
     "@movedToTrash": "message after a file was moved to the Trash; {name} is the file's name",
     "savedToDownloads": "Saved {name} to Downloads",
@@ -123,8 +123,8 @@
     "added": "Added",
     "@added": "label of the row with when the file was added (\"3 days ago\")",
     "usedIn": "Used In",
-    "@usedIn": "heading above the list of pages and assignments that use the file",
-    "notUsed": "Not used in any page or assignment",
+    "@usedIn": "heading above the list of pages that use the file",
+    "notUsed": "Not used in any page",
     "gone": "This file is no longer in your library."
   },
   "flashcards": {
@@ -154,9 +154,9 @@
     "allDecks": "All Decks",
     "@allDecks": "title of a study session with the cards from every deck",
     "decks": "Decks",
-    "@decks": "heading above the list of flashcard decks (pages with flashcards) when no course has any",
+    "@decks": "heading above the list of flashcard decks (pages with flashcards) when no Area has any",
     "otherDecks": "Other Decks",
-    "@otherDecks": "heading above the decks that aren't in any course's notes, below the courses' decks",
+    "@otherDecks": "heading above the decks that aren't in any Area, below the Areas' decks",
     "studyDue": "Study Due Cards",
     "studyAll": "Study All Cards",
     "openPage": "Open Page",
@@ -193,7 +193,7 @@
   },
   "study": {
     "label": "Study {title}",
-    "@label": "screen-reader name of the study window; {title} is what is being studied (a deck's page, a course, or All Decks)",
+    "@label": "screen-reader name of the study window; {title} is what is being studied (a deck's page, an Area, or All Decks)",
     "shuffle": "Shuffle",
     "@shuffle": "tooltip of the button that shows the cards in random order (it is off)",
     "shuffled": "Shuffled",

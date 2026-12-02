@@ -1,12 +1,11 @@
 <script lang="ts">
   import PageIcon from '../components/PageIcon.svelte';
-  import Icon from '../components/Icon.svelte';
   import { onMount } from 'svelte';
   import { calendar, itemsByDay, type DayItems } from '../calendar.svelte';
   import { clock } from '../clock.svelte';
   import { formatHour, formatTime, fromMinutes, minutes, parseDate, type Occurrence } from '../dates';
-  import { assignmentMenuItems, eventMenuItems } from '../item-actions';
-  import { planner } from '../planner.svelte';
+  import { eventMenuItems } from '../item-actions';
+  import { events } from '../events.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
   import { t } from '../i18n';
@@ -16,7 +15,7 @@
 
   const HOUR = 48;
   const items = $derived(itemsByDay(days[0], days[6]));
-  const empty: DayItems = { allDay: [], timed: [], due: [], rows: [], deadlines: [] };
+  const empty: DayItems = { allDay: [], timed: [], rows: [] };
   let scroller: HTMLDivElement;
   let overDay = $state<string | null>(null);
 
@@ -84,7 +83,7 @@
     ui.openMenu({ x: e.clientX, y: e.clientY, items: list });
   }
 
-  function start(e: DragEvent, kind: 'event' | 'assignment' | 'row', id: string, from: string, session?: string, prop?: string) {
+  function start(e: DragEvent, kind: 'event' | 'row', id: string, from: string, session?: string, prop?: string) {
     if (!e.dataTransfer) {
       e.preventDefault();
       return;
@@ -131,19 +130,13 @@
         {#each d.allDay as occ (occ.key)}
           <button
             class="chip-ev pill"
-            style:--c={planner.eventColor(occ.event)}
+            style:--c={events.eventColor(occ.event)}
             draggable="true"
             ondragstart={(e) => start(e, 'event', occ.event.id, day, occ.start)}
             ondragend={() => (calendar.drag = null)}
-            onclick={() => planner.openEvent(occ.event.id, occ.start)}
+            onclick={() => events.openEvent(occ.event.id, occ.start)}
             oncontextmenu={(e) => menu(e, eventMenuItems(occ.event.id, occ.start))}>{occ.event.title || t('planner.untitledEvent')}</button
           >
-        {/each}
-        {#each d.deadlines as p (p.id)}
-          <button class="chip-ev deadline" class:done={p.status === 'done'} style:--c={planner.projectColor(p.id)} onclick={() => store.openProject(p.id)} data-tip={t('planner.project.deadlineTip', { name: p.name || t('common.untitled') })}>
-            <Icon name="flag" size={11} stroke={2.2} />
-            <span class="label">{p.name || t('common.untitled')}</span>
-          </button>
         {/each}
         {#each d.rows as r (r.key)}
           {@const page = store.byId.get(r.row.id)}
@@ -159,22 +152,6 @@
             <span class="square"></span>
             <span class="label">{#if page?.icon}<PageIcon icon={page.icon} />&nbsp;{/if}{page?.title || t('common.untitled')}</span>
             {#if r.time}<span class="t">{formatTime(r.time)}</span>{/if}
-          </button>
-        {/each}
-        {#each d.due as a (a.id)}
-          <button
-            class="chip-ev due"
-            class:done={a.status === 'done'}
-            style:--c={planner.courseColor(a.courseId)}
-            draggable="true"
-            ondragstart={(e) => start(e, 'assignment', a.id, day)}
-            ondragend={() => (calendar.drag = null)}
-            onclick={() => planner.openAssignment(a.id)}
-            oncontextmenu={(e) => menu(e, assignmentMenuItems(a.id))}
-          >
-            <span class="ring round"></span>
-            <span class="label">{a.title || t('common.untitled')}</span>
-            {#if a.dueTime}<span class="t">{formatTime(a.dueTime)}</span>{/if}
           </button>
         {/each}
       </div>
@@ -214,7 +191,7 @@
             <button
               class="block"
               class:short={b.height < 36}
-              style:--c={planner.eventColor(ev)}
+              style:--c={events.eventColor(ev)}
               style:top="{b.top}px"
               style:height="{b.height}px"
               style:left="calc({(b.col / b.cols) * 100}% + 2px)"
@@ -222,7 +199,7 @@
               draggable="true"
               ondragstart={(e) => start(e, 'event', ev.id, day, b.occ.start)}
               ondragend={() => (calendar.drag = null)}
-              onclick={() => planner.openEvent(ev.id, b.occ.start)}
+              onclick={() => events.openEvent(ev.id, b.occ.start)}
               oncontextmenu={(e) => menu(e, eventMenuItems(ev.id, b.occ.start))}
             >
               <span class="b-title">{ev.title || t('planner.untitledEvent')}</span>
@@ -329,14 +306,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .chip-ev.deadline {
-    color: color-mix(in srgb, var(--c) 70%, var(--text));
-    font-weight: var(--fw-550);
-  }
-  .chip-ev.deadline.done .label {
-    color: var(--text-3);
-    text-decoration: line-through;
-  }
   .chip-ev:hover {
     background: var(--fill-2);
   }
@@ -350,26 +319,12 @@
   .pill:hover {
     background: color-mix(in srgb, var(--c) 28%, transparent);
   }
-  .ring {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    box-shadow: inset 0 0 0 1.5px var(--c);
-  }
   .square {
     flex: none;
     width: 7px;
     height: 7px;
     border-radius: 2px;
     background: var(--c);
-  }
-  .due.done .ring {
-    background: var(--c);
-  }
-  .due.done .label {
-    color: var(--text-3);
-    text-decoration: line-through;
   }
   .label {
     flex: 1;

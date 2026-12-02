@@ -3,15 +3,14 @@ import { mount, unmount } from 'svelte';
 import ItemChip from './ItemChip.svelte';
 import { t } from '../i18n';
 import { library } from '../library.svelte';
-import { planner } from '../planner.svelte';
+import { events } from '../events.svelte';
 import { store } from '../store.svelte';
 
 /** What a mention points at. Old documents have no kind: those are pages. */
-export type MentionKind = 'page' | 'assignment' | 'event' | 'file';
+export type MentionKind = 'page' | 'event' | 'file';
 
 export function titleOf(id: string, kind: MentionKind = 'page'): string {
-  if (kind === 'assignment') return planner.assignmentById.get(id)?.title || t('common.untitled');
-  if (kind === 'event') return planner.eventById.get(id)?.title || t('common.untitled');
+  if (kind === 'event') return events.byId.get(id)?.title || t('common.untitled');
   if (kind === 'file') return library.byId.get(id)?.name || t('blocks.file.fallbackName');
   return store.byId.get(id)?.title || t('common.untitled');
 }
@@ -61,7 +60,7 @@ export const PageLink = Node.create({
   addNodeView: () => chipView(true),
 });
 
-/** An inline link to a page, assignment, event or file, inserted with "@". */
+/** An inline link to a page, event or file, inserted with "@". */
 export const Mention = Node.create({
   name: 'mention',
   group: 'inline',
@@ -76,7 +75,7 @@ export const Mention = Node.create({
       parseHTML: (el: HTMLElement) => el.getAttribute('data-kind') || 'page',
       renderHTML: (attrs: Record<string, any>) => (attrs.kind && attrs.kind !== 'page' ? { 'data-kind': attrs.kind } : {}),
     },
-    /** For an event: the one session meant (lecture notes link their class). */
+    /** For an event: the one session meant (meeting notes link their meeting). */
     date: {
       default: null,
       parseHTML: (el: HTMLElement) => el.getAttribute('data-date'),

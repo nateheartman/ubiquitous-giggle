@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** The round completion check used for assignments everywhere. */
+  /** The round completion check used for tasks everywhere. */
   let {
     done,
     color = 'var(--accent)',

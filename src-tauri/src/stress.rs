@@ -7,7 +7,7 @@
 //! with THOUGHTDESK_DATA_DIR to try the UI against it).
 
 use crate::db::{Db, PagePatch, Table};
-use crate::planner::{AssignmentPatch, EventPatch};
+use crate::planner::EventPatch;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -114,8 +114,8 @@ pub struct Workspace {
 }
 
 /// ~5,000 pages (three levels deep, plus one 40-level chain), 2,000 files,
-/// 1,500 assignments, 1,500 events, 600 trashed pages and three monster
-/// pages (a long book, 2,000 to-dos, 1,000 flashcards).
+/// 1,500 events, 600 trashed pages and three monster pages (a long book,
+/// 2,000 to-dos, 1,000 flashcards).
 pub fn build(dir: PathBuf) -> Workspace {
     let _ = std::fs::remove_dir_all(&dir);
     let db = Db::open(&dir).expect("open");
@@ -181,9 +181,6 @@ pub fn build(dir: PathBuf) -> Workspace {
 
     for i in 0..1500 {
         let day = format!("2026-{:02}-{:02}", 1 + i % 12, 1 + i % 28);
-        let p: AssignmentPatch =
-            serde_json::from_value(json!({ "title": rng.sentence(4), "dueDate": day, "notes": rng.sentence(30) })).unwrap();
-        db.create_assignment(p).unwrap();
         let e: EventPatch =
             serde_json::from_value(json!({ "title": rng.sentence(3), "startDate": day, "startTime": "09:00" })).unwrap();
         db.create_event(e).unwrap();
@@ -243,7 +240,6 @@ fn stress() {
     time("list_decks (sidebar counts)", 3, || db.list_decks("2026-10-12").unwrap());
     time("file_usage", 1, || db.file_usage().unwrap());
     time("list_files", 3, || db.list_files().unwrap());
-    time("list_assignments", 3, || db.list_assignments().unwrap());
     time("list_events", 3, || db.list_events().unwrap());
     time("live_count(pages)", 3, || db.live_count(Table::Pages).unwrap());
     time("collect_garbage", 1, || crate::files::collect_garbage(db));

@@ -1,14 +1,15 @@
 /**
  * Filtering, sorting, grouping, searching and summing up rows. Works on
  * plain values from a Ctx (the databases store provides it), so it knows
- * nothing about pages, courses or formulas.
+ * nothing about pages, Areas or formulas.
  */
 
+import { certainRules, mapRules, rulesOf, testTree } from './filter-tree';
 import { byKey } from './order';
 import { CALC_LABELS, formatDay, formatNumber, isoDate, kindOf, toDate, type ValueKind } from './schema';
 import { t, type PluralKey, type TextKey } from '../i18n';
 import { fmt } from '../i18n/format';
-import type { CalcFn, DateValue, DbRow, FilterRule, Property, SortRule } from '../types';
+import type { CalcFn, DateValue, DbRow, FilterGroup, FilterRule, Property, SortRule } from '../types';
 
 /** A message without plural forms. */
 type Key = TextKey;
@@ -22,11 +23,11 @@ export interface Ctx {
   get(row: DbRow, p: Property): Plain;
   text(row: DbRow, p: Property): string;
   kind(p: Property): ValueKind;
-  /** Where an option (or course) sits in its list, for sorting and grouping. */
+  /** Where an option (or Area) sits in its list, for sorting and grouping. */
   rank(p: Property, key: string): number;
   /** Every group an option-like property can have, in order. */
   groups(p: Property): { key: string; label: string; color?: string }[];
-  /** A value's name (an option's name, a course's name…). */
+  /** A value's name (an option's name, an Area's name…). */
   label(p: Property, key: string): string;
   today: string;
 }
@@ -346,15 +347,14 @@ export const NO_PAGE = '@none';
 export const isToken = (id: string) => id === THIS_PAGE || id === NO_PAGE;
 
 /**
- * The rules with "This page" swapped for the host page's id. `host` gives it
+ * The tree with "This page" swapped for the host page's id. `host` gives it
  * per rule (it depends on the property: the host must be a row of the
- * database the relation points to), or null when there's none. Rules
- * without the token come back as they were.
+ * database the relation points to), or null when there's none. A tree
+ * without the token comes back as it was.
  */
-export function resolveThisPage(rules: FilterRule[], host: (rule: FilterRule) => string | null): FilterRule[] {
+export function resolveThisPage(g: FilterGroup, host: (rule: FilterRule) => string | null): FilterGroup {
   const has = (r: FilterRule) => Array.isArray(r.value) && (r.value as unknown[]).includes(THIS_PAGE);
-  if (!rules.some(has)) return rules;
-  return rules.map((r) => {
+  return mapRules(g, (r) => {
     if (!has(r)) return r;
     const id = host(r) ?? NO_PAGE;
     return { ...r, value: (r.value as string[]).map((x) => (x === THIS_PAGE ? id : x)) };
@@ -363,18 +363,18 @@ export function resolveThisPage(rules: FilterRule[], host: (rule: FilterRule) =>
 
 /**
  * The relation values a new row gets from a view's filters: each "has any"
- * rule's rows. When rows need only match one rule (`any`), just the first
- * rule's, so a task made in a project's view gets that project but not also
- * its parent project. Stand-ins that didn't resolve are left out.
+ * rule's rows, from the rules every row must pass (`certainRules`; rules
+ * inside an "or" are left out, as the row needn't match them). A task made
+ * in a project's view gets that project. Stand-ins that didn't resolve are
+ * left out.
  */
-export function relationDefaults(rules: { prop: string; op: string; value?: unknown }[], match: 'all' | 'any'): Map<string, string[]> {
+export function relationDefaults(g: FilterGroup): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  for (const r of rules) {
+  for (const r of certainRules(g)) {
     if (r.op !== 'hasAny' || !Array.isArray(r.value)) continue;
     const ids = (r.value as string[]).filter((x) => typeof x === 'string' && x && !isToken(x));
     if (!ids.length) continue;
     out.set(r.prop, [...new Set([...(out.get(r.prop) ?? []), ...ids])]);
-    if (match === 'any') break;
   }
   return out;
 }
@@ -389,20 +389,10 @@ export function ruleActive(rule: FilterRule, p: Property | undefined, ctx: Ctx):
   return Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== '';
 }
 
-export function filterRows(
-  rows: DbRow[],
-  rules: FilterRule[],
-  match: 'all' | 'any',
-  props: Map<string, Property>,
-  ctx: Ctx,
-  weekStartsSunday = false,
-): DbRow[] {
-  const active = rules.filter((r) => ruleActive(r, props.get(r.prop), ctx));
-  if (!active.length) return rows;
-  return rows.filter((row) => {
-    const test = (r: FilterRule) => matches(row, r, props.get(r.prop)!, ctx, weekStartsSunday);
-    return match === 'any' ? active.some(test) : active.every(test);
-  });
+export function filterRows(rows: DbRow[], g: FilterGroup, props: Map<string, Property>, ctx: Ctx, weekStartsSunday = false): DbRow[] {
+  const active = (r: FilterRule) => ruleActive(r, props.get(r.prop), ctx);
+  if (!rulesOf(g).some(active)) return rows;
+  return rows.filter((row) => testTree(g, (r) => matches(row, r, props.get(r.prop)!, ctx, weekStartsSunday), active));
 }
 
 // ------------------------------------------------------------------- sorting

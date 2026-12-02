@@ -3,11 +3,9 @@
   import Modal from '../components/Modal.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import StatusCheck from '../ui/StatusCheck.svelte';
-  import { colorVar } from '../colors';
   import { formatDate, formatTime, REPEAT_LABELS } from '../dates';
   import { t } from '../i18n';
   import { previous, runImport, type ImportRow } from '../ics-import.svelte';
-  import { planner } from '../planner.svelte';
   import { ui } from '../ui.svelte';
   import type { IcsItem } from '../ics';
 
@@ -24,7 +22,7 @@
 
   const kinds = [
     { value: 'event' as const, label: t('sheets.import.asEvent'), icon: 'calendar' },
-    { value: 'assignment' as const, label: t('sheets.import.asAssignment'), icon: 'assignment' },
+    { value: 'task' as const, label: t('sheets.import.asTask'), icon: 'check-square' },
   ];
 
   /** "3 of 10 selected, 2 already imported, 1 simplified". */
@@ -37,12 +35,6 @@
   });
 
   const close = () => (ui.importSheet = null);
-
-  function courseColor(course: string | null): string {
-    if (!course) return 'var(--accent)';
-    const c = planner.courses.find((x) => x.name.trim().toLowerCase() === course.trim().toLowerCase());
-    return c ? colorVar(c.color) : 'var(--c-gray)';
-  }
 
   function when(r: ImportRow): string {
     const parts = [formatDate(r.startDate, { weekday: 'short', month: 'short', day: 'numeric' })];
@@ -86,7 +78,7 @@
           <div class="row-label grow">
             <span class="name">{r.title}</span>
             <small>
-              {when(r)}{#if r.course}<span class="course"><span class="dot" style:--dot={courseColor(r.course)}></span>{r.course}</span>{/if}
+              {when(r)}
             </small>
           </div>
           {#if r.simplified}<span class="chip" data-tip={t('sheets.import.firstOnlyTip')}>{t('sheets.import.firstOnly')}</span>{/if}
@@ -133,14 +125,6 @@
     align-items: center;
     gap: 8px;
     white-space: nowrap;
-  }
-  .course {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .group-row {
     justify-content: flex-start;

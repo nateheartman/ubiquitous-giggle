@@ -5,19 +5,25 @@
     "addIcon": "Add icon",
     "@addIcon": "button above a page's title that gives the page an icon (a verb phrase)",
     "addTag": "Add tag",
-    "@addTag": "button above a page's title that adds a tag like #exam to the page (a verb phrase)"
+    "@addTag": "button above a page's title that adds a tag like #exam to the page (a verb phrase)",
+    "addArea": "Add area",
+    "@addArea": "button above a page's title that puts the page in an Area, like Marketing (a verb phrase)"
   },
   "starters": {
     "region": "Start this page",
-    "@region": "screen-reader name of the row of ways to start an empty page (Lecture notes, Study guide, Database…)",
+    "@region": "screen-reader name of the row of ways to start an empty page (Notes, Study guide, Database…)",
     "startWith": "Start with",
-    "@startWith": "label in front of the buttons that fill an empty page from a starting point (Lecture notes, Study guide, Database…)",
+    "@startWith": "label in front of the buttons that fill an empty page from a starting point (Notes, Study guide, Database…)",
     "database": "Database",
     "@database": "button under an empty page that puts a new database (a table, board or tracker) in it; a noun",
     "databaseHint": "A table, board or tracker in this page",
     "@databaseHint": "tooltip of the Database button under an empty page"
   },
   "menu": {
+    "archive": "Archive",
+    "@archive": "page, row and database menu command (a verb): hides it, and what's under it, everywhere until it's restored from Archives",
+    "restore": "Restore",
+    "@restore": "page menu command (a verb) on an archived page: takes it out of Archives, back where it was",
     "addToFavorites": "Add to Favorites",
     "@addToFavorites": "page menu command; shown when the page isn't a favorite (its opposite is Remove from Favorites)",
     "removeFromFavorites": "Remove from Favorites",
@@ -82,31 +88,17 @@
   "@showInFolder": "command that opens the computer's file manager at a file or folder (in a file's menu, and on the message after exporting all notes)",
   "item": {
     "openNotesPage": "Open Notes Page",
-    "@openNotesPage": "menu command on an assignment or event that has a notes page: opens it (its opposite is Create Notes Page)",
+    "@openNotesPage": "menu command on an event that has a notes page: opens it (its opposite is Create Notes Page)",
     "createNotesPage": "Create Notes Page",
-    "@createNotesPage": "menu command on an assignment or event with no notes page yet: makes one and opens it",
+    "@createNotesPage": "menu command on an event with no notes page yet: makes one and opens it",
     "showInCalendar": "Show in Calendar",
-    "@showInCalendar": "menu command on an assignment or event: opens the calendar on its day"
-  },
-  "assignment": {
-    "markDone": "Mark as Done",
-    "@markDone": "assignment menu command; shown when it isn't done yet (its opposite is Mark as Not Done)",
-    "markNotDone": "Mark as Not Done",
-    "@markNotDone": "assignment menu command; shown when it is done, to open it again",
-    "inProgress": "In Progress",
-    "@inProgress": "assignment menu option with a check mark: the assignment has been started but isn't done (a status)",
-    "due": "Due",
-    "@due": "heading in an assignment's menu above the choices of due date (Today, Tomorrow, Next Week, No Due Date)",
-    "nextWeek": "Next Week",
-    "@nextWeek": "due-date choice in an assignment's menu, under the heading Due: Monday of next week",
-    "noDueDate": "No Due Date",
-    "@noDueDate": "due-date choice in an assignment's menu, under the heading Due: takes the due date away"
+    "@showInCalendar": "menu command on an event: opens the calendar on its day"
   },
   "event": {
     "openNotes": "Open Notes",
-    "@openNotes": "menu command on one class or event: opens the notes already taken for this session (its opposite is Take Notes)",
+    "@openNotes": "menu command on one session of an event: opens the notes already taken for this session (its opposite is Take Notes)",
     "takeNotes": "Take Notes",
-    "@takeNotes": "menu command on one class or event: starts a notes page for this session",
+    "@takeNotes": "menu command on one session of an event: starts a notes page for this session",
     "skipDate": "Skip This Date",
     "@skipDate": "menu command on one date of a repeating event: that date no longer happens, the others stay",
     "deleteSeries": "Delete Series",
@@ -136,7 +128,7 @@
       "one": "“#{name}” will be removed from {count} item. The items stay.",
       "other": "“#{name}” will be removed from {count} items. The items stay."
     },
-    "@deleteMessage": "text of the dialog that asks before deleting a tag; {name} is the tag's name (#{name} reads #exam), {count} how many pages, assignments, events and files carry it. The items themselves are not deleted"
+    "@deleteMessage": "text of the dialog that asks before deleting a tag; {name} is the tag's name (#{name} reads #urgent), {count} how many pages, events and files carry it. The items themselves are not deleted"
   },
   "export": {
     "progress": "Exporting your notes…",
@@ -229,5 +221,109 @@
     "@gathering": "shown briefly while the Galaxy view works out where every page goes, in big workspaces",
     "failed": "Couldn't read the links between your pages",
     "@failed": "message when the Galaxy view couldn't load which pages link to which; the stars are still shown, without their lines"
+  },
+  "archives": {
+    "subtitle": {
+      "one": "{count} archived item",
+      "other": "{count} archived items"
+    },
+    "@subtitle": "line under the Archives title; {count} is how many things were archived (each with what's under it)",
+    "kindFilter": "Show",
+    "@kindFilter": "screen-reader name of the row of chips (All, Projects, Areas, Resources) that narrows the Archives table",
+    "all": "All",
+    "@all": "chip over the Archives table that shows everything archived",
+    "projects": "Projects",
+    "@projects": "chip over the Archives table that shows only archived projects; one word",
+    "areas": "Areas",
+    "@areas": "chip over the Archives table that shows only archived Areas; one word",
+    "resources": "Resources",
+    "@resources": "chip over the Archives table that shows everything archived that isn't a project or an Area (pages, tasks, notes, databases); one word",
+    "sortBy": "Sort by {column}",
+    "@sortBy": "tooltip on a column heading of the Archives table, which sorts by it (clicked again, the other way round); {column} is the heading (Name, Type…)",
+    "search": "Filter archives",
+    "@search": "placeholder of the box that narrows the Archives table by name",
+    "columns": {
+      "name": "Name",
+      "@name": "column heading in the Archives table; one word",
+      "type": "Type",
+      "@type": "column heading in the Archives table: Project, Area, Task, Note, Database or Page; one word",
+      "area": "Area",
+      "@area": "column heading in the Archives table: the Area the item was in; one word",
+      "archivedOn": "Archived on",
+      "@archivedOn": "column heading in the Archives table: the day the item was archived",
+      "location": "Location",
+      "@location": "column heading in the Archives table: where the item sits (the pages above it); one word",
+      "actions": "Actions",
+      "@actions": "screen-reader name of the Archives table's last column, with the Restore and Move to trash buttons; one word"
+    },
+    "types": {
+      "project": "Project",
+      "@project": "type of an item in the Archives table: a row of Projects; one word",
+      "area": "Area",
+      "@area": "type of an item in the Archives table: a row of Areas; one word",
+      "task": "Task",
+      "@task": "type of an item in the Archives table: a row of Tasks; one word",
+      "note": "Note",
+      "@note": "type of an item in the Archives table: a row of Notes; one word",
+      "database": "Database",
+      "@database": "type of an item in the Archives table: a database; one word",
+      "page": "Page",
+      "@page": "type of an item in the Archives table: any other page; one word"
+    },
+    "expand": "Show what’s in it",
+    "@expand": "button beside an archived item in the Archives table: lists the pages, rows or tasks archived along with it",
+    "collapse": "Hide what’s in it",
+    "@collapse": "button beside an archived item in the Archives table, while what's archived along with it is listed: hides that list",
+    "inside": {
+      "one": "{count} inside",
+      "other": "{count} inside"
+    },
+    "@inside": "small count beside an archived item: how many pages, rows or tasks were archived along with it",
+    "more": {
+      "one": "{count} more",
+      "other": "{count} more"
+    },
+    "@more": "last line of a long list of what's archived along with an item, standing for the ones not shown",
+    "restoreHint": "Put it back where it was",
+    "@restoreHint": "tooltip of the Restore button in the Archives table",
+    "empty": "Nothing is archived",
+    "emptyText": "Archive a page, project or database from its menu to put it out of sight. It waits here until you restore it.",
+    "@emptyText": "text under \"Nothing is archived\" in the empty Archives view",
+    "noMatch": "Nothing archived here",
+    "@noMatch": "shown in the Archives table when the chosen chip or filter leaves no items"
+  },
+  "area": {
+    "open": "Open {name}",
+    "@open": "menu item on a page's Area chip that shows the Area's screen; {name} is the Area",
+    "none": "No area",
+    "@none": "menu item that takes a page out of its Area",
+    "noAreas": "No areas yet",
+    "change": "Change area",
+    "@change": "tooltip on the Area chip under a page's title",
+    "label": "Area: {name}",
+    "@label": "screen-reader name of the Area chip under a page's title; {name} is the Area",
+    "archivedName": "{name} · archived",
+    "@archivedName": "an Area shown on a page (its chip, or its pill in a table) when that Area is archived; {name} is the Area",
+    "archived": "Area: archived",
+    "@archived": "tooltip on an archived Area shown on a page, and on it in the Area menu; the page stays in it until another is picked",
+    "projects": "Projects",
+    "@projects": "heading on an Area's screen over the projects in it; one word",
+    "tasks": "Tasks",
+    "@tasks": "heading on an Area's screen over the tasks in it; one word",
+    "notes": "Notes",
+    "@notes": "heading on an Area's screen over the notes in it; one word",
+    "resources": "Resources",
+    "@resources": "heading on an Area's screen over the other pages in it (reference material); one word",
+    "items": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "@items": "under an Area's name on its screen: how many pages are in it; {count} is a number",
+    "openPage": "Open page",
+    "@openPage": "button on an Area's screen that opens the Area's own page (its notes and properties)",
+    "nothingHere": "Nothing here yet",
+    "gone": "This area is gone",
+    "@gone": "heading on the screen of an Area that was deleted",
+    "goneText": "It was deleted, so there's nothing to show."
   }
 }

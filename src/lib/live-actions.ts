@@ -1,5 +1,6 @@
 /** Menus for live sessions: writing with a friend (from the Friends page), and picking the page for a request. */
 
+import { builtins } from './builtins.svelte';
 import { cowork } from './cowork.svelte';
 import { nameOf } from './friends.svelte';
 import { t } from './i18n';
@@ -9,7 +10,7 @@ import type { Friend, LiveSession } from './cloud';
 import type { PageMeta } from './types';
 
 /** Pages that can be written together: ordinary pages that aren't live already. */
-const shareable = (p: PageMeta | null | undefined): p is PageMeta => !!p && !p.deletedAt && p.kind !== 'database' && !store.isRow(p) && !p.sharedRoom;
+const shareable = (p: PageMeta | null | undefined): p is PageMeta => !!p && !p.deletedAt && p.kind !== 'database' && !store.isRow(p) && !p.sharedRoom && !builtins.isArchived(p.id);
 
 const say = (e: unknown) => ui.toast(e instanceof Error ? e.message : String(e));
 

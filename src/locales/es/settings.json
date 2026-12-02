@@ -214,14 +214,12 @@
     "@title": "Configuración: el panel que elige qué muestra la barra lateral, en su lista y como título de ese panel (que sea corto)",
     "show": {
       "home": "Mostrar Inicio en la barra lateral",
-      "assignments": "Mostrar tareas en la barra lateral",
+      "tasks": "Mostrar tareas en la barra lateral",
       "calendar": "Mostrar Calendario en la barra lateral",
       "files": "Mostrar Archivos en la barra lateral",
       "cards": "Mostrar Flashcards en la barra lateral",
       "friends": "Mostrar Cowork en la barra lateral",
       "favorites": "Mostrar Favoritos en la barra lateral",
-      "courses": "Mostrar Cursos en la barra lateral",
-      "databases": "Mostrar Bases de Datos en la barra lateral",
       "tags": "Mostrar Etiquetas en la barra lateral"
     },
     "note": "Los ocultos aún están a un atajo o búsqueda de distancia. Haz clic derecho en un elemento de la barra lateral para ocultarlo de allí."
@@ -245,19 +243,19 @@
     "@title": "Configuración: el panel Calendario, en su lista y como título de ese panel (que sea corto)",
     "weekStart": "La semana comienza el",
     "import": "Importar un calendario",
-    "importHint": "Horarios de clase y fechas de vencimiento de un archivo .ics (Canvas, Google, Outlook)",
+    "importHint": "Eventos y fechas de vencimiento de un archivo .ics (Google, Outlook)",
     "importButton": "Importar…",
     "@importButton": "Configuración → Calendario: botón que elige un archivo de calendario para importar"
   },
   "reminders": {
     "title": "Recordatorios",
     "@title": "Configuración → Calendario: encabezado del grupo sobre recordatorios de notificación",
-    "assignments": "Tareas",
-    "@assignments": "Configuración → Recordatorios: la fila que elige cuándo ser recordado de las fechas de vencimiento de las tareas",
-    "assignmentsHint": "Un recordatorio una hora antes de cualquier cosa con una hora de vencimiento",
-    "assignmentReminders": "Recordatorios de tareas",
-    "assignmentsOff": "Desactivado",
-    "@assignmentsOff": "Configuración → Recordatorios → Tareas: opción para no recibir recordatorios",
+    "tasks": "Tareas",
+    "@tasks": "Configuración → Recordatorios: la fila que elige cuándo ser recordado de las fechas de vencimiento de las tareas",
+    "tasksHint": "Un recordatorio una hora antes de cualquier cosa con una hora de vencimiento",
+    "taskReminders": "Recordatorios de tareas",
+    "tasksOff": "Desactivado",
+    "@tasksOff": "Configuración → Recordatorios → Tareas: opción para no recibir recordatorios",
     "eveningBefore": "La noche anterior",
     "thatMorning": "Esa mañana",
     "events": "Antes de eventos",
@@ -271,19 +269,6 @@
     },
     "@minutes": "Configuración → Recordatorios → Antes de eventos: una opción, cuántos minutos antes de un evento recibir un recordatorio (corto, está en un botón pequeño); {count} es el número de minutos"
   },
-  "courses": {
-    "title": "Cursos",
-    "@title": "Configuración: el panel con la lista de cursos escolares, en su lista y como título de ese panel (que sea corto)",
-    "add": "Añadir curso",
-    "changeColor": "Cambiar color",
-    "assignmentCount": {
-      "one": "{count} tarea",
-      "other": "{count} tareas"
-    },
-    "@assignmentCount": "Configuración → Cursos: debajo del nombre de un curso, cuántas tareas tiene; {count} es el número",
-    "empty": "Los cursos agrupan tareas y eventos y les dan un color.",
-    "renameTitle": "Renombrar curso"
-  },
   "storage": {
     "title": "Almacenamiento",
     "@title": "Configuración: el panel sobre dónde y cómo se guardan las notas en este ordenador, en su lista y como título de ese panel (que sea corto)",
@@ -292,11 +277,6 @@
       "other": "<num>{count}</num><noun>Paginas</noun>"
     },
     "@pages": "Configuración → Almacenamiento: cuántas páginas hay, un número grande con una palabra debajo; <num> es el número, <noun> la palabra (mantén ambas etiquetas, no es necesario separarlas con espacio); {count} es el número",
-    "assignments": {
-      "one": "<num>{count}</num><noun>Tarea</noun>",
-      "other": "<num>{count}</num><noun>Tareas</noun>"
-    },
-    "@assignments": "Configuración → Almacenamiento: cuántas tareas hay, un número grande con una palabra debajo; <num> es el número, <noun> la palabra (mantén ambas etiquetas, no es necesario separarlas con espacio); {count} es el número",
     "events": {
       "one": "<num>{count}</num><noun>Evento</noun>",
       "other": "<num>{count}</num><noun>Eventos</noun>"
@@ -577,5 +557,11 @@
     "@rose": "Configuración → Tema de color: fondos rosas suaves",
     "dusk": "Crepúsculo",
     "@dusk": "Configuración → Tema de color: fondos violáceos suaves, como el cielo al atardecer"
+  },
+  "home": {
+    "label": "Página de inicio",
+    "hint": "Lo que abre Inicio",
+    "builtIn": "Inicio integrado",
+    "choice": "Página de inicio: {name}"
   }
 }

@@ -9,11 +9,11 @@
   import Backlinks from '../ui/Backlinks.svelte';
   import TagRow from '../ui/TagRow.svelte';
   import { clock } from '../clock.svelte';
-  import { colorVar, nextColor } from '../colors';
+  import { colorVar } from '../colors';
   import { addDays, diffDays, formatDate, fromMinutes, minutes, REPEAT_LABELS, repeatSentence } from '../dates';
   import { t } from '../i18n';
   import { openNotesPage } from '../item-actions';
-  import { planner } from '../planner.svelte';
+  import { events } from '../events.svelte';
   import { store } from '../store.svelte';
   import { relativeWhen } from '../time';
   import { ui, type SheetState } from '../ui.svelte';
@@ -27,8 +27,8 @@
   const { id, onCreated, date } = sheet;
   /** The event being edited; becomes the standalone copy once one session is split off. */
   let targetId = $state(id);
-  const existing = $derived(targetId ? planner.eventById.get(targetId) : undefined);
-  const series = $derived(id ? planner.eventById.get(id) : undefined);
+  const existing = $derived(targetId ? events.byId.get(targetId) : undefined);
+  const series = $derived(id ? events.byId.get(id) : undefined);
   /** Opened on one session of a repeating event. */
   const isSession = $derived(!!date && !!series && series.repeat !== 'none');
   let scope = $state<'this' | 'all'>('all');
@@ -47,7 +47,6 @@
     endDate: clock.today,
     endTime: '10:00' as string | null,
     color: '',
-    courseId: null as string | null,
     location: '',
     notes: '',
     repeat: 'none' as Repeat,
@@ -60,17 +59,16 @@
     if (!editingSession || !date) return existing;
     return { ...existing, startDate: date, endDate: addDays(date, diffDays(existing.startDate, existing.endDate)) };
   });
-  const course = $derived(form.courseId ? planner.courseById.get(form.courseId) : undefined);
   const page = $derived(existing?.pageId ? store.byId.get(existing.pageId) : undefined);
-  /** The session whose class notes the sheet offers. */
+  /** The session whose notes the sheet offers. */
   const sessionEvent = $derived(existing?.id);
   const sessionDate = $derived(existing && isSession ? (split ? existing.startDate : date) : undefined);
   const sessionNotes = $derived.by(() => {
-    const pid = sessionEvent && sessionDate ? planner.sessionPage(sessionEvent, sessionDate) : null;
+    const pid = sessionEvent && sessionDate ? events.sessionPage(sessionEvent, sessionDate) : null;
     return pid ? store.byId.get(pid) : undefined;
   });
   const allDay = $derived(form.startTime === null);
-  const color = $derived(form.color ? colorVar(form.color) : planner.courseColor(form.courseId));
+  const color = $derived(form.color ? colorVar(form.color) : 'var(--accent)');
 
   let titleEl: HTMLInputElement;
   onMount(() => {
@@ -86,7 +84,7 @@
       return;
     }
     if (!editingSession || !date) {
-      planner.updateEvent(existing.id, patch, { immediate: !typing });
+      events.updateEvent(existing.id, patch, { immediate: !typing });
       return;
     }
     // The first change to one session splits it off the series; changes made
@@ -95,10 +93,10 @@
       Object.assign(queued, patch);
       return;
     }
-    detaching = planner.detach(existing.id, date, patch).then((copy) => {
+    detaching = events.detach(existing.id, date, patch).then((copy) => {
       if (copy) {
         targetId = copy.id;
-        if (Object.keys(queued).length) planner.updateEvent(copy.id, queued, { immediate: true });
+        if (Object.keys(queued).length) events.updateEvent(copy.id, queued, { immediate: true });
       }
       queued = {};
       detaching = null;
@@ -126,7 +124,7 @@
 
   async function add() {
     ui.eventSheet = null;
-    const ev = await planner.addEvent({ ...draft, title: draft.title.trim() || t('sheets.event.defaultTitle') });
+    const ev = await events.addEvent({ ...draft, title: draft.title.trim() || t('sheets.event.defaultTitle') });
     if (ev) onCreated?.(ev.id);
   }
 
@@ -148,50 +146,16 @@
     );
   }
 
-  function courseMenu(e: MouseEvent) {
-    ui.openMenuAt(
-      e.currentTarget as Element,
-      [
-        { label: t('sheets.coursePicker.noCourse'), icon: 'x', checked: !form.courseId, action: () => set({ courseId: null }) },
-        ...(planner.activeCourses.length ? [{ separator: true } as const] : []),
-        ...planner.activeCourses.map((c) => ({
-          label: c.name || t('common.untitled'),
-          dot: colorVar(c.color),
-          checked: form.courseId === c.id,
-          action: () => set({ courseId: c.id }),
-        })),
-        { separator: true },
-        {
-          label: t('sheets.coursePicker.newCourse'),
-          icon: 'plus',
-          action: async () => {
-            const res = await ui.prompt({
-              title: t('sheets.coursePicker.newCourseTitle'),
-              placeholder: t('sheets.coursePicker.namePlaceholder'),
-              confirmLabel: t('sheets.coursePicker.addCourse'),
-              icon: 'book',
-              color: nextColor(planner.courses.map((c) => c.color)),
-            });
-            if (!res) return;
-            const c = await planner.addCourse(res.value, res.color);
-            if (c) set({ courseId: c.id });
-          },
-        },
-      ],
-      { alignRight: true },
-    );
-  }
-
   async function notesPage() {
     if (existing) {
-      await openNotesPage('event', existing.id);
+      await openNotesPage(existing.id);
       return;
     }
     ui.eventSheet = null;
-    const ev = await planner.addEvent({ ...draft, title: draft.title.trim() || t('sheets.event.defaultTitle') });
+    const ev = await events.addEvent({ ...draft, title: draft.title.trim() || t('sheets.event.defaultTitle') });
     if (!ev) return;
     onCreated?.(ev.id);
-    await openNotesPage('event', ev.id);
+    await openNotesPage(ev.id);
   }
 
   /** "Created just now", "Created 3 days ago", "Created Oct 20, 2025". */
@@ -296,15 +260,8 @@
     <h3 class="group-title">{t('sheets.details')}</h3>
     <div class="group">
       <div class="group-row">
-        <div class="row-label">{t('common.course')}</div>
-        <button class="btn small raised picker" onclick={courseMenu}>
-          {#if course}<span class="dot" style:--dot={colorVar(course.color)}></span>{course.name || t('common.untitled')}{:else}<span class="muted">{t('sheets.coursePicker.none')}</span>{/if}
-          <Icon name="chevron-down" size={12} stroke={2.2} />
-        </button>
-      </div>
-      <div class="group-row">
         <div class="row-label">{t('sheets.color')}</div>
-        <Swatches value={form.color} onchange={(c) => set({ color: c })} auto={course ? t('sheets.event.courseColor') : t('sheets.event.accentColor')} />
+        <Swatches value={form.color} onchange={(c) => set({ color: c })} auto={t('sheets.event.accentColor')} />
       </div>
       <div class="group-row">
         <div class="row-label">{t('sheets.event.location')}</div>
@@ -336,13 +293,13 @@
             <small>{sessionNotes ? t('sheets.event.sessionNotesSaved') : t('sheets.event.sessionNotesNone')}</small>
           </div>
           {#if sessionNotes}
-            <button class="btn small raised" onclick={() => void planner.takeNotes(sessionEvent!, sessionDate)}>
+            <button class="btn small raised" onclick={() => void events.takeNotes(sessionEvent!, sessionDate)}>
               {#if sessionNotes.icon}<span>{sessionNotes.icon}</span>{:else}<Icon name="page" size={14} />{/if}
               <span class="page-name">{sessionNotes.title || t('common.untitled')}</span>
               <Icon name="arrow-right" size={13} stroke={2} />
             </button>
           {:else}
-            <button class="btn small raised" onclick={() => void planner.takeNotes(sessionEvent!, sessionDate)}><Icon name="note" size={14} /> {t('sheets.takeNotes')}</button>
+            <button class="btn small raised" onclick={() => void events.takeNotes(sessionEvent!, sessionDate)}><Icon name="note" size={14} /> {t('sheets.takeNotes')}</button>
           {/if}
         </div>
       {/if}
@@ -372,8 +329,8 @@
     {#if existing && isSession && !split}
       <span>{repeatSentence(existing.repeat, existing.repeatUntil)}</span>
       <div class="actions">
-        <button class="btn small destructive" onclick={() => planner.skipDate(existing.id, date!)}>{t('sheets.event.deleteThis')}</button>
-        <button class="btn small destructive" onclick={() => planner.trash('events', existing.id)}>{t('sheets.event.deleteSeries')}</button>
+        <button class="btn small destructive" onclick={() => events.skipDate(existing.id, date!)}>{t('sheets.event.deleteThis')}</button>
+        <button class="btn small destructive" onclick={() => events.trash(existing.id)}>{t('sheets.event.deleteSeries')}</button>
         <button class="btn small primary" onclick={close}>{t('common.actions.done')}</button>
       </div>
     {:else if existing}
@@ -381,7 +338,7 @@
         {#if split}{t('sheets.event.changedSeparately')}{:else if form.repeat !== 'none'}{repeatSentence(form.repeat, form.repeatUntil)}{:else}{createdText(existing.createdAt)}{/if}
       </span>
       <div class="actions">
-        <button class="btn small destructive" onclick={() => planner.trash('events', existing.id)}>{t('common.actions.moveToTrash')}</button>
+        <button class="btn small destructive" onclick={() => events.trash(existing.id)}>{t('common.actions.moveToTrash')}</button>
         <button class="btn small primary" onclick={close}>{t('common.actions.done')}</button>
       </div>
     {:else}
@@ -397,7 +354,7 @@
 <style>
   .swatch {
     flex: none;
-    /* 4 + 12 + 4 = the 20px check in the assignment sheet, so titles line up. */
+    /* 4 + 12 + 4 = a 20px check, so titles line up with a task's. */
     width: 12px;
     height: 12px;
     margin: 0 4px;
@@ -440,9 +397,6 @@
     gap: 8px;
   }
   .picker :global(svg) {
-    color: var(--text-3);
-  }
-  .muted {
     color: var(--text-3);
   }
   .page-name {

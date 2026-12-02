@@ -3,16 +3,12 @@
   "markDone": "Marcar como hecha",
   "markNotDone": "Marcar como pendiente",
   "dueDate": "Fecha de entrega",
-  "newAssignment": "Nueva tarea",
   "newEvent": "Nuevo evento",
+  "newTask": "Nueva tarea",
   "untitledEvent": "Nuevo evento",
   "dueThisWeek": {
     "one": "{count} vence esta semana",
     "other": "{count} vencen esta semana"
-  },
-  "overdue": {
-    "one": "{count} atrasada",
-    "other": "{count} atrasadas"
   },
   "dates": {
     "noDueDate": "Sin fecha de entrega",
@@ -41,23 +37,19 @@
     "weekly": "Se repite cada semana hasta el {date}",
     "monthly": "Se repite cada mes hasta el {date}"
   },
-  "inboxTitle": "Bandeja de entrada",
   "capture": {
-    "addedToInbox": "Añadido a la bandeja de entrada",
-    "noteSaved": "Nota guardada en la bandeja de entrada",
-    "assignmentAdded": "Tarea añadida",
+    "addedToTasks": "Añadido a Tareas",
+    "noteSaved": "Nota guardada en Notas",
     "eventAdded": "Evento añadido",
     "kindLabel": "Capturar como",
     "kind": {
       "todo": "Por hacer",
       "note": "Nota",
-      "assignment": "Tarea",
       "event": "Evento"
     },
     "placeholder": {
       "todo": "Algo por hacer…",
       "note": "Una idea: la primera línea será el título",
-      "assignment": "¿Qué hay que entregar?",
       "event": "¿Qué va a pasar?"
     },
     "eventDateTip": "Fecha (hoy si está vacía)",
@@ -66,28 +58,11 @@
     "timeTip": "Hora (opcional)",
     "hint": "Pulsa <kbd>{mod}</kbd><kbd>Mayús</kbd><kbd>Espacio</kbd> en cualquier lugar para capturar sin abrir antes la aplicación."
   },
-  "course": {
-    "newTitle": "Nuevo curso",
-    "namePlaceholder": "Nombre del curso",
-    "add": "Añadir curso",
-    "addChip": "Curso",
-    "renameMenu": "Renombrar…",
-    "renameTitle": "Renombrar curso",
-    "color": "Color",
-    "deleteMenu": "Eliminar curso",
-    "deleteTitle": "¿Eliminar curso?",
-    "deleteInUse": {
-      "one": "“{name}” se quitará de {count} elemento. Las tareas y los eventos se conservan.",
-      "other": "“{name}” se quitará de {count} elementos. Las tareas y los eventos se conservan."
-    },
-    "deleteUnused": "“{name}” se eliminará."
-  },
   "sessionNotes": {
     "title": "{title} — {date}",
-    "untitled": "Clase — {date}"
+    "untitled": "Notas — {date}"
   },
   "notesPage": {
-    "forAssignment": "Notas de <mention/>",
     "fromEvent": "Notas de <mention/>",
     "searchText": "Notas de {title}"
   },
@@ -98,7 +73,6 @@
     "movedToTrash": "“{title}” se movió a la papelera"
   },
   "reminders": {
-    "untitledAssignment": "Tarea sin título",
     "untitledEvent": "Evento",
     "dueTomorrow": "Vence mañana",
     "dueTomorrowAt": "Vence mañana a las {time}",
@@ -139,7 +113,7 @@
       "other": "{count} tarjetas para estudiar"
     },
     "freeDay": "Un día libre",
-    "freeDayText": "No hay clases ni eventos hoy.",
+    "freeDayText": "No hay reuniones ni eventos hoy.",
     "dueSoon": "Próximas entregas",
     "nothingDue": "Nada que entregar esta semana",
     "nothingDueText": "Las tareas que vencen en los próximos 7 días aparecen aquí.",
@@ -155,45 +129,8 @@
     "noPagesText": "Las páginas que edites aparecen aquí.",
     "recentFiles": "Archivos recientes"
   },
-  "assignments": {
-    "scopeLabel": "Mostrar",
-    "scope": {
-      "upcoming": "Próximas",
-      "all": "Todas",
-      "done": "Completadas"
-    },
-    "group": {
-      "overdue": "Atrasadas",
-      "week": "Esta semana",
-      "later": "Más adelante",
-      "none": "Sin fecha de entrega",
-      "done": "Completadas"
-    },
-    "allCaughtUp": "Todo al día",
-    "intro": "Lleva el control de trabajos y plazos",
-    "search": "Buscar tareas",
-    "allCourses": "Todos los cursos",
-    "noCourse": "Sin curso",
-    "editCourseTip": "Clic derecho para editar",
-    "addTo": "Añadir a {course}",
-    "addAssignment": "Añadir una tarea",
-    "noMatches": "Sin coincidencias",
-    "noneCompleted": "Aún no hay nada completado",
-    "noAssignments": "No hay tareas",
-    "emptySearch": "Prueba con otra búsqueda.",
-    "emptyDone": "Las tareas terminadas aparecen aquí.",
-    "emptyUpcoming": "No queda nada por hacer aquí. Disfruta del tiempo libre.",
-    "emptyStart": "Añade deberes, ensayos y exámenes con sus fechas de entrega. También aparecen en tu calendario."
-  },
-  "assignment": {
-    "points": "{score} / {max} puntos",
-    "inProgress": "En curso",
-    "priority": {
-      "low": "Baja",
-      "medium": "Media",
-      "high": "Alta"
-    },
-    "hasNotes": "Notas"
+  "task": {
+    "inProgress": "En curso"
   },
   "event": {
     "repeatsTip": "Se repite",
@@ -213,7 +150,7 @@
       "one": "{count} evento",
       "other": "{count} eventos"
     },
-    "assignmentsDue": {
+    "tasksDue": {
       "one": "{count} tarea por entregar",
       "other": "{count} tareas por entregar"
     },
@@ -224,11 +161,11 @@
     "goToToday": "Ir a hoy",
     "today": "Hoy",
     "import": "Importar",
-    "importTip": "Tu horario de clases desde Canvas, Google Calendar u Outlook (.ics)",
-    "firstRunTitle": "Trae tu horario de clases",
-    "firstRunText": "En Canvas, Google Calendar u Outlook, exporta o descarga el calendario como archivo .ics y luego impórtalo aquí. Las clases, los plazos y las repeticiones vienen incluidos.",
+    "importTip": "Tu calendario desde Google Calendar u Outlook (.ics)",
+    "firstRunTitle": "Trae tu calendario",
+    "firstRunText": "En Google Calendar u Outlook, exporta o descarga el calendario como archivo .ics y luego impórtalo aquí. Los eventos, los plazos y las repeticiones vienen incluidos.",
     "importIcs": "Importar .ics",
-    "addClass": "Añadir una clase",
+    "addClass": "Añadir un evento",
     "selectedDay": "Día seleccionado",
     "addToDay": "Añadir a este día",
     "due": "Vence",
@@ -241,7 +178,7 @@
     "nothingScheduled": "Nada programado",
     "emptyDayText": "Haz doble clic en un día para añadir un evento.",
     "newEventShort": "Evento",
-    "newAssignmentShort": "Tarea",
+    "newTaskShort": "Tarea",
     "monthGrid": "Mes",
     "more": {
       "one": "{count} más",

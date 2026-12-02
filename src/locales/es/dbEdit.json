@@ -89,8 +89,6 @@
   },
   "cell": {
     "notANumber": "“{text}” no es un número",
-    "noCourses": "Aún no hay cursos.",
-    "newCourse": "Nuevo curso…",
     "missingFile": "Archivo no encontrado",
     "noFiles": "Aún no hay archivos.",
     "addFromFiles": "Añadir desde Archivos…"
@@ -130,13 +128,9 @@
     }
   },
   "filter": {
-    "where": "Donde",
-    "and": "y",
-    "or": "o",
     "property": "Propiedad",
     "deletedProperty": "Propiedad eliminada",
     "test": "Condición",
-    "remove": "Quitar filtro",
     "typeValue": "Escribe un valor",
     "value": "Valor",
     "aNumber": "Un número",
@@ -150,10 +144,7 @@
     "exactDate": "Una fecha…",
     "nothingToChoose": "Aún no hay nada para elegir",
     "empty": "Muestra solo las filas que necesitas: “Estado es Hecho”, “Vence en los próximos 7 días”…",
-    "add": "Añadir un filtro",
-    "match": "Las filas deben cumplir",
-    "matchAll": "Todos",
-    "matchAny": "Cualquiera"
+    "match": "Las filas deben cumplir"
   },
   "sort": {
     "sortBy": "Ordenar por",

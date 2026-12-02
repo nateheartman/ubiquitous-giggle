@@ -1,6 +1,6 @@
 {
   "welcome": "Te damos la bienvenida a ThoughtNotes",
-  "lead": "Tus notas, clases y plazos en un lugar tranquilo. Todo se queda en este equipo.",
+  "lead": "Tus notas, áreas y plazos en un lugar tranquilo. Todo se queda en este equipo.",
   "nameLabel": "¿Cómo quieres que te llamemos?",
   "namePlaceholder": "Tu nombre",
   "look": {
@@ -28,13 +28,13 @@
     "searchTitle": "Encuentra lo que sea",
     "searchBody": "Páginas, tareas, eventos y archivos, tan rápido como puedas escribir.",
     "homeTitle": "Inicio tiene tu día",
-    "homeBody": "Las clases de hoy, lo que vence pronto y todos los pendientes abiertos, en un solo lugar."
+    "homeBody": "Las reuniones de hoy, lo que vence pronto y todos los pendientes abiertos, en un solo lugar."
   },
   "shortcutsAside": "¿Olvidaste un atajo? <kbd>{mod}</kbd><kbd>/</kbd> los muestra todos.",
   "done": {
     "title": "Todo listo.",
     "titleNamed": "Todo listo, {name}.",
-    "lead": "Inicio te ayudará a añadir tus cursos y tu horario de clases a continuación. Empieza cuando quieras."
+    "lead": "Inicio te ayudará a añadir tus áreas y tareas a continuación. Empieza cuando quieras."
   },
   "back": "Atrás",
   "skip": "Omitir",
@@ -48,8 +48,6 @@
       "recent": "Editado recientemente",
       "upNext": "A continuación",
       "pages": "Páginas",
-      "assignments": "Tareas",
-      "courses": "Cursos",
       "rows": "Filas de bases de datos",
       "events": "Eventos",
       "files": "Archivos",
@@ -60,7 +58,7 @@
       "homeWords": "hoy inicio panel principal",
       "quickCapture": "Captura rápida",
       "quickCaptureWords": "capturar bandeja entrada nota pendiente añadir",
-      "assignmentsWords": "deberes tareas entregas trabajos",
+      "tasksWords": "tareas pendientes entregas plazos",
       "calendarWords": "horario eventos semana mes agenda",
       "flashcardsWords": "estudiar tarjetas mazos repasar memorizar cuestionario",
       "study": "Estudiar tarjetas",
@@ -89,17 +87,16 @@
       "one": "{count} elemento",
       "other": "{count} elementos"
     },
-    "courseWords": "curso clase asignatura materia",
     "rowPath": "{database} · {property}: {value}",
     "repeats": "{when} · se repite",
     "newPage": "Nueva página “{query}”",
     "newDatabase": "Nueva base de datos “{query}”",
-    "newAssignment": "Nueva tarea “{query}”",
+    "newTask": "Nueva tarea “{query}”",
     "newEvent": "Nuevo evento “{query}”",
     "kinds": {
       "page": "Página",
       "database": "Base de datos",
-      "assignment": "Tarea",
+      "task": "Tarea",
       "event": "Evento"
     },
     "navigate": "Navegar"
@@ -109,13 +106,11 @@
     "all": "Todos",
     "chips": {
       "pages": "Páginas",
-      "assignments": "Tareas",
       "events": "Eventos",
       "files": "Archivos"
     },
     "kinds": {
       "page": "Página",
-      "assignment": "Tarea",
       "event": "Evento",
       "file": "Archivo"
     },

@@ -30,7 +30,7 @@
       "media": "Media",
       "@media": "heading of a section of the / menu: pictures and files",
       "planner": "Planner",
-      "@planner": "heading of a section of the / menu: assignments and events from the school planner",
+      "@planner": "heading of a section of the / menu: tasks, events and meetings",
       "pages": "Pages",
       "@pages": "heading of a section of the / menu: sub-pages, databases and links to pages",
       "study": "Study",
@@ -143,18 +143,18 @@
       "keywords": "attachment upload pdf document library",
       "@keywords": "words that also find “File” in the / menu, separated by spaces (never shown). Keep pdf (a file type)"
     },
-    "assignment": {
-      "title": "Assignment",
-      "@title": "an entry in the / menu that adds a school assignment (homework) and links it in the page (a noun)",
+    "task": {
+      "title": "Task",
+      "@title": "an entry in the / menu that adds a task (a row of Tasks) and links it in the page (a noun)",
       "description": "Add one and link it here",
-      "keywords": "homework task due deadline todo course",
-      "@keywords": "words that also find “Assignment” in the / menu, separated by spaces (never shown)"
+      "keywords": "task todo deadline due project area",
+      "@keywords": "words that also find “Task” in the / menu, separated by spaces (never shown)"
     },
     "event": {
       "title": "Event",
       "@title": "an entry in the / menu that adds a calendar event and links it in the page (a noun)",
       "description": "Add to your calendar and link it here",
-      "keywords": "meeting lecture class exam schedule calendar",
+      "keywords": "meeting call schedule calendar deadline",
       "@keywords": "words that also find “Event” in the / menu, separated by spaces (never shown)"
     },
     "meet": {
@@ -190,8 +190,8 @@
     },
     "link": {
       "title": "Link",
-      "@title": "an entry in the / menu that links to a page, assignment or file (a noun; it types @, which opens the list of them)",
-      "description": "Mention a page, assignment or file",
+      "@title": "an entry in the / menu that links to a page, event or file (a noun; it types @, which opens the list of them)",
+      "description": "Mention a page, task or file",
       "keywords": "mention reference wiki",
       "@keywords": "words that also find “Link” in the / menu, separated by spaces (never shown)"
     },
@@ -325,11 +325,11 @@
   },
   "starters": {
     "lecture": {
-      "label": "Lecture notes",
-      "@label": "button on an empty page that fills it with a template for notes taken in a lecture",
+      "label": "Notes",
+      "@label": "button on an empty page that fills it with a template for notes (from a meeting, a talk…)",
       "hint": "Key ideas, questions and a summary",
       "@hint": "tooltip of that button",
-      "title": "Lecture notes · {date}",
+      "title": "Notes · {date}",
       "@title": "written into the new page as its title; {date} is today's date, e.g. Oct 14",
       "keyIdeas": "Key ideas",
       "@keyIdeas": "a heading written into the new page",
@@ -339,7 +339,7 @@
       "@summary": "a heading written into the new page",
       "followUp": "Follow up",
       "@followUp": "a heading written into the new page, above a to-do",
-      "review": "Review these notes before the next class",
+      "review": "Review these notes before the next meeting",
       "@review": "a to-do written into the new page (it also shows on Home)"
     },
     "study": {

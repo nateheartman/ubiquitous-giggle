@@ -12,7 +12,8 @@ const colOf = async (page: Page, name: string) =>
 
 /** Makes a database from one of the templates in the new-database sheet. */
 async function newDatabase(page: Page, template: string, name?: string) {
-  await page.click('.section-head:has-text("Databases") .section-add', { force: true });
+  await page.click('.section-head:has-text("Resources") .section-add', { force: true });
+  await page.getByRole('menuitem', { name: 'New database' }).click();
   await page.click(`.tile:has-text("${template}")`);
   await page.waitForTimeout(500);
   if (name) await page.keyboard.type(name);

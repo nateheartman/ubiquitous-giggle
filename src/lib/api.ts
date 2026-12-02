@@ -1,12 +1,6 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import type {
-  Assignment,
-  AssignmentPatch,
   CalEvent,
-  Course,
-  CoursePatch,
-  Project,
-  ProjectPatch,
   OccurrencePage,
   Reminder,
   Card,
@@ -28,6 +22,8 @@ import type {
   DatabaseSchema,
   DbRow,
   Automation,
+  AutomationRun,
+  InboxItem,
   DbView,
   NewRow,
   Property,
@@ -44,6 +40,10 @@ export const api = {
   movePage: (id: string, parentId: string | null, index: number) =>
     invoke<void>('move_page', { id, parentId, index }),
   duplicatePage: (id: string) => invoke<PageMeta>('duplicate_page', { id }),
+  /** Files a page under an Area (a row of Areas), or (null) takes it out. Returns its new "last edited". */
+  setPageArea: (id: string, areaId: string | null) => invoke<number>('set_page_area', { id, areaId }),
+  /** Archives a page or brings it back. Built-in databases refuse. Returns the time. */
+  setPageArchived: (id: string, archived: boolean) => invoke<number>('set_page_archived', { id, archived }),
   trashPage: (id: string) => invoke<number>('trash_page', { id }),
   restorePage: (id: string) => invoke<void>('restore_page', { id }),
   deletePage: (id: string) => invoke<void>('delete_page', { id }),
@@ -94,23 +94,6 @@ export const api = {
   openFile: (id: string) => invoke<void>('open_file', { id }),
   revealFile: (id: string) => invoke<void>('reveal_file', { id }),
   exportFile: (id: string) => invoke<string>('export_file', { id }),
-
-  listCourses: () => invoke<Course[]>('list_courses'),
-  createCourse: (name: string, color: string) => invoke<Course>('create_course', { name, color }),
-  updateCourse: (id: string, patch: CoursePatch) => invoke<Course>('update_course', { id, patch }),
-  /** Puts the courses in this order (every course's id). */
-  reorderCourses: (ids: string[]) => invoke<void>('reorder_courses', { ids }),
-  deleteCourse: (id: string) => invoke<void>('delete_course', { id }),
-  listProjects: () => invoke<Project[]>('list_projects'),
-  createProject: (name: string, color: string) => invoke<Project>('create_project', { name, color }),
-  updateProject: (id: string, patch: ProjectPatch) => invoke<Project>('update_project', { id, patch }),
-  /** Puts the projects in this order (every project's id). */
-  reorderProjects: (ids: string[]) => invoke<void>('reorder_projects', { ids }),
-  deleteProject: (id: string) => invoke<void>('delete_project', { id }),
-
-  listAssignments: () => invoke<Assignment[]>('list_assignments'),
-  createAssignment: (input: AssignmentPatch) => invoke<Assignment>('create_assignment', { input }),
-  updateAssignment: (id: string, patch: AssignmentPatch) => invoke<Assignment>('update_assignment', { id, patch }),
 
   listEvents: () => invoke<CalEvent[]>('list_events'),
   createEvent: (input: EventPatch) => invoke<CalEvent>('create_event', { input }),
@@ -173,6 +156,14 @@ export const api = {
   deleteView: (dbId: string, id: string) => invoke<void>('delete_view', { dbId, id }),
   saveAutomation: (dbId: string, automation: Automation) => invoke<void>('save_automation', { dbId, automation }),
   deleteAutomation: (dbId: string, id: string) => invoke<void>('delete_automation', { dbId, id }),
+  logAutomationRun: (run: AutomationRun) => invoke<void>('log_automation_run', { run }),
+  listAutomationRuns: (dbId: string, ruleId: string | null, limit = 50) => invoke<AutomationRun[]>('list_automation_runs', { dbId, ruleId, limit }),
+  /** POSTs JSON to an address an automation names (its webhook, or Slack's); any status comes back, an unreachable address throws. */
+  automationPost: (url: string, body: string) => invoke<{ status: number; body: string }>('automation_post', { url, body }),
+  addInbox: (title: string, body: string, pageId: string | null) => invoke<InboxItem>('add_inbox', { title, body, pageId }),
+  listInbox: (limit = 100) => invoke<InboxItem[]>('list_inbox', { limit }),
+  readInbox: (ids: string[]) => invoke<void>('read_inbox', { ids }),
+  clearInbox: () => invoke<void>('clear_inbox'),
   createRows: (dbId: string, rows: NewRow[]) => invoke<CreatedRow[]>('create_rows', { dbId, rows }),
   /** Sets row values (null clears one) and order; returns the time edited. */
   updateRows: (changes: { id: string; cells?: Record<string, CellValue>; sortKey?: string }[]) =>

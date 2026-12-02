@@ -1,16 +1,20 @@
-/** Quick Capture: notes and to-dos go to the Inbox page, the rest to the planner. */
+/**
+ * Quick Capture: a to-do becomes a row of the built-in Tasks (in no project
+ * or Area, so it shows in Tasks › Unsorted), a note a row of Notes (in
+ * Notes › Inbox until it's tagged or filed), an event a calendar event.
+ */
 
-import { api } from './api';
+import { P, ROLE_IDS } from './builtins.svelte';
 import { calendar } from './calendar.svelte';
+import { databases } from './databases.svelte';
 import { todayISO } from './dates';
-import { planner } from './planner.svelte';
-import { prefs } from './prefs.svelte';
+import { events } from './events.svelte';
 import { store } from './store.svelte';
 import { ui } from './ui.svelte';
-import { lineIcon } from './page-icon';
-import { t, tAll } from './i18n';
+import { t } from './i18n';
+import type { CellValue } from './types';
 
-export type CaptureKind = 'todo' | 'note' | 'assignment' | 'event';
+export type CaptureKind = 'todo' | 'note' | 'event';
 
 interface JNode {
   type: string;
@@ -23,70 +27,31 @@ interface JNode {
 function plainText(node: JNode): string {
   if (node.type === 'text') return node.text ?? '';
   const parts = (node.content ?? []).map(plainText);
-  return ['doc', 'taskList', 'bulletList', 'orderedList'].includes(node.type) ? parts.join('\n') : parts.join('');
+  return node.type === 'doc' ? parts.join('\n') : parts.join('');
 }
 
 const paragraph = (text: string): JNode => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] });
 
-/** Whether a page's title is one the Inbox could have been created with, in any language (for finding it again). */
-const isInboxTitle = (title: string) => tAll('planner.inboxTitle').includes(title);
-
-/** The Inbox page, created at the top of the sidebar the first time. */
-async function inbox(): Promise<string | null> {
-  const known = prefs.inboxId ? store.byId.get(prefs.inboxId) : undefined;
-  if (known && !known.deletedAt) return known.id;
-  const byName = store.roots.find((p) => isInboxTitle(p.title));
-  if (byName) {
-    prefs.inboxId = byName.id;
-    return byName.id;
-  }
-  // Created in the language of the day; found again in any (isInboxTitle).
-  const meta = await store.create(null, { open: false, title: t('planner.inboxTitle'), icon: lineIcon('inbox', 'blue'), index: 0 });
-  if (!meta) return null;
-  prefs.inboxId = meta.id;
-  return meta.id;
+/** Adds a row to Tasks, due on `date` (and `time`) when given. Returns its id. */
+export async function addTask(text: string, date?: string, time?: string): Promise<string | null> {
+  await databases.ensure([ROLE_IDS.tasks]);
+  const cells: Record<string, CellValue> = date ? { [P.tasks.due]: { start: time ? `${date}T${time}` : date } } : {};
+  const row = await databases.addRow(ROLE_IDS.tasks, { title: text.slice(0, 500), cells });
+  return row?.id ?? null;
 }
 
-async function addTodo(text: string): Promise<string | null> {
-  const id = await inbox();
-  if (!id) return null;
-  const item: JNode = { type: 'taskItem', attrs: { checked: false }, content: [paragraph(text)] };
-  // The Inbox is open: let its editor insert, so nothing is overwritten.
-  if (store.view === 'page' && store.currentId === id) {
-    window.dispatchEvent(new CustomEvent('td:append-todo', { detail: { pageId: id, text } }));
-    return id;
-  }
-  await store.flush();
-  const page = await api.getPage(id);
-  let doc: JNode = { type: 'doc', content: [] };
-  try {
-    if (page.content) doc = JSON.parse(page.content);
-  } catch {
-    doc = { type: 'doc', content: [paragraph(page.content.replace(/<[^>]+>/g, ' ').trim())] };
-  }
-  const blocks = (doc.content ??= []);
-  const last = blocks[blocks.length - 1];
-  if (last?.type === 'paragraph' && !last.content?.length) blocks.pop();
-  const tail = blocks[blocks.length - 1];
-  if (tail?.type === 'taskList') tail.content = [...(tail.content ?? []), item];
-  else blocks.push({ type: 'taskList', content: [item] });
-  store.update(id, { content: JSON.stringify(doc), text: plainText(doc) }, { immediate: true });
-  await store.flush();
-  return id;
-}
-
+/** Adds a note: the first line is its title, the rest its page. */
 async function addNote(text: string): Promise<string | null> {
-  const parent = await inbox();
+  await databases.ensure([ROLE_IDS.notes]);
   const [first, ...rest] = text.split('\n');
-  const title = first.trim().slice(0, 120) || t('common.untitled');
-  const meta = await store.create(parent, { open: false, title });
-  if (!meta) return null;
+  const row = await databases.addRow(ROLE_IDS.notes, { title: first.trim().slice(0, 120) || t('common.untitled') });
+  if (!row) return null;
   const body = rest.join('\n').trim();
   if (body) {
     const doc: JNode = { type: 'doc', content: body.split('\n').map((l) => paragraph(l.trim())) };
-    store.update(meta.id, { content: JSON.stringify(doc), text: plainText(doc) }, { immediate: true });
+    store.update(row.id, { content: JSON.stringify(doc), text: plainText(doc) }, { immediate: true });
   }
-  return meta.id;
+  return row.id;
 }
 
 /** Saves a capture and says where it went, with a way to open it. */
@@ -95,8 +60,8 @@ export async function capture(kind: CaptureKind, text: string, opts: { date?: st
   if (!value) return false;
   try {
     if (kind === 'todo') {
-      const id = await addTodo(value);
-      if (id) ui.toast(t('planner.capture.addedToInbox'), { label: t('common.actions.open'), run: () => store.open(id) });
+      const id = await addTask(value, opts.date || undefined, opts.date ? opts.time || undefined : undefined);
+      if (id) ui.toast(t('planner.capture.addedToTasks'), { label: t('common.actions.open'), run: () => store.open(id) });
       return !!id;
     }
     if (kind === 'note') {
@@ -104,19 +69,14 @@ export async function capture(kind: CaptureKind, text: string, opts: { date?: st
       if (id) ui.toast(t('planner.capture.noteSaved'), { label: t('common.actions.open'), run: () => store.open(id) });
       return !!id;
     }
-    if (kind === 'assignment') {
-      const a = await planner.addAssignment({ title: value, dueDate: opts.date || null, dueTime: opts.date && opts.time ? opts.time : null });
-      if (a) ui.toast(t('planner.capture.assignmentAdded'), { label: t('common.actions.open'), run: () => planner.openAssignment(a.id) });
-      return !!a;
-    }
     const date = opts.date || todayISO();
-    const ev = await planner.addEvent({ title: value, startDate: date, endDate: date, startTime: opts.time || null, endTime: opts.time || null });
+    const ev = await events.addEvent({ title: value, startDate: date, endDate: date, startTime: opts.time || null, endTime: opts.time || null });
     if (ev) {
       ui.toast(t('planner.capture.eventAdded'), {
         label: t('common.actions.show'),
         run: () => {
           calendar.show(ev.startDate);
-          planner.openEvent(ev.id);
+          events.openEvent(ev.id);
         },
       });
     }

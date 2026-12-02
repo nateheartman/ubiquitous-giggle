@@ -66,7 +66,9 @@
     "insertRight": "Insert right",
     "@insertRight": "menu command: add a new property (a column) just after this one",
     "duplicate": "Duplicate property",
-    "delete": "Delete property"
+    "delete": "Delete property",
+    "legacyNote": "“{name}” is a retired course property and shows no values. Change its type or delete it.",
+    "@legacyNote": "note at the top of a retired property's menu (a course property from an older version); {name} is the property's name"
   },
   "choices": {
     "heading": "Choices",
@@ -160,16 +162,15 @@
   "cell": {
     "notANumber": "“{text}” isn’t a number",
     "@notANumber": "message after typing into a number cell something that can't be read as a number; {text} is what was typed",
-    "noCourses": "No courses yet.",
-    "@noCourses": "shown in a course cell's picker when there are no courses (school classes) to choose",
-    "newCourse": "New course…",
-    "@newCourse": "command in a course cell's picker that makes a new course (a school class)",
     "missingFile": "Missing file",
     "@missingFile": "shown instead of a file's name when the file is no longer in the library",
     "noFiles": "No files yet.",
     "@noFiles": "shown in a files cell's picker while the cell has no files",
     "addFromFiles": "Add from Files…",
-    "@addFromFiles": "command in a files cell's picker that opens a chooser of files from the Files view (the app's file library, as the Files view is named)"
+    "@addFromFiles": "command in a files cell's picker that opens a chooser of files from the Files view (the app's file library, as the Files view is named)",
+    "noAreas": "No areas yet.",
+    "noArea": "No area",
+    "@noArea": "picker item that takes a row out of its Area"
   },
   "value": {
     "error": "Error",
@@ -227,19 +228,12 @@
     "@showEmpty": "button that shows the hidden properties without a value again; {count} is how many are hidden"
   },
   "filter": {
-    "where": "Where",
-    "@where": "word at the start of a view's first filter, before the property and the test (\"Where Status is Done\")",
-    "and": "and",
-    "@and": "word at the start of each further filter when rows must match all of them (\"and Due is before today\")",
-    "or": "or",
-    "@or": "word at the start of each further filter when rows may match any of them (\"or Due is before today\")",
     "property": "Property",
     "@property": "screen-reader name of the menu that chooses which property a filter or a sort uses",
     "deletedProperty": "Deleted property",
     "@deletedProperty": "shown in that menu when the property a filter or sort used has been deleted",
     "test": "Test",
     "@test": "screen-reader name of the menu that chooses a filter's test (contains, is before, is empty…)",
-    "remove": "Remove filter",
     "typeValue": "Type a value",
     "@typeValue": "placeholder of the box with the text a filter tests for",
     "value": "Value",
@@ -263,17 +257,12 @@
     "@thisPage": "choice at the top of a relation filter's values (and in that filter's chip): the page the database is shown in, so each page that holds this view shows its own rows",
     "thisPageNote": "This page isn't a row of {database}, so nothing matches.",
     "@thisPageNote": "quiet note under a relation filter that uses \"This page\" when the database isn't shown inside a row of the linked database (or is open on its own); {database} is the linked database's name",
-    "nothingToChoose":"Nothing to choose from yet",
+    "nothingToChoose": "Nothing to choose from yet",
     "@nothingToChoose": "shown when a filter on choices, tags or linked rows has nothing to pick from",
     "empty": "Show only the rows you need: “Status is Done”, “Due is within the next 7 days”…",
     "@empty": "shown in a view's filter panel while it has no filters; the examples are filters on a Status and a Due property",
-    "add": "Add a filter",
     "match": "Rows must match",
-    "@match": "screen-reader name of the switch between rows matching all of the filters or any of them",
-    "matchAll": "All",
-    "@matchAll": "option of that switch: rows must match every filter",
-    "matchAny": "Any",
-    "@matchAny": "option of that switch: rows must match at least one filter"
+    "@match": "screen-reader name of the menu on a filter group's second row that chooses whether rows must match all of its filters (And) or any of them (Or)"
   },
   "sort": {
     "sortBy": "Sort by",

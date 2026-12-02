@@ -12,8 +12,7 @@ use crate::export::{Export, ExportEntry};
 use crate::library::{FileMeta, FilePatch, FileUsage};
 use crate::location::{FolderState, Location};
 use crate::organize::{Tag, Todo};
-use crate::planner::{Assignment, AssignmentPatch, Course, CoursePatch, Event, EventPatch, OccurrencePage};
-use crate::projects::{Project, ProjectPatch};
+use crate::planner::{Event, EventPatch, OccurrencePage};
 use crate::reminders::{Reminder, Reminders};
 use crate::secrets::Secrets;
 use crate::sync::files::FilesTodo;
@@ -65,6 +64,16 @@ pub fn move_page(db: State<Db>, id: String, parent_id: Option<String>, index: us
 #[tauri::command(async)]
 pub fn duplicate_page(db: State<Db>, id: String) -> Result<PageMeta> {
     db.duplicate_page(&id)
+}
+
+#[tauri::command(async)]
+pub fn set_page_area(db: State<Db>, id: String, area_id: Option<String>) -> Result<i64> {
+    db.set_page_area(&id, area_id.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn set_page_archived(db: State<Db>, id: String, archived: bool) -> Result<i64> {
+    db.set_page_archived(&id, archived)
 }
 
 #[tauri::command(async)]
@@ -209,72 +218,7 @@ fn unique_path(dir: &Path, name: &str, ext: &str) -> PathBuf {
     path
 }
 
-// ---------------------------------------------------------- planner commands
-
-#[tauri::command(async)]
-pub fn list_courses(db: State<Db>) -> Result<Vec<Course>> {
-    db.list_courses()
-}
-
-#[tauri::command(async)]
-pub fn create_course(db: State<Db>, name: String, color: String) -> Result<Course> {
-    db.create_course(&name, &color)
-}
-
-#[tauri::command(async)]
-pub fn reorder_courses(db: State<Db>, ids: Vec<String>) -> Result<()> {
-    db.reorder_courses(&ids)
-}
-
-#[tauri::command(async)]
-pub fn update_course(db: State<Db>, id: String, patch: CoursePatch) -> Result<Course> {
-    db.update_course(&id, patch)
-}
-
-#[tauri::command(async)]
-pub fn delete_course(db: State<Db>, id: String) -> Result<()> {
-    db.delete_course(&id)
-}
-
-#[tauri::command(async)]
-pub fn list_projects(db: State<Db>) -> Result<Vec<Project>> {
-    db.list_projects()
-}
-
-#[tauri::command(async)]
-pub fn create_project(db: State<Db>, name: String, color: String) -> Result<Project> {
-    db.create_project(&name, &color)
-}
-
-#[tauri::command(async)]
-pub fn reorder_projects(db: State<Db>, ids: Vec<String>) -> Result<()> {
-    db.reorder_projects(&ids)
-}
-
-#[tauri::command(async)]
-pub fn update_project(db: State<Db>, id: String, patch: ProjectPatch) -> Result<Project> {
-    db.update_project(&id, patch)
-}
-
-#[tauri::command(async)]
-pub fn delete_project(db: State<Db>, id: String) -> Result<()> {
-    db.delete_project(&id)
-}
-
-#[tauri::command(async)]
-pub fn list_assignments(db: State<Db>) -> Result<Vec<Assignment>> {
-    db.list_assignments()
-}
-
-#[tauri::command(async)]
-pub fn create_assignment(db: State<Db>, input: AssignmentPatch) -> Result<Assignment> {
-    db.create_assignment(input)
-}
-
-#[tauri::command(async)]
-pub fn update_assignment(db: State<Db>, id: String, patch: AssignmentPatch) -> Result<Assignment> {
-    db.update_assignment(&id, patch)
-}
+// ------------------------------------------------------------ event commands
 
 #[tauri::command(async)]
 pub fn list_events(db: State<Db>) -> Result<Vec<Event>> {
@@ -821,6 +765,44 @@ pub fn delete_automation(db: State<Db>, db_id: String, id: String) -> Result<()>
     db.delete_automation(&db_id, &id)
 }
 
+/// Records (or updates) one run of an automation, for its history.
+#[tauri::command(async)]
+pub fn log_automation_run(db: State<Db>, run: crate::automations::AutomationRun) -> Result<()> {
+    db.log_automation_run(&run)
+}
+
+#[tauri::command(async)]
+pub fn list_automation_runs(db: State<Db>, db_id: String, rule_id: Option<String>, limit: Option<i64>) -> Result<Vec<crate::automations::AutomationRun>> {
+    db.list_automation_runs(&db_id, rule_id.as_deref(), limit.unwrap_or(50))
+}
+
+/// An automation's webhook or Slack message: JSON POSTed to the address the
+/// person typed into the rule (or Settings), and nowhere else.
+#[tauri::command(async)]
+pub fn automation_post(url: String, body: String) -> Result<crate::automations::PostReply> {
+    crate::automations::post_json(&url, &body)
+}
+
+#[tauri::command(async)]
+pub fn add_inbox(db: State<Db>, title: String, body: String, page_id: Option<String>) -> Result<crate::automations::InboxItem> {
+    db.add_inbox(&title, &body, page_id.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn list_inbox(db: State<Db>, limit: Option<i64>) -> Result<Vec<crate::automations::InboxItem>> {
+    db.list_inbox(limit.unwrap_or(100))
+}
+
+#[tauri::command(async)]
+pub fn read_inbox(db: State<Db>, ids: Vec<String>) -> Result<()> {
+    db.read_inbox(&ids)
+}
+
+#[tauri::command(async)]
+pub fn clear_inbox(db: State<Db>) -> Result<()> {
+    db.clear_inbox()
+}
+
 #[tauri::command(async)]
 pub fn create_rows(db: State<Db>, db_id: String, rows: Vec<NewRow>) -> Result<Vec<CreatedRow>> {
     db.create_rows(&db_id, rows)
@@ -849,7 +831,6 @@ pub struct DataInfo {
     /// Live files in the library.
     file_count: i64,
     page_count: i64,
-    assignment_count: i64,
     event_count: i64,
     version: String,
 }
@@ -880,7 +861,6 @@ pub fn data_info(app: AppHandle, db: State<Db>, place: State<Location>) -> Resul
         file_bytes,
         file_count: db.live_count(Table::Files)?,
         page_count: db.live_count(Table::Pages)?,
-        assignment_count: db.live_count(Table::Assignments)?,
         event_count: db.live_count(Table::Events)?,
         version: app.package_info().version.to_string(),
     })

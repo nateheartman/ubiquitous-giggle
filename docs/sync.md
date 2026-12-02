@@ -27,12 +27,9 @@ different values (only possible from a device-id clash) go to the greater value'
 
 | Entity | Table | Key | Fields that sync | Local only |
 |---|---|---|---|---|
-| `page` | `pages` + `databases` + `db_rows` | `id` | `parent_id` `title` `icon` `favorite` `full_width` `tags` `kind` `created_at` `updated_at` `deleted_at` `order`; on a database `db.description` `db.next_number`; on a row `row.sort_key` `row.number` `row.template` and one `c.<property>` per cell | `rid` `position` `shared_room`, `db_rows.cover` `.clocks` |
-| `course` | `courses` | `id` | `name` `color` `teacher` `email` `office_hours` `room` `page_id` `weights` `created_at` `order` | `position` |
-| `assignment` | `assignments` | `id` | every column | |
+| `page` | `pages` + `databases` + `db_rows` | `id` | `parent_id` `title` `icon` `favorite` `full_width` `tags` `kind` `area_id` `archived_at` `created_at` `updated_at` `deleted_at` `order`; on a database `db.description` `db.next_number` `db.role`; on a row `row.sort_key` `row.number` `row.template` and one `c.<property>` per cell | `rid` `position` `shared_room`, `db_rows.cover` `.clocks` |
 | `event` | `events` | `id` | every column | |
 | `file` | `files` | `id` | every column (the bytes go separately, as R2 blobs) | |
-| `attachment` | `attachments` | `assignment_id/file_id` | `position` | |
 | `occurrence` | `occurrence_pages` | `event_id/date` | `page_id` | |
 | `tag` | `tags` | `name` | `color` `created_at` | |
 | `review` | `card_reviews` | `page_id/card_id` | `due` `interval` `ease` `reps` `lapses` `reviewed_at` | |
@@ -43,6 +40,42 @@ Page bodies (`page_content`, and what's derived from them: `pages_fts.body`,
 
 Not synced at all: settings and preferences, live sessions (`shared_room`, `page_yjs`),
 and `sync_meta` itself.
+
+### Retired entities
+
+`course`, `assignment` and `attachment` synced until the school planner went (schema
+v16), and so did an event's `course_id`. They're retired quietly (`RETIRED` in
+`sync/records.rs`):
+
+- The v16 migration forgets what sync knew of them (`sync_record`, `sync_changed`,
+  `sync_parked`, `sync_quarantine`), and drops stamps and parked values for fields no spec
+  has any more. It
+  runs before the triggers exist, so dropping the tables is never noted as a delete, and
+  no tombstone is sent.
+- A record is only ever sent with fields its spec accepts (and `order`), so a leftover
+  stamp can't go out as a NULL that would win on an older copy.
+- Incoming records of a retired entity are ignored before they're checked: not merged,
+  not passed over, not kept.
+- A copy that hasn't upgraded keeps its old data untouched. An event it sends still
+  carries `course_id`; this version keeps that as a field it doesn't know and sends it on.
+
+### Built-ins
+
+The four built-in databases (Areas, Projects, Tasks, Notes; `builtins.rs`) are made on
+every copy at launch, so two copies make them before they've ever synced. Their page ids
+(`builtin-tasks`...) and property and view ids are fixed, so their records meet by key and
+merge into one set. Every field they're made with is stamped `SEED`
+(`0000000000000-0000-5eed`), older than any real change, so a rename on any copy wins over
+another copy's fresh seed. Where two seeds differ (`created_at`), the usual tie-break on
+equal stamps settles it. The default tags made with Notes are seeded the same way.
+
+The seed stamp is written whether sync is on or not. Turning sync on keeps it for every
+field still as seeded (only those that changed are stamped from when they last changed),
+and seed stamps alone don't count as a copy that synced before. Switching account
+(`sync_forget_all`) forgets every stamp but the seed ones, for the same reason.
+
+Emptying the trash never takes a built-in with it: one in the trash, or under a page in
+it (two copies racing can leave it there), comes back out to the top level first.
 
 ### Noticing changes
 
@@ -77,7 +110,7 @@ one drag is one change however many positions it rewrote. Applying sorts sibling
   tombstone, so every copy computes the same thing.
 - **A deleted parent never takes a live child**: children are moved to the top level first.
 - **A reference to something missing**: nullable ones become NULL, a record that can't
-  exist without its target (`attachment`, `occurrence`, `review`, `property`…) is dropped.
+  exist without its target (`occurrence`, `review`, `property`…) is dropped.
   Reconciling then stamps that as an ordinary local change.
 - **Parent cycles** (A moved X under Y, B moved Y under X): the page with the smallest id in
   the cycle moves to the top level.
@@ -266,7 +299,7 @@ commands below never overlap with each other. A cycle:
 6. **Files**: one at a time, in the background of the cycle (a big file never holds up text).
 
 A cycle starts a few seconds after a change (noted by `td:page-saved` and friends, at most
-every 30 s while typing), when `sync_has_changes` says so (asked every 5 s while the window shows, so a title or an assignment goes too), on a `{ seq }` from `/sync/live` that's new, on focus, and once a minute.
+every 30 s while typing), when `sync_has_changes` says so (asked every 5 s while the window shows, so a title or an event goes too), on a `{ seq }` from `/sync/live` that's new, on focus, and once a minute.
 
 | Command | Takes | Gives |
 |---|---|---|

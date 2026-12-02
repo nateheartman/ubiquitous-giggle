@@ -3,7 +3,7 @@
     "basic": "Basic",
     "@basic": "heading of a section in the list of property types (Text, Number, Select…): the everyday ones",
     "app": "ThoughtNotes",
-    "@app": "heading of a section in the list of property types: those tied to the app itself (Course, Tags, Files). It's the app's name, usually kept as it is",
+    "@app": "heading of a section in the list of property types: those tied to the app itself (Area, Tags, Files). It's the app's name, usually kept as it is",
     "advanced": "Advanced",
     "@advanced": "heading of a section in the list of property types: Relation, Rollup, Formula, Button",
     "automatic": "Automatic",
@@ -47,7 +47,11 @@
     "created": "Created time",
     "@created": "property type: when the row was added. Also the name a new property of this type gets, written into the database",
     "edited": "Last edited",
-    "@edited": "property type: when the row last changed. Also the name a new property of this type gets, written into the database"
+    "@edited": "property type: when the row last changed. Also the name a new property of this type gets, written into the database",
+    "area": "Area",
+    "@area": "property type whose value is the Area a row sits in (an Area is an ongoing part of work, like Marketing); one word",
+    "legacy": "Legacy",
+    "@legacy": "label of a retired property type (a course, from an older version) that old databases may still have; it shows no values; one word"
   },
   "typeHints": {
     "title": "The row’s name",
@@ -61,7 +65,6 @@
     "url": "A web address",
     "email": "An email address",
     "phone": "A phone number",
-    "course": "One of your courses",
     "tags": "Your tags, shared with pages",
     "files": "Files from your library",
     "relation": "Links to rows of a database",
@@ -70,7 +73,8 @@
     "button": "Does something in one click",
     "id": "A number for each row (TASK-12)",
     "created": "When the row was added",
-    "edited": "When the row last changed"
+    "edited": "When the row last changed",
+    "area": "Which Area a row is in"
   },
   "statusOptions": {
     "todo": "Not started",
@@ -404,8 +408,6 @@
   "@calcDays": "a date column's summary: how many days lie between its earliest and latest date; {count} is that number",
   "deletedOption": "Deleted option",
   "@deletedOption": "shown in place of an option's name (a group heading, a value) when the option was deleted but rows still have it",
-  "deletedCourse": "Deleted course",
-  "@deletedCourse": "shown in place of a course's name (a group heading, a value) when the course was deleted but rows still have it",
   "viewNames": {
     "table": "Table",
     "@table": "a view layout: rows and columns. Also the name a new view of this layout gets, written into the database",
@@ -554,11 +556,11 @@
         "redone": "Redid changing “{name}” to Phone",
         "@redone": "toast after redoing turning a property into a Phone property; {name} is the property's name"
       },
-      "course": {
-        "undone": "Undid changing “{name}” to Course",
-        "@undone": "toast after undoing turning a property into a Course property (school courses); {name} is the property's name",
-        "redone": "Redid changing “{name}” to Course",
-        "@redone": "toast after redoing turning a property into a Course property (school courses); {name} is the property's name"
+      "area": {
+        "undone": "Undid changing “{name}” to Area",
+        "@undone": "toast after undoing turning a property into an Area property (which Area a page is in); {name} is the property's name",
+        "redone": "Redid changing “{name}” to Area",
+        "@redone": "toast after redoing turning a property into an Area property (which Area a page is in); {name} is the property's name"
       },
       "tags": {
         "undone": "Undid changing “{name}” to Tags",
@@ -745,8 +747,8 @@
         "@science": "Reading list template: a Genre option. Written into the database",
         "history": "History",
         "@history": "Reading list template: a Genre option (the subject). Written into the database",
-        "forClass": "For class",
-        "@forClass": "Reading list template: a Genre option, reading for a school class. Written into the database"
+        "forClass": "For work",
+        "@forClass": "Reading list template: a Genre option, reading for work. Written into the database"
       },
       "views": {
         "shelf": "Shelf",
@@ -776,32 +778,6 @@
       "views": {
         "thisMonth": "This month",
         "allDays": "All days"
-      }
-    },
-    "study": {
-      "name": "Study log",
-      "description": "Time spent per course, adding up as you go",
-      "props": {
-        "title": "Topic",
-        "@title": "Study log template: name of the property holding each row's title (what was studied). Written into the database",
-        "date": "Date",
-        "@date": "Study log template: name of the property for the day studied. Written into the database",
-        "minutes": "Minutes",
-        "@minutes": "Study log template: name of the number property for how many minutes were spent. Written into the database",
-        "focus": "Focus",
-        "@focus": "Study log template: name of the property for how focused the session was (Distracted, Okay, Deep focus). Written into the database"
-      },
-      "options": {
-        "low": "Distracted",
-        "@low": "Study log template: a Focus option. Written into the database",
-        "ok": "Okay",
-        "@ok": "Study log template: a Focus option, focus that was fine. Written into the database",
-        "deep": "Deep focus"
-      },
-      "views": {
-        "log": "Log",
-        "@log": "Study log template: name of the table view listing the study sessions. Written into the database",
-        "minutesPerCourse": "Minutes per course"
       }
     },
     "expenses": {
@@ -876,8 +852,8 @@
     },
     "contacts": {
       "name": "People",
-      "@name": "a database template's name: classmates, teachers and other contacts. Also the title of a database made from it",
-      "description": "Classmates, teachers and contacts in one place",
+      "@name": "a database template's name: colleagues, clients and other contacts. Also the title of a database made from it",
+      "description": "Colleagues, clients and contacts in one place",
       "props": {
         "email": "Email",
         "@email": "People template: name of the property for the person's email address. Written into the database",
@@ -919,5 +895,29 @@
         "@snack": "Recipes template: a Meal option. Written into the database"
       }
     }
-  }
+  },
+  "filter": {
+    "where": "Where",
+    "@where": "word at the start of the first filter in a group, before the property and the test (\"Where Status is Done\")",
+    "and": "And",
+    "@and": "joins a group's filters when rows must match all of them; also an option of the menu that chooses this (\"And Due is empty\")",
+    "or": "Or",
+    "@or": "joins a group's filters when rows may match any of them; also an option of the menu that chooses this (\"Or Due is empty\")",
+    "addRule": "Add filter rule",
+    "@addRule": "button at the foot of a filter group: adds one filter (a property, a test and a value)",
+    "addGroup": "Add filter group",
+    "@addGroup": "button at the foot of a filter group: adds a group of filters inside it, with its own And/Or",
+    "turnIntoGroup": "Turn into group",
+    "@turnIntoGroup": "menu command on a filter or a filter group: puts it inside a new group of its own",
+    "advanced": {
+      "one": "Advanced filter ({count} rule)",
+      "other": "Advanced filter ({count} rules)"
+    },
+    "@advanced": "the one chip above a database whose filter has groups or uses Or; {count} is how many filters it has"
+  },
+  "archived": "Archived",
+  "@archived": "a property every database can be filtered and sorted by: whether the row is archived (out of sight until restored)",
+  "deletedArea": "Deleted area",
+  "areaFromProject": "From project {name}",
+  "@areaFromProject": "tooltip on an Area shown dimmed: the page has no Area of its own and takes it from the project it belongs to; {name} is that project"
 }

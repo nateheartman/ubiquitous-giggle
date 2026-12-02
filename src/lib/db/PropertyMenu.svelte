@@ -55,6 +55,8 @@
   let picking = $state(false);
   let nameInput = $state<HTMLInputElement>();
   const isTitle = $derived(prop.type === 'title');
+  /** A retired type (a school course): it can only be retyped, hidden or deleted. */
+  const legacy = $derived(prop.type === 'course');
 
   onMount(() => {
     nameInput?.focus();
@@ -152,9 +154,9 @@
   // ------------------------------------------------- relation and rollup
 
   const otherDbs = $derived(databases.list);
-  const relations = $derived(databases.props(dbId).filter((p) => p.type === 'relation'));
+  const relations = $derived(databases.visibleProps(dbId).filter((p) => p.type === 'relation'));
   const rollupRel = $derived(databases.prop(dbId, prop.config.relation));
-  const rollupTargets = $derived(rollupRel?.config.database ? databases.props(rollupRel.config.database) : []);
+  const rollupTargets = $derived(rollupRel?.config.database ? databases.visibleProps(rollupRel.config.database) : []);
   const twin = $derived(prop.config.database && prop.config.back ? databases.prop(prop.config.database, prop.config.back) : undefined);
 
   function chooseDatabase(id: string) {
@@ -180,6 +182,24 @@
         </button>
       {/each}
     {/each}
+  {:else if legacy}
+    <p class="note">{t('dbEdit.property.legacyNote', { name: prop.name })}</p>
+    <button class="pop-item" onclick={() => (picking = true)}>
+      <span class="grow">{t('dbEdit.property.type')}</span>
+      <span class="hint">{typeInfo(prop.type).label}</span>
+      <Icon name="chevron-right" size={13} />
+    </button>
+    {#if view}<button class="pop-item" onclick={hide}><Icon name="eye-off" size={15} /><span class="grow">{t('dbEdit.property.hide')}</span></button>{/if}
+    <div class="pop-sep"></div>
+    <button
+      class="pop-item danger"
+      onclick={() => {
+        void databases.deleteProperty(dbId, prop.id);
+        onclose();
+      }}
+    >
+      <Icon name="trash" size={15} /><span class="grow">{t('dbEdit.property.delete')}</span>
+    </button>
   {:else}
     <div class="name-row">
       <span class="type-icon" data-tip={typeInfo(prop.type).label}><Icon name={typeInfo(prop.type).icon} size={15} /></span>

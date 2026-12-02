@@ -50,11 +50,6 @@ class Cards {
     return this.#byPage.get(pageId);
   }
 
-  /** Decks inside a page (a course's notes folder, say), including itself. */
-  decksUnder(pageId: string): Deck[] {
-    return this.decks.filter((d) => d.pageId === pageId || store.isInside(d.pageId, pageId));
-  }
-
   /**
    * Starts a session: due reviews first, then new cards in page order.
    * `all` studies every card regardless of schedule (cramming before a test).

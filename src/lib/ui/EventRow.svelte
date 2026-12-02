@@ -4,7 +4,7 @@
   import { formatDate, formatTime, relativeDay } from '../dates';
   import { clock } from '../clock.svelte';
   import { eventMenuItems } from '../item-actions';
-  import { planner } from '../planner.svelte';
+  import { events } from '../events.svelte';
   import { ui } from '../ui.svelte';
   import type { Occurrence } from '../dates';
   import { t } from '../i18n';
@@ -45,7 +45,7 @@
 
   /** The session this row is, or none for a repeating event as a whole. */
   const date = $derived(series && e.repeat !== 'none' ? undefined : occ.start);
-  const notes = $derived(date ? planner.sessionPage(e.id, date) : null);
+  const notes = $derived(date ? events.sessionPage(e.id, date) : null);
 </script>
 
 <div
@@ -53,11 +53,11 @@
   class:menu-open={menuOpen}
   role="button"
   tabindex="0"
-  onclick={() => planner.openEvent(e.id, date)}
-  onkeydown={(ev) => ev.target === ev.currentTarget && ev.key === 'Enter' && planner.openEvent(e.id, date)}
+  onclick={() => events.openEvent(e.id, date)}
+  onkeydown={(ev) => ev.target === ev.currentTarget && ev.key === 'Enter' && events.openEvent(e.id, date)}
   oncontextmenu={menu}
 >
-  <span class="bar round" style:--c={planner.eventColor(e)}></span>
+  <span class="bar round" style:--c={events.eventColor(e)}></span>
   <div class="main">
     <span class="title">{e.title || t('planner.untitledEvent')}</span>
     <span class="meta">
@@ -73,7 +73,7 @@
       class:has={notes}
       onclick={(ev) => {
         ev.stopPropagation();
-        void planner.takeNotes(e.id, date);
+        void events.takeNotes(e.id, date);
       }}
       data-tip={notes ? t('planner.event.openNotes') : t('planner.event.takeNotes')}
       aria-label={notes ? t('planner.event.openNotes') : t('planner.event.takeNotes')}

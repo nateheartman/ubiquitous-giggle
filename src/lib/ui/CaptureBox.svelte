@@ -25,13 +25,11 @@
   const kinds: { value: CaptureKind; label: string; icon: string }[] = [
     { value: 'todo', label: t('planner.capture.kind.todo'), icon: 'todo' },
     { value: 'note', label: t('planner.capture.kind.note'), icon: 'note' },
-    { value: 'assignment', label: t('planner.capture.kind.assignment'), icon: 'assignment' },
     { value: 'event', label: t('planner.capture.kind.event'), icon: 'calendar' },
   ];
   const placeholders: Record<CaptureKind, string> = {
     todo: t('planner.capture.placeholder.todo'),
     note: t('planner.capture.placeholder.note'),
-    assignment: t('planner.capture.placeholder.assignment'),
     event: t('planner.capture.placeholder.event'),
   };
 
@@ -82,7 +80,7 @@
       }}
       label={t('planner.capture.kindLabel')}
     />
-    {#if kind === 'assignment' || kind === 'event'}
+    {#if kind === 'todo' || kind === 'event'}
       <div class="when">
         <label class="field date" data-tip={kind === 'event' ? t('planner.capture.eventDateTip') : t('planner.dueDate')}>
           <input type="date" bind:value={date} aria-label={t('planner.capture.date')} />

@@ -1,14 +1,15 @@
-/** Tags on pages, assignments, events and files. */
+/** Tags on pages, events and files. */
 
 import { api } from './api';
+import { builtins } from './builtins.svelte';
 import { colorVar } from './colors';
 import { library } from './library.svelte';
-import { planner } from './planner.svelte';
+import { events } from './events.svelte';
 import { store } from './store.svelte';
 import { ui } from './ui.svelte';
 import { t } from './i18n';
 import { fmt } from './i18n/format';
-import type { Assignment, CalEvent, FileMeta, PageMeta, Tag, TrashTable } from './types';
+import type { CalEvent, FileMeta, PageMeta, Tag, TrashTable } from './types';
 
 /** Mirrors the backend's cleaning: "#Final Exam" → "final-exam". */
 export function cleanTag(raw: string): string {
@@ -25,7 +26,6 @@ export function cleanTag(raw: string): string {
 
 export interface Tagged {
   pages: PageMeta[];
-  assignments: Assignment[];
   events: CalEvent[];
   files: FileMeta[];
 }
@@ -41,8 +41,7 @@ class Tags {
     };
     // Tags and the trash are place fields: typing a title doesn't redo this.
     for (const p of store.placed.values()) if (!p.deletedAt) add(p.tags);
-    for (const a of planner.live) add(a.tags);
-    for (const e of planner.liveEvents) add(e.tags);
+    for (const e of events.live) add(e.tags);
     for (const f of library.live) add(f.tags);
     return counts;
   });
@@ -71,8 +70,7 @@ class Tags {
 
   #item(table: TrashTable, id: string): { tags: string[] } | undefined {
     if (table === 'pages') return store.byId.get(id);
-    if (table === 'assignments') return planner.assignmentById.get(id);
-    if (table === 'events') return planner.eventById.get(id);
+    if (table === 'events') return events.byId.get(id);
     return library.byId.get(id);
   }
 
@@ -98,9 +96,8 @@ class Tags {
 
   itemsWith(name: string): Tagged {
     return {
-      pages: store.all.filter((p) => !p.deletedAt && p.tags.includes(name)),
-      assignments: planner.live.filter((a) => a.tags.includes(name)),
-      events: planner.liveEvents.filter((e) => e.tags.includes(name)),
+      pages: store.all.filter((p) => !p.deletedAt && p.tags.includes(name) && !builtins.isArchived(p.id)),
+      events: events.live.filter((e) => e.tags.includes(name)),
       files: library.live.filter((f) => f.tags.includes(name)),
     };
   }
@@ -123,8 +120,7 @@ class Tags {
     };
     const renamed = (tags: string[]) => [...new Set(tags.flatMap((tag) => (tag === from ? (to ? [to] : []) : [tag])))];
     store.edit(new Map(store.pages.filter((p) => p.tags.includes(from)).map((p) => [p.id, { tags: renamed(p.tags) }])));
-    planner.assignments.forEach(swap);
-    planner.events.forEach(swap);
+    events.all.forEach(swap);
     library.files.forEach(swap);
   }
 

@@ -16,17 +16,13 @@
   "@loading": "shown while something is being read",
   "name": "Name",
   "@name": "the name of a thing (a label above a name field)",
-  "course": "Course",
-  "@course": "a school course or class (Biology, History), not a meal course",
   "tags": "Tags",
-  "@tags": "labels like #exam that people attach to pages, assignments and files",
+  "@tags": "labels like #urgent that people attach to pages, events and files",
   "notes": "Notes",
   "@notes": "written notes (a label or heading for free text)",
   "views": {
     "home": "Home",
     "@home": "the start screen: today's events, what's due, to-dos",
-    "assignments": "Assignments",
-    "@assignments": "the view listing homework and other school assignments",
     "calendar": "Calendar",
     "@calendar": "the calendar view",
     "files": "Files",
@@ -39,6 +35,8 @@
     "@galaxy": "the view that shows every page as a star and links between pages as lines, like a map of your notes",
     "trash": "Trash",
     "@trash": "where deleted pages and items go before they're gone for good",
+    "archives": "Archives",
+    "@archives": "the view listing everything archived: out of sight everywhere else, kept until restored or trashed",
     "settings": "Settings",
     "@settings": "the app's settings window",
     "search": "Search",
@@ -91,5 +89,7 @@
     "@megabytes": "a file size in megabytes; {size} is a number like 1.5",
     "gigabytes": "{size} GB",
     "@gigabytes": "a file size in gigabytes; {size} is a number like 1.5"
-  }
+  },
+  "area": "Area",
+  "@area": "an Area: an ongoing part of work with no end date (like Marketing or Hiring) that pages, projects and tasks sit in; one word"
 }

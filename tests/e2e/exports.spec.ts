@@ -8,7 +8,7 @@ test.use({ viewport: { width: 1360, height: 820 } });
 test('a PDF prints the page, even with a page open beside it', async ({ page }) => {
   await open(page);
   await page.click('[role=tree][aria-label=Pages] .row >> text=Getting started');
-  await page.locator('[role=tree][aria-label=Pages] .row', { hasText: 'Projects' }).first().click({ modifiers: ['Alt'] });
+  await page.locator('[role=tree][aria-label=Pages] .row', { hasText: 'Project notes' }).first().click({ modifiers: ['Alt'] });
   await expect(page.locator('.side .pane')).toHaveCount(1);
   // What Export as PDF does before printing.
   await page.evaluate(() => document.documentElement.classList.add('printing'));

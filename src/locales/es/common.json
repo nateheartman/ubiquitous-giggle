@@ -8,12 +8,10 @@
   "no": "No",
   "loading": "Cargando…",
   "name": "Nombre",
-  "course": "Curso",
   "tags": "Etiquetas",
   "notes": "Notas",
   "views": {
     "home": "Inicio",
-    "assignments": "Tareas",
     "calendar": "Calendario",
     "files": "Archivos",
     "flashcards": "Tarjetas",

@@ -1,12 +1,13 @@
 /** Calendar navigation, items per day, and drag-to-reschedule. */
 
 import { addDays, diffDays, minutes, occurrences, todayISO, fromMinutes, type Occurrence } from './dates';
-import { planner } from './planner.svelte';
+import { events } from './events.svelte';
 import { store } from './store.svelte';
+import { builtins, P, ROLE_IDS } from './builtins.svelte';
 import { databases } from './databases.svelte';
 import { colorVar } from './colors';
 import { option } from './db/schema';
-import type { Assignment, DbRow, Project } from './types';
+import type { DbRow } from './types';
 
 /** A database row placed on the calendar by a date property shown there. */
 export interface RowItem {
@@ -17,20 +18,19 @@ export interface RowItem {
   /** "HH:MM" on its first day, if it has a time. */
   time: string | null;
   color: string;
+  /** A task of the built-in Tasks, placed by its due date. */
+  task: boolean;
 }
 
 export interface DayItems {
   allDay: Occurrence[];
   timed: Occurrence[];
-  due: Assignment[];
   rows: RowItem[];
-  /** Projects whose deadline is this day (Work mode: all-day markers). */
-  deadlines: Project[];
 }
 
 /** What's being dragged between days (or onto the week's time grid). */
 export interface DragItem {
-  kind: 'event' | 'assignment' | 'row';
+  kind: 'event' | 'row';
   id: string;
   /** The day it was picked up from; dropping shifts the item by the difference. */
   from: string;
@@ -59,15 +59,11 @@ class CalendarState {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
-    if (d.kind === 'assignment') {
-      planner.updateAssignment(d.id, { dueDate: day, ...(time ? { dueTime: time } : {}) }, { immediate: true });
-      return;
-    }
     if (d.kind === 'row') {
       if (d.prop) databases.shiftDate(d.id, d.prop, diffDays(d.from, day));
       return;
     }
-    const e = planner.eventById.get(d.id);
+    const e = events.byId.get(d.id);
     if (!e) return;
     const repeats = e.repeat !== 'none';
     if (repeats && !d.session) return;
@@ -75,7 +71,7 @@ class CalendarState {
     const startDate = repeats ? d.session! : e.startDate;
     const endDate = addDays(startDate, diffDays(e.startDate, e.endDate));
     const shift = diffDays(d.from, day);
-    const patch: Parameters<typeof planner.updateEvent>[1] = {
+    const patch: Parameters<typeof events.updateEvent>[1] = {
       startDate: addDays(startDate, shift),
       endDate: addDays(endDate, shift),
     };
@@ -89,22 +85,26 @@ class CalendarState {
       patch.endTime = fromMinutes(end % 1440);
     }
     if (shift === 0 && (!time || time === e.startTime)) return;
-    if (repeats) void planner.moveSession(e.id, startDate, patch);
-    else planner.updateEvent(d.id, patch, { immediate: true });
+    if (repeats) void events.moveSession(e.id, startDate, patch);
+    else events.updateEvent(d.id, patch, { immediate: true });
   }
 }
 
 export const calendar = new CalendarState();
 
-/** Events (expanded repeats) and due assignments for each day in [from, to]. */
+/**
+ * Events (expanded repeats) and database rows with a date on the Calendar
+ * (tasks by their due date among them) for each day in [from, to]. Rows in
+ * the trash or archived stay off.
+ */
 export function itemsByDay(from: string, to: string): Map<string, DayItems> {
   const map = new Map<string, DayItems>();
   const at = (day: string) => {
     let items = map.get(day);
-    if (!items) map.set(day, (items = { allDay: [], timed: [], due: [], rows: [], deadlines: [] }));
+    if (!items) map.set(day, (items = { allDay: [], timed: [], rows: [] }));
     return items;
   };
-  for (const e of planner.liveEvents) {
+  for (const e of events.live) {
     for (const occ of occurrences(e, from, to)) {
       const first = occ.start < from ? from : occ.start;
       const last = occ.end > to ? to : occ.end;
@@ -115,16 +115,11 @@ export function itemsByDay(from: string, to: string): Map<string, DayItems> {
       }
     }
   }
-  for (const [day, list] of planner.dueByDate) {
-    if (day >= from && day <= to) at(day).due.push(...list);
-  }
-  for (const p of planner.activeProjects) {
-    if (p.deadline && p.deadline >= from && p.deadline <= to) at(p.deadline).deadlines.push(p);
-  }
   for (const it of databases.calendarItems) {
     if (it.end < from || it.start > to) continue;
     const page = store.byId.get(it.row.id);
-    if (!page || page.deletedAt) continue;
+    if (!page || page.deletedAt || builtins.isArchived(it.row.id)) continue;
+    const task = it.dbId === ROLE_IDS.tasks && it.prop.id === P.tasks.due;
     // A row takes the colour of its first choice (a status, a select).
     let color = 'var(--text-3)';
     for (const p of databases.props(it.dbId)) {
@@ -136,14 +131,13 @@ export function itemsByDay(from: string, to: string): Map<string, DayItems> {
       }
     }
     for (let day = it.start < from ? from : it.start; day <= it.end && day <= to; day = addDays(day, 1)) {
-      at(day).rows.push({ key: `${it.row.id}:${it.prop.id}`, row: it.row, dbId: it.dbId, propId: it.prop.id, time: day === it.start ? it.time : null, color });
+      at(day).rows.push({ key: `${it.row.id}:${it.prop.id}`, row: it.row, dbId: it.dbId, propId: it.prop.id, time: day === it.start ? it.time : null, color, task });
     }
   }
   for (const items of map.values()) {
     items.rows.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
     items.timed.sort((a, b) => (a.event.startTime ?? '').localeCompare(b.event.startTime ?? ''));
     items.allDay.sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end));
-    items.due.sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || (a.dueTime ?? '24').localeCompare(b.dueTime ?? '24'));
   }
   return map;
 }

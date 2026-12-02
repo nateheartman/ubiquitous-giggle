@@ -22,8 +22,8 @@
     "@newCardHere": "command in a board column's menu that adds a card to that column",
     "hideColumn": "Hide column",
     "@hideColumn": "command in a board column's menu that hides the column from the board",
-    "setupHint": "Choose which property makes the columns (a status, a select, a course…).",
-    "@setupHint": "shown on a board view that has no property to group its cards by yet; status, select and course are kinds of property",
+    "setupHint": "Choose which property makes the columns (a status, a select, an area…).",
+    "@setupHint": "shown on a board view that has no property to group its cards by yet; status, select and area are kinds of property",
     "chooseColumns": "Choose columns",
     "@chooseColumns": "button under the board's setup hint that opens the view's settings",
     "columnOptions": "Column options",
@@ -58,24 +58,24 @@
     "@newRowOn": "screen-reader name of the + button on a day of a database's calendar view; {date} is that day, written as year-month-day (2026-10-14)"
   },
   "chart": {
-    "setupHint": "Choose what to count: a status, a select, a course or a date along the bottom.",
-    "@setupHint": "shown on a database's chart view before it's set up; status, select, course and date are kinds of property",
+    "setupHint": "Choose what to count: a status, a select, an area or a date along the bottom.",
+    "@setupHint": "shown on a database's chart view before it's set up; status, select, area and date are kinds of property",
     "setUp": "Set up the chart",
     "@setUp": "button under the chart's setup hint that opens the chart's settings",
     "settings": "Chart settings",
     "@settings": "tooltip of the button that opens a chart's settings",
     "summaryCount": "Rows · by {groupBy}",
-    "@summaryCount": "under the big number at the top of a chart that counts rows (the number is how many rows); {groupBy} is the name of the property the rows are grouped by (Status, Course)",
+    "@summaryCount": "under the big number at the top of a chart that counts rows (the number is how many rows); {groupBy} is the name of the property the rows are grouped by (Status, Area)",
     "summarySum": "Total {property} · by {groupBy}",
-    "@summarySum": "under the big number at the top of a chart that adds up a number property (the number is that total); {property} is the number property's name (Points), {groupBy} the name of the property the rows are grouped by (Status, Course)",
+    "@summarySum": "under the big number at the top of a chart that adds up a number property (the number is that total); {property} is the number property's name (Points), {groupBy} the name of the property the rows are grouped by (Status, Area)",
     "summaryAverage": "Average {property} · by {groupBy}",
-    "@summaryAverage": "under the big number at the top of a chart that averages a number property (the number is that average); {property} is the number property's name (Points), {groupBy} the name of the property the rows are grouped by (Status, Course)",
+    "@summaryAverage": "under the big number at the top of a chart that averages a number property (the number is that average); {property} is the number property's name (Points), {groupBy} the name of the property the rows are grouped by (Status, Area)",
     "nameCount": "Rows by {groupBy}",
-    "@nameCount": "screen-reader name of a chart that counts rows; {groupBy} is the name of the property the rows are grouped by (Status, Course)",
+    "@nameCount": "screen-reader name of a chart that counts rows; {groupBy} is the name of the property the rows are grouped by (Status, Area)",
     "nameSum": "Total {property} by {groupBy}",
-    "@nameSum": "screen-reader name of a chart that adds up a number property; {property} is the number property's name (Points), {groupBy} the name of the property the rows are grouped by (Status, Course)",
+    "@nameSum": "screen-reader name of a chart that adds up a number property; {property} is the number property's name (Points), {groupBy} the name of the property the rows are grouped by (Status, Area)",
     "nameAverage": "Average {property} by {groupBy}",
-    "@nameAverage": "screen-reader name of a chart that averages a number property; {property} is the number property's name (Points), {groupBy} the name of the property the rows are grouped by (Status, Course)",
+    "@nameAverage": "screen-reader name of a chart that averages a number property; {property} is the number property's name (Points), {groupBy} the name of the property the rows are grouped by (Status, Area)",
     "captionCount": {
       "one": "{count} month · rows per month",
       "other": "{count} months · rows per month"
@@ -92,7 +92,7 @@
     },
     "@captionAverage": "under a line chart of a number property averaged month by month; {count} is how many months the line covers, {property} the number property's name, written in lower case (points)",
     "empty": "Nothing to chart yet. Rows with a {property} will show here.",
-    "@empty": "shown on a chart when no row has a value to chart; {property} is the name of the property the rows are grouped by, written in lower case (status, course)",
+    "@empty": "shown on a chart when no row has a value to chart; {property} is the name of the property the rows are grouped by, written in lower case (status, area)",
     "otherSlice": {
       "one": "Other ({count})",
       "other": "Other ({count})"
@@ -147,8 +147,6 @@
     "@removeQuestion": "screen-reader name of the button that takes a question off the form (the property stays in the database)",
     "noChoices": "No choices yet: add some in the property’s settings.",
     "@noChoices": "shown in place of a form question's choices when its property has none",
-    "noCourses": "No courses yet.",
-    "@noCourses": "shown in place of a form's course question when there are no school courses",
     "pickDate": "Pick a date",
     "@pickDate": "a form's date question before a date is chosen: clicking it opens a date picker",
     "linkTo": "Link to {database}",
@@ -170,7 +168,8 @@
     "submit": "Submit",
     "@submit": "the text of a form's send button when the form doesn't set its own (a verb)",
     "addsRowTo": "Adds a row to {database}",
-    "@addsRowTo": "beside a form's send button: what sending does; {database} is the database's name"
+    "@addsRowTo": "beside a form's send button: what sending does; {database} is the database's name",
+    "noAreas": "No areas yet."
   },
   "list": {
     "addSubItem": "Add a sub-item",

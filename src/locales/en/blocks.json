@@ -3,14 +3,12 @@
     "groups": {
       "pages": "Pages",
       "@pages": "heading in the @ menu (links to anything in the workspace) over the pages it found",
-      "assignments": "Assignments",
-      "@assignments": "heading in the @ menu over the assignments (homework) it found",
       "events": "Events",
       "@events": "heading in the @ menu over the calendar events it found",
       "files": "Files",
       "@files": "heading in the @ menu over the files it found",
       "create": "Create",
-      "@create": "heading in the @ menu over the entries that make a new page or assignment named after what was typed (a verb)"
+      "@create": "heading in the @ menu over the entries that make a new page or task named after what was typed (a verb)"
     },
     "eventRepeats": "{date} · repeats",
     "@eventRepeats": "under a repeating calendar event in the @ menu; {date} is its first date, like Oct 14",
@@ -18,10 +16,10 @@
     "@newPage": "@ menu entry that makes a new page and links to it; {query} is what was typed after the @, which becomes the page's title",
     "newPageHint": "Create it inside this page",
     "@newPageHint": "under “New page …” in the @ menu: the new page goes inside the page being written in",
-    "newAssignment": "New assignment “{query}”",
-    "@newAssignment": "@ menu entry that makes a new assignment and links to it; {query} is what was typed after the @, which becomes its title",
-    "newAssignmentHint": "Add it to Assignments",
-    "@newAssignmentHint": "under “New assignment …” in the @ menu; Assignments is the name of the view that lists them",
+    "newTask": "New task “{query}”",
+    "@newTask": "@ menu entry that makes a new task (a row of Tasks) and links to it; {query} is what was typed after the @, which becomes its title",
+    "newTaskHint": "Add it to Tasks",
+    "@newTaskHint": "under “New task …” in the @ menu; Tasks is the name of the database it goes to",
     "nothingFound": "Nothing found",
     "@nothingFound": "shown in the @ menu when nothing matches what was typed"
   },
@@ -29,8 +27,8 @@
     "notHere": {
       "page": "Page not here",
       "@page": "shown in place of a link to a page that isn't in this workspace (someone else's page, in a page written together, or one deleted for good)",
-      "assignment": "Assignment not here",
-      "@assignment": "shown in place of a link to an assignment that isn't in this workspace (someone else's, or deleted for good)",
+      "assignment": "Task not here",
+      "@assignment": "shown in place of a link to a task from an older version of the app that is no longer here",
       "event": "Event not here",
       "@event": "shown in place of a link to a calendar event that isn't in this workspace (someone else's, or deleted for good)",
       "file": "File not here",
@@ -39,17 +37,11 @@
     "deleted": {
       "page": "Deleted page",
       "@page": "shown in place of a link to a page that is in the Trash",
-      "assignment": "Deleted assignment",
-      "@assignment": "shown in place of a link to an assignment that is in the Trash",
       "event": "Deleted event",
       "@event": "shown in place of a link to a calendar event that is in the Trash",
       "file": "Deleted file",
       "@file": "shown in place of a link to a file that is in the Trash"
-    },
-    "markDone": "Mark as done",
-    "@markDone": "label of the round checkbox on an assignment linked in a page, when the assignment isn't done",
-    "markNotDone": "Mark as not done",
-    "@markNotDone": "label of the round checkbox on an assignment linked in a page, when the assignment is done"
+    }
   },
   "file": {
     "fallbackName": "File",

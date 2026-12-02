@@ -53,7 +53,7 @@
     "nothingHere": "Nada por aquí",
     "nothingHereText": "No hay archivos de este tipo.",
     "empty": "Aún no hay archivos",
-    "emptyText": "Suelta archivos aquí, adjúntalos a tareas o arrástralos a una página. Se guardan en este equipo.",
+    "emptyText": "Suelta archivos aquí o arrástralos a una página. Se guardan en este equipo.",
     "dropToAdd": "Suelta para añadir a Archivos",
     "addedFile": "Se añadió “{name}”",
     "addedFiles": {
@@ -80,7 +80,7 @@
     "size": "Tamaño",
     "added": "Añadido",
     "usedIn": "Usado en",
-    "notUsed": "No se usa en ninguna página ni tarea",
+    "notUsed": "No se usa en ninguna página",
     "gone": "Este archivo ya no está en tu biblioteca."
   },
   "flashcards": {

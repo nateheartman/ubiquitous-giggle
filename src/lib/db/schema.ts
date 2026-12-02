@@ -44,7 +44,7 @@ export const TYPES: TypeInfo[] = [
   { type: 'url', label: t('database.types.url'), icon: 'link', hint: t('database.typeHints.url'), group: 'basic' },
   { type: 'email', label: t('database.types.email'), icon: 'mail', hint: t('database.typeHints.email'), group: 'basic' },
   { type: 'phone', label: t('database.types.phone'), icon: 'phone', hint: t('database.typeHints.phone'), group: 'basic' },
-  { type: 'course', label: t('common.course'), icon: 'book', hint: t('database.typeHints.course'), group: 'app' },
+  { type: 'area', label: t('database.types.area'), icon: 'layers', hint: t('database.typeHints.area'), group: 'app' },
   { type: 'tags', label: t('common.tags'), icon: 'tag', hint: t('database.typeHints.tags'), group: 'app' },
   { type: 'files', label: t('database.types.files'), icon: 'paperclip', hint: t('database.typeHints.files'), group: 'app' },
   { type: 'relation', label: t('database.types.relation'), icon: 'relation', hint: t('database.typeHints.relation'), group: 'advanced' },
@@ -56,14 +56,15 @@ export const TYPES: TypeInfo[] = [
   { type: 'edited', label: t('database.types.edited'), icon: 'clock', hint: t('database.typeHints.edited'), group: 'automatic' },
 ];
 
-export const typeInfo = (type: PropertyType): TypeInfo => TYPES.find((x) => x.type === type) ?? TYPES[1];
+/** A retired type an old database may still have (not offered for new properties). */
+const LEGACY: TypeInfo = { type: 'course', label: t('database.types.legacy'), icon: 'book', hint: '', group: 'basic' };
+
+export const typeInfo = (type: PropertyType): TypeInfo => TYPES.find((x) => x.type === type) ?? (type === 'course' ? LEGACY : TYPES[1]);
 
 /** Types whose values are typed in (not calculated or automatic). */
-export const EDITABLE = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'files', 'relation', 'tags', 'course']);
+export const EDITABLE = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'files', 'relation', 'tags', 'area']);
 /** Types with a list of options. */
 export const HAS_OPTIONS = new Set<PropertyType>(['select', 'multiSelect', 'status']);
-/** Types whose values live on the row's page rather than in its cells. */
-export const ON_PAGE = new Set<PropertyType>(['title', 'tags', 'created', 'edited', 'id']);
 
 /** A short random id for properties, views and options. */
 export function shortId(): string {
@@ -519,7 +520,7 @@ export function kindOf(p: Property, formulaKind?: ValueKind): ValueKind {
       return 'number';
     case 'select':
     case 'status':
-    case 'course':
+    case 'area':
       return 'option';
     case 'multiSelect':
     case 'tags':

@@ -16,6 +16,7 @@
   import CellEditor, { type Move } from './CellEditor.svelte';
   import PropertyMenu from './PropertyMenu.svelte';
   import { databases, type CellSet } from '../databases.svelte';
+  import { builtins } from '../builtins.svelte';
   import { useViewScope } from './view-scope.svelte';
   import { colorVar } from '../colors';
   import { store } from '../store.svelte';
@@ -51,11 +52,11 @@
 
   const WIDTH: Partial<Record<PropertyType, number>> = {
     title: 280, text: 220, number: 120, select: 150, status: 150, multiSelect: 200, date: 160, checkbox: 90, url: 190,
-    email: 200, phone: 150, files: 190, relation: 200, rollup: 140, formula: 170, created: 170, edited: 170, tags: 190, course: 160, id: 96,
+    email: 200, phone: 150, files: 190, relation: 200, rollup: 140, formula: 170, created: 170, edited: 170, tags: 190, area: 160, id: 96,
   };
 
   const c = $derived(view.config);
-  const columns = $derived(databases.props(dbId).filter((p) => p.type === 'title' || !(c.hidden ?? []).includes(p.id)));
+  const columns = $derived(databases.visibleProps(dbId).filter((p) => p.type === 'title' || !(c.hidden ?? []).includes(p.id)));
   const widthOf = (p: Property) => c.widths?.[p.id] ?? WIDTH[p.type] ?? 180;
   let resizing = $state<{ id: string; w: number } | null>(null);
   const width = (p: Property) => (resizing?.id === p.id ? resizing.w : widthOf(p));
@@ -69,7 +70,7 @@
 
   const pinned = $derived.by(() =>
     planFreeze({
-      propIds: databases.props(dbId).map((p) => p.id),
+      propIds: databases.visibleProps(dbId).map((p) => p.id),
       columns: columns.map((p) => ({ id: p.id, width: width(p) })),
       freezeThrough: c.freezeThrough,
       viewport: viewportW,
@@ -102,7 +103,7 @@
   /** The same geometry the strip uses, asked for one candidate boundary. */
   function freezeCheckFor(propId: string) {
     return freezeEligibility({
-      propIds: databases.props(dbId).map((p) => p.id),
+      propIds: databases.visibleProps(dbId).map((p) => p.id),
       columns: columns.map((p) => ({ id: p.id, width: width(p) })),
       freezeThrough: propId,
       viewport: viewportW,
@@ -187,6 +188,7 @@
 
   $effect(() => {
     void view.id;
+    void c.filter;
     void c.filters;
     void c.sorts;
     lazy.reset();
@@ -378,7 +380,7 @@
     dragging = true;
     const prop = columns[col];
     // Pickers open on the first click; text edits on the second.
-    if (prop && ['select', 'multiSelect', 'status', 'date', 'relation', 'course', 'files', 'tags'].includes(prop.type)) {
+    if (prop && ['select', 'multiSelect', 'status', 'date', 'relation', 'area', 'files', 'tags'].includes(prop.type)) {
       void tick().then(() => startEdit({ r, c: col }));
     } else if (was) startEdit({ r, c: col });
   }
@@ -574,6 +576,15 @@
     picked = picked.size === flat.length ? new Set() : new Set(flat.map((r) => r.id));
   }
 
+  /** Picked rows can be archived unless one is (or holds) a built-in. */
+  const canArchive = $derived(pickedRows.every((r) => !builtins.holdsBuiltin(r.id)));
+
+  async function archivePicked() {
+    const ids = pickedRows.map((r) => r.id);
+    picked = new Set();
+    await store.archive(ids);
+  }
+
   async function deletePicked() {
     const ids = pickedRows.map((r) => r.id);
     picked = new Set();
@@ -585,7 +596,7 @@
     ui.openMenuAt(
       target,
       databases
-        .props(dbId)
+        .visibleProps(dbId)
         .filter((p) => EDITABLE.has(p.type) && p.type !== 'title')
         .map((p) => ({
           label: p.name,
@@ -866,6 +877,7 @@
       <span class="count">{t('dbTable.selection.count', { count: picked.size })}</span>
       <button class="btn small raised" onclick={bulkEdit}><Icon name="pencil" size={13} /> {t('dbTable.selection.setProperty')}</button>
       <button class="btn small raised" onclick={() => void databases.duplicateRows(pickedRows.map((r) => r.id)).then(() => (picked = new Set()))}><Icon name="copy" size={13} /> {t('common.actions.duplicate')}</button>
+      {#if canArchive}<button class="btn small raised" onclick={archivePicked}><Icon name="archive" size={13} /> {t('pages.menu.archive')}</button>{/if}
       <button class="btn small raised destructive" onclick={deletePicked}><Icon name="trash" size={13} /> {t('common.actions.delete')}</button>
       <button class="icon-btn" onclick={() => (picked = new Set())} aria-label={t('dbTable.selection.clear')}><Icon name="x" size={14} /></button>
     </div>
@@ -914,6 +926,7 @@
         >
           <Icon name={typeInfo(p.type).icon} size={14} />
           <span class="name">{p.name}</span>
+          {#if p.type === 'course'}<span class="legacy" data-tip={t('dbTable.legacyHint')}>{t('database.types.legacy')}</span>{/if}
           {#if (c.sorts ?? []).some((s) => s.prop === p.id)}
             <Icon name={(c.sorts ?? []).find((s) => s.prop === p.id)?.dir === 'desc' ? 'arrow-down' : 'arrow-up'} size={12} />
           {/if}
@@ -1145,6 +1158,15 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* A retired property (a school course): it shows nothing until retyped or deleted. */
+  .th .legacy {
+    flex: none;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--fill);
+    font-size: var(--fs-caption);
+    color: var(--text-3);
   }
   .th.add {
     justify-content: center;

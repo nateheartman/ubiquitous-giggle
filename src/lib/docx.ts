@@ -13,10 +13,10 @@ import { loadKatex } from './math/katex';
 import { t } from './i18n';
 import { clock, readAttrs, speakerName } from './meeting-text';
 
-type Kind = 'page' | 'assignment' | 'event' | 'file';
+type Kind = 'page' | 'event' | 'file';
 
 export interface DocxContext {
-  /** Title of a linked page, assignment, event or file. */
+  /** Title of a linked page, event or file. */
   titleOf: (id: string, kind?: Kind) => string;
   /** Loads an image as PNG, or null to leave it out. */
   image: (src: string) => Promise<ExportedImage | null>;

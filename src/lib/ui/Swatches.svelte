@@ -15,7 +15,7 @@
     onchange: (key: string) => void;
     /** Limit to these keys (accent colours); defaults to the label palette. */
     keys?: { key: string; label: string }[];
-    /** Offer an "automatic" swatch (e.g. "Use course color") with this label. */
+    /** Offer an "automatic" swatch (e.g. "Use accent color") with this label. */
     auto?: string;
     label?: string;
     /** Offer a "Custom" swatch (key "custom") showing this colour. */

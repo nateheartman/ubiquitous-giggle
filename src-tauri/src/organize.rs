@@ -47,7 +47,7 @@ pub struct Todo {
     pub key: String,
 }
 
-const TAGGED: [Table; 4] = [Table::Pages, Table::Assignments, Table::Events, Table::Files];
+const TAGGED: [Table; 3] = [Table::Pages, Table::Events, Table::Files];
 
 /// Text of an inline run. `titles` names linked items; without it, links
 /// are written as their ids (a stable key that survives renames).
@@ -333,7 +333,7 @@ impl Db {
         Ok(())
     }
 
-    /// Live pages whose content links to `id` (a page, assignment, event or file).
+    /// Live pages whose content links to `id` (a page, event or file).
     pub fn backlinks(&self, id: &str) -> Result<Vec<String>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
@@ -397,7 +397,6 @@ impl Db {
         let mut map = HashMap::new();
         for sql in [
             "SELECT id, title FROM pages",
-            "SELECT id, title FROM assignments",
             "SELECT id, title FROM events",
             "SELECT id, name FROM files",
         ] {

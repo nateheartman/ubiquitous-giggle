@@ -10,7 +10,7 @@ import { api } from './api';
 import { databases } from './databases.svelte';
 import { t } from './i18n';
 import { fmt } from './i18n/format';
-import { planner } from './planner.svelte';
+import { events } from './events.svelte';
 import { store } from './store.svelte';
 import { ui } from './ui.svelte';
 
@@ -23,7 +23,7 @@ async function switchFolder(change: () => Promise<void>) {
   const toast = ui.toast(t('app.dataFolder.moving'), undefined, 120_000);
   try {
     window.dispatchEvent(new Event('td:flush'));
-    await Promise.all([store.flush(), planner.flush(), databases.flush()]);
+    await Promise.all([store.flush(), events.flush(), databases.flush()]);
     await change();
     await relaunch();
   } catch (e) {

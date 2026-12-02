@@ -12,7 +12,7 @@
   const scope = useViewScope();
 
   const rules = $derived(view.config.sorts ?? []);
-  const allProps = $derived(databases.props(dbId).filter((p) => p.type !== 'button'));
+  const allProps = $derived(databases.filterProps(dbId));
   const unused = $derived(allProps.filter((p) => !rules.some((r) => r.prop === p.id)));
 
   function save(next: SortRule[]) {
@@ -38,7 +38,7 @@
         onchange={(e) => save(rules.map((r, j) => (j === i ? { ...r, prop: (e.currentTarget as HTMLSelectElement).value } : r)))}
         aria-label={t('dbEdit.filter.property')}
       >
-        {#if !databases.prop(dbId, rule.prop)}<option value={rule.prop} disabled>{t('dbEdit.filter.deletedProperty')}</option>{/if}
+        {#if !databases.filterProp(dbId, rule.prop)}<option value={rule.prop} disabled>{t('dbEdit.filter.deletedProperty')}</option>{/if}
         {#each allProps.filter((p) => p.id === rule.prop || !rules.some((r) => r.prop === p.id)) as p (p.id)}
           <option value={p.id}>{p.name || typeInfo(p.type).label}</option>
         {/each}

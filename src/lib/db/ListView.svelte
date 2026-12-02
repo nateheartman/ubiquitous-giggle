@@ -4,6 +4,7 @@
   import { tick } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import Value from './Value.svelte';
+  import { archiveItems } from '../page-actions';
   import { databases } from '../databases.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
@@ -17,7 +18,7 @@
 
   const c = $derived(view.config);
   const AUTO_SKIP = new Set(['title', 'created', 'edited', 'text', 'id']);
-  const allProps = $derived(databases.props(dbId));
+  const allProps = $derived(databases.visibleProps(dbId));
   const lazy = new Progressive(80, 150);
   /** Rows added here come first (on screen at once) until the view is left. */
   let fresh = $state<string[]>([]);
@@ -83,6 +84,7 @@
         { label: t('common.actions.duplicate'), icon: 'copy', action: () => void databases.duplicateRows([row.id]) },
         { label: t('dbViews.list.saveAsTemplate'), icon: 'template', action: () => void databases.newTemplate(dbId, row) },
         { separator: true },
+        ...archiveItems(row.id),
         { label: t('common.actions.delete'), icon: 'trash', danger: true, action: () => void databases.deleteRows([row.id]) },
       ],
     });

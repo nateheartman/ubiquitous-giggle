@@ -2,12 +2,11 @@
 
 import { api, fileUrl } from './api';
 import { t, type TextKey } from './i18n';
-import { planner } from './planner.svelte';
 import { store } from './store.svelte';
 import { ui } from './ui.svelte';
-import type { Assignment, FileMeta, PageMeta } from './types';
+import type { FileMeta, PageMeta } from './types';
 
-/** Big enough for lecture recordings, small enough to read into memory. */
+/** Big enough for meeting recordings, small enough to read into memory. */
 const MAX_MB = 250;
 const MAX_BYTES = MAX_MB * 1024 * 1024;
 
@@ -103,7 +102,7 @@ class Library {
   live = $derived(this.files.filter((f) => !f.deletedAt).sort((a, b) => b.createdAt - a.createdAt));
   totalBytes = $derived(this.live.reduce((n, f) => n + f.size, 0));
 
-  /** File id → number of live pages and assignments using it, in one pass. */
+  /** File id → number of live pages using it, in one pass. */
   #useCounts = $derived.by(() => {
     const counts = new Map<string, number>();
     for (const [fileId, pageIds] of Object.entries(this.usage)) {
@@ -113,7 +112,6 @@ class Library {
       }).length;
       if (n) counts.set(fileId, n);
     }
-    for (const a of planner.live) for (const fileId of a.fileIds) counts.set(fileId, (counts.get(fileId) ?? 0) + 1);
     return counts;
   });
 
@@ -157,11 +155,9 @@ class Library {
     return added;
   }
 
-  /** Pages and assignments that use a file. */
-  usedIn(id: string): { pages: PageMeta[]; assignments: Assignment[] } {
-    const pages = (this.usage[id] ?? []).map((pid) => store.byId.get(pid)).filter((p): p is PageMeta => !!p && !p.deletedAt);
-    const assignments = planner.live.filter((a) => a.fileIds.includes(id));
-    return { pages, assignments };
+  /** Pages that use a file. */
+  usedIn(id: string): PageMeta[] {
+    return (this.usage[id] ?? []).map((pid) => store.byId.get(pid)).filter((p): p is PageMeta => !!p && !p.deletedAt);
   }
 
   async rename(id: string, name: string) {
@@ -179,8 +175,7 @@ class Library {
   async trash(id: string) {
     const f = this.byId.get(id);
     if (!f) return;
-    const { pages, assignments } = this.usedIn(id);
-    const uses = pages.length + assignments.length;
+    const uses = this.usedIn(id).length;
     if (uses) {
       const ok = await ui.confirm({
         title: t('library.files.trashTitle'),
@@ -213,7 +208,6 @@ class Library {
     try {
       await api.deleteItem('files', id);
       this.files = this.files.filter((f) => f.id !== id);
-      for (const a of planner.assignments) a.fileIds = a.fileIds.filter((x) => x !== id);
     } catch (e) {
       ui.error(e);
     }

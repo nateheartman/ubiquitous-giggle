@@ -5,19 +5,20 @@ import { api } from './api';
 import { t } from './i18n';
 import { prefs } from './prefs.svelte';
 import { ui } from './ui.svelte';
+import { ROLE_IDS } from './builtin-rules';
 import type { PageMeta, PagePatch } from './types';
 
 const SAVE_DELAY = 400;
 
-/** What fills the main area: a page, a tag's items, a course, or an app view. */
-export type View = 'page' | 'tag' | 'course' | 'project' | 'home' | 'assignments' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy';
-export type AppView = Exclude<View, 'page' | 'tag' | 'course' | 'project'>;
-export const VIEWS: AppView[] = ['home', 'assignments', 'calendar', 'files', 'cards', 'friends', 'galaxy'];
+/** What fills the main area: a page, a tag's items, a project, an Area, or an app view. */
+export type View = 'page' | 'tag' | 'project' | 'area' | 'home' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy' | 'archives';
+export type AppView = Exclude<View, 'page' | 'tag' | 'project' | 'area'>;
+export const VIEWS: AppView[] = ['home', 'calendar', 'files', 'cards', 'friends', 'galaxy', 'archives'];
 
 /** A place in the app (one step of back/forward history). */
 export interface Entry {
   view: View;
-  /** The page id, tag name or course id. */
+  /** The page id or tag name (a project's and an Area's are their pages' ids). */
   id: string | null;
 }
 
@@ -39,9 +40,12 @@ function localFields(page: PageMeta, patch: PagePatch): Partial<PageMeta> | null
 
 /**
  * Fields that decide which lists a page is in and where (the tree, the
- * trash, favorites, databases, tags), as opposed to what it shows.
+ * trash, favorites, databases, tags, Areas, the archive), as opposed to what
+ * it shows.
  */
-const PLACE_FIELDS = new Set<keyof PageMeta>(['parentId', 'position', 'deletedAt', 'kind', 'favorite', 'tags']);
+const PLACE_FIELDS = new Set<keyof PageMeta>(['parentId', 'position', 'deletedAt', 'kind', 'favorite', 'tags', 'areaId', 'archivedAt']);
+/** The fields that decide whether a page, or one under it, counts as archived. */
+const ARCHIVE_FIELDS = new Set<keyof PageMeta>(['parentId', 'deletedAt', 'archivedAt']);
 
 class Store {
   /**
@@ -64,6 +68,8 @@ class Store {
   #stamped = $state<Record<string, number>>({});
   /** Bumped when the whole list is replaced (loads, reloads, new pages). */
   #reloads = $state(0);
+  /** Bumped when a page is archived or restored, moved, or trashed: what can archive the pages under it. */
+  #archives = $state(0);
   /** Pages by id and their index in `pages`, kept up to date as they change. */
   #map = new Map<string, PageMeta>();
   #index = new Map<string, number>();
@@ -73,10 +79,10 @@ class Store {
   currentId = $state<string | null>(null);
   /** The tag whose items are showing (view "tag"). */
   tag = $state<string | null>(null);
-  /** The course whose hub is showing (view "course"). */
-  courseId = $state<string | null>(null);
-  /** The project whose view is showing (view "project"; Work mode). */
+  /** The project whose view is showing (view "project"). */
   projectId = $state<string | null>(null);
+  /** The Area (a row of Areas) whose screen is showing (view "area"). */
+  areaId = $state<string | null>(null);
   saving = $state(false);
   #history = $state<Entry[]>([]);
   #historyIndex = $state(-1);
@@ -104,6 +110,11 @@ class Store {
   /** Changes so far to the pages under `parentId`, as a key (follows them like `under`). */
   stamp(parentId: string, stamps = false): string {
     return `${this.#reloads}:${this.#under[parentId] ?? 0}:${stamps ? (this.#stamped[parentId] ?? 0) : ''}`;
+  }
+
+  /** Changes so far to which pages are archived (or under one that is), as a key. */
+  get archiveStamp(): string {
+    return `${this.#reloads}:${this.#archives}`;
   }
 
   /** The map without following anything (for loops whose caller already does). */
@@ -140,6 +151,7 @@ class Store {
   edit(changes: Map<string, Partial<PageMeta>>) {
     let next: PageMeta[] | null = null;
     let moved = false;
+    let archives = false;
     const under = new Set<string>();
     const stamped = new Set<string>();
     for (const [id, fields] of changes) {
@@ -152,6 +164,7 @@ class Store {
       this.#map.set(id, page);
       const keys = Object.keys(fields);
       if (keys.some((k) => PLACE_FIELDS.has(k as keyof PageMeta))) moved = true;
+      if (keys.some((k) => ARCHIVE_FIELDS.has(k as keyof PageMeta))) archives = true;
       (keys.every((k) => k === 'updatedAt') ? stamped : under).add(page.parentId ?? '');
       if (was.parentId !== page.parentId) under.add(was.parentId ?? '');
     }
@@ -159,6 +172,7 @@ class Store {
     this.pages = next;
     this.#ver++;
     if (moved) this.#place++;
+    if (archives) this.#archives++;
     for (const p of under) this.#under[p] = (this.#under[p] ?? 0) + 1;
     for (const p of stamped) this.#stamped[p] = (this.#stamped[p] ?? 0) + 1;
   }
@@ -171,16 +185,17 @@ class Store {
   // turned into the pages' current versions when read: typing a title in a
   // workspace of 50,000 pages doesn't redo them.
 
-  /** Live page ids grouped by parent id ('' = top level), in sibling order.
-   * Databases and their rows aren't part of the tree (the sidebar lists
-   * databases on their own). */
-  #childIds = $derived.by(() => {
-    void this.#place;
+  /**
+   * Live page ids grouped by parent id ('' = top level), in sibling order.
+   * Database rows are never part of the tree; databases themselves only when
+   * `withDatabases` (the sidebar's tree shows them, other callers don't).
+   */
+  #group(withDatabases: boolean): Map<string, string[]> {
     const pages = untrack(() => this.pages);
     const map = new Map<string, PageMeta[]>();
     const databases = new Set(pages.filter((p) => p.kind === 'database').map((p) => p.id));
     for (const p of pages) {
-      if (p.deletedAt || p.kind === 'database' || (p.parentId && databases.has(p.parentId))) continue;
+      if (p.deletedAt || (!withDatabases && p.kind === 'database') || (p.parentId && databases.has(p.parentId))) continue;
       const key = p.parentId ?? '';
       let list = map.get(key);
       if (!list) map.set(key, (list = []));
@@ -189,6 +204,18 @@ class Store {
     const ids = new Map<string, string[]>();
     for (const [key, list] of map) ids.set(key, list.sort((a, b) => a.position - b.position).map((p) => p.id));
     return ids;
+  }
+
+  /** Pages under each page, without databases. */
+  #childIds = $derived.by(() => {
+    void this.#place;
+    return this.#group(false);
+  });
+
+  /** The sidebar tree's rows under each page: its pages and the databases in it. */
+  #treeIds = $derived.by(() => {
+    void this.#place;
+    return this.#group(true);
   });
 
   #favoriteIds = $derived.by(() => {
@@ -256,9 +283,14 @@ class Store {
     return this.#pagesOf(this.#childIds.get(id ?? '') ?? []);
   }
 
-  /** Whether a page has pages under it in the tree (follows only moves, not edits). */
+  /** The sidebar tree's rows under a page (or the top level): pages and databases, in order. */
+  treeChildren(id: string | null): PageMeta[] {
+    return this.#pagesOf(this.#treeIds.get(id ?? '') ?? []);
+  }
+
+  /** Whether a page has pages or databases under it in the tree (follows only moves, not edits). */
   hasChildren(id: string): boolean {
-    return !!this.#childIds.get(id)?.length;
+    return !!this.#treeIds.get(id)?.length;
   }
 
   /** The line icon of a page without one of its own: a page with pages under it shows a branch. */
@@ -355,13 +387,23 @@ class Store {
 
   // ------------------------------------------------------------- navigation
 
-  open(id: string, { push = true }: { push?: boolean } = {}) {
+  /**
+   * Whether a page opens as an Area's screen: a row of Areas, not a template.
+   * builtins.svelte.ts fills this in (it knows the rows); until then, any page in Areas.
+   */
+  opensAsArea: (id: string) => boolean = (id) => this.byId.get(id)?.parentId === ROLE_IDS.areas;
+
+  /**
+   * Opens a page. A row of the Areas database opens the Area's screen
+   * instead, unless `asPage` asks for the row's own page.
+   */
+  open(id: string, { push = true, asPage = false }: { push?: boolean; asPage?: boolean } = {}) {
     const page = this.byId.get(id);
     if (!page || page.deletedAt) return;
+    if (!asPage && this.opensAsArea(id)) return this.openArea(id, { push });
     if (this.view === 'page' && this.currentId === id) return;
     this.view = 'page';
     this.tag = null;
-    this.courseId = null;
     this.projectId = null;
     this.currentId = id;
     prefs.lastPageId = id;
@@ -371,13 +413,12 @@ class Store {
     if (push) this.#push({ view: 'page', id });
   }
 
-  /** Shows Home, Assignments, Calendar, Files or Flashcards. */
+  /** Shows Home, Calendar, Files, Flashcards, Archives… */
   go(view: AppView, { push = true }: { push?: boolean } = {}) {
     if (this.view === view) return;
     this.view = view;
     this.currentId = null;
     this.tag = null;
-    this.courseId = null;
     this.projectId = null;
     prefs.lastView = view;
     if (push) this.#push({ view, id: null });
@@ -388,30 +429,9 @@ class Store {
     if (this.view === 'tag' && this.tag === name) return;
     this.view = 'tag';
     this.tag = name;
-    this.courseId = null;
     this.projectId = null;
     this.currentId = null;
     if (push) this.#push({ view: 'tag', id: name });
-  }
-
-  /** Shows a course's hub: schedule, assignments, notes and details. */
-  openCourse(id: string, { push = true }: { push?: boolean } = {}) {
-    if (this.view === 'course' && this.courseId === id) return;
-    this.view = 'course';
-    this.courseId = id;
-    this.projectId = null;
-    this.tag = null;
-    this.currentId = null;
-    if (push) this.#push({ view: 'course', id });
-  }
-
-  /** Drops a deleted course from history (and leaves its hub). */
-  forgetCourse(id: string) {
-    const keep = this.#history.map((e, i) => ({ e, i })).filter(({ e }) => !(e.view === 'course' && e.id === id));
-    const before = keep.filter(({ i }) => i <= this.#historyIndex).length;
-    this.#history = keep.map(({ e }) => e);
-    this.#historyIndex = Math.max(0, before - 1);
-    if (this.view === 'course' && this.courseId === id) this.go('home');
   }
 
   /** Shows a project's view: outcome, deadline, tasks and notes. */
@@ -419,19 +439,20 @@ class Store {
     if (this.view === 'project' && this.projectId === id) return;
     this.view = 'project';
     this.projectId = id;
-    this.courseId = null;
     this.tag = null;
     this.currentId = null;
     if (push) this.#push({ view: 'project', id });
   }
 
-  /** Drops a deleted or archived project from history (and leaves its view). */
-  forgetProject(id: string) {
-    const keep = this.#history.map((e, i) => ({ e, i })).filter(({ e }) => !(e.view === 'project' && e.id === id));
-    const before = keep.filter(({ i }) => i <= this.#historyIndex).length;
-    this.#history = keep.map(({ e }) => e);
-    this.#historyIndex = Math.max(0, before - 1);
-    if (this.view === 'project' && this.projectId === id) this.go('home');
+  /** Shows an Area's screen: its projects, tasks, notes and other pages. */
+  openArea(id: string, { push = true }: { push?: boolean } = {}) {
+    if (this.view === 'area' && this.areaId === id) return;
+    this.view = 'area';
+    this.areaId = id;
+    this.projectId = null;
+    this.tag = null;
+    this.currentId = null;
+    if (push) this.#push({ view: 'area', id });
   }
 
   #push(entry: Entry) {
@@ -473,15 +494,16 @@ class Store {
   /** Shows a history entry without adding to history. */
   #show(entry: Entry) {
     if (entry.view === 'tag') this.openTag(entry.id ?? '', { push: false });
-    else if (entry.view === 'course') this.openCourse(entry.id ?? '', { push: false });
     else if (entry.view === 'project') this.openProject(entry.id ?? '', { push: false });
-    else if (entry.view === 'page') this.open(entry.id ?? '', { push: false });
+    else if (entry.view === 'area') this.openArea(entry.id ?? '', { push: false });
+    // A page in history was opened as one, even an Area's.
+    else if (entry.view === 'page') this.open(entry.id ?? '', { push: false, asPage: true });
     else this.go(entry.view, { push: false });
   }
 
   /** The place showing now. */
   get place(): Entry {
-    return { view: this.view, id: this.view === 'page' ? this.currentId : this.view === 'tag' ? this.tag : this.view === 'course' ? this.courseId : this.view === 'project' ? this.projectId : null };
+    return { view: this.view, id: this.view === 'page' ? this.currentId : this.view === 'tag' ? this.tag : this.view === 'project' ? this.projectId : this.view === 'area' ? this.areaId : null };
   }
 
   /** The active tab's history, to keep while another tab is showing. */
@@ -527,7 +549,7 @@ class Store {
   ) {
     try {
       const meta = await api.createPage(parentId, opts.index ?? null, opts.title ?? '', opts.icon ?? '');
-      // Starter blocks (a flashcard deck, lecture notes…).
+      // Starter blocks (a flashcard deck, meeting notes…).
       if (opts.content?.length) await api.updatePage(meta.id, { content: JSON.stringify({ type: 'doc', content: opts.content }) });
       await this.refresh();
       if (parentId) prefs.expanded[parentId] = true;
@@ -644,6 +666,40 @@ class Store {
     } catch (e) {
       ui.error(e);
     }
+  }
+
+  /** Puts a page in an Area (a row of Areas), or takes it out with null. */
+  async setArea(id: string, areaId: string | null) {
+    try {
+      const at = await api.setPageArea(id, areaId);
+      this.editOne(id, { areaId, updatedAt: at });
+    } catch (e) {
+      ui.error(e);
+    }
+  }
+
+  /** Archives a page (hiding what's under it too) or brings it back; false if that failed (and was said). */
+  async setArchived(id: string, archived: boolean): Promise<boolean> {
+    try {
+      const at = await api.setPageArchived(id, archived);
+      this.editOne(id, { archivedAt: archived ? at : null });
+      return true;
+    } catch (e) {
+      ui.error(e);
+      return false;
+    }
+  }
+
+  /** Archives pages, saying how many were with a way to undo it (those that failed say so themselves). */
+  async archive(ids: string[]) {
+    const done: string[] = [];
+    for (const id of ids) if (await this.setArchived(id, true)) done.push(id);
+    if (!done.length) return;
+    const title = this.byId.get(done[0])?.title || t('common.untitled');
+    ui.toast(t('app.archived', { count: done.length, title }), {
+      label: t('common.actions.undo'),
+      run: () => void Promise.all(done.map((id) => this.setArchived(id, false))),
+    });
   }
 
   toggleFavorite(id: string) {

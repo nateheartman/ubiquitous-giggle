@@ -7,6 +7,7 @@
   import { onMount, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import { databases } from '../databases.svelte';
+  import { builtins } from '../builtins.svelte';
   import { store } from '../store.svelte';
   import { t } from '../i18n';
   import type { DbRow, Property } from '../types';
@@ -27,7 +28,8 @@
 
   const q = $derived(query.trim().toLowerCase());
   const candidates = $derived.by(() => {
-    const rows = databases.rowsOf(target).filter((r) => r.id !== row.id);
+    // Archived rows can't be picked, but one already linked shows, so it can be taken off.
+    const rows = databases.rowsOf(target).filter((r) => r.id !== row.id && (linked.includes(r.id) || !builtins.isArchived(r.id)));
     const hits = q ? rows.filter((r) => databases.title(r).toLowerCase().includes(q)) : rows;
     // Linked rows first, then the rest in their own order.
     return [...hits.filter((r) => linked.includes(r.id)), ...hits.filter((r) => !linked.includes(r.id))].slice(0, 200);

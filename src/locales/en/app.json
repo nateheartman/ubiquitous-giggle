@@ -22,6 +22,12 @@
   "@filesAdded": "notice after files are dropped onto the window and added to the Files view; {name} is the file's name (when there is one file), {count} the number of files",
   "movedToTrash": "Moved “{title}” to Trash",
   "@movedToTrash": "notice after a page is moved to the Trash (the same name as the Trash view), with an Undo button; {title} is the page's title, or the name shown for a page without one (Untitled)",
+  "archived": {
+    "=1": "Archived “{title}”",
+    "one": "Archived {count} item",
+    "other": "Archived {count} items"
+  },
+  "@archived": "notice after pages or rows are archived (out of sight until restored from Archives), with an Undo button; {title} is the page's title (when there is one), {count} how many were archived",
   "confirm": "Confirm",
   "@confirm": "the usual button of a dialog that asks before doing something (a verb)",
   "somethingWentWrong": "Something went wrong",

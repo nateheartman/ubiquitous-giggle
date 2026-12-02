@@ -2,6 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod auth;
+mod automations;
+mod builtins;
 mod cards;
 mod commands;
 mod cowork;
@@ -17,7 +19,6 @@ mod menu;
 mod organize;
 mod pdf;
 mod planner;
-mod projects;
 mod reminders;
 mod secrets;
 mod sync;
@@ -126,6 +127,8 @@ fn main() {
                 None => location::resolve(&default_dir),
             };
             let db = db::Db::open(&place.dir).map_err(|e| e.0)?;
+            // Areas, Projects, Tasks and Notes, if any are missing.
+            builtins::ensure_builtins(&db).map_err(|e| e.0)?;
             // This install's name in sync stamps; without one sync falls back to the notes folder's.
             if let Some(id) = app.path().app_config_dir().ok().and_then(|dir| install_id(&dir)) {
                 let _ = db.sync_set_install(&id);
@@ -169,6 +172,8 @@ fn main() {
             commands::update_page,
             commands::move_page,
             commands::duplicate_page,
+            commands::set_page_area,
+            commands::set_page_archived,
             commands::trash_page,
             commands::restore_page,
             commands::delete_page,
@@ -181,19 +186,6 @@ fn main() {
             commands::open_file,
             commands::reveal_file,
             commands::export_file,
-            commands::list_courses,
-            commands::create_course,
-            commands::reorder_courses,
-            commands::update_course,
-            commands::delete_course,
-            commands::list_projects,
-            commands::create_project,
-            commands::reorder_projects,
-            commands::update_project,
-            commands::delete_project,
-            commands::list_assignments,
-            commands::create_assignment,
-            commands::update_assignment,
             commands::list_events,
             commands::create_event,
             commands::update_event,
@@ -231,6 +223,13 @@ fn main() {
             commands::delete_view,
             commands::save_automation,
             commands::delete_automation,
+            commands::log_automation_run,
+            commands::list_automation_runs,
+            commands::automation_post,
+            commands::add_inbox,
+            commands::list_inbox,
+            commands::read_inbox,
+            commands::clear_inbox,
             commands::create_rows,
             commands::update_rows,
             commands::trash_item,

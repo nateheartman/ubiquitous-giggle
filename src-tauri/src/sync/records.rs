@@ -40,23 +40,15 @@ pub(crate) const SPECS: &[Spec] = &[
         entity: "page",
         table: "pages",
         key: &["id"],
-        fields: &["parent_id", "title", "icon", "favorite", "full_width", "tags", "kind", "created_at", "updated_at", "deleted_at"],
-        refs: &[("parent_id", "pages")],
+        fields: &[
+            "parent_id", "title", "icon", "favorite", "full_width", "tags", "kind", "area_id", "archived_at", "created_at",
+            "updated_at", "deleted_at",
+        ],
+        refs: &[("parent_id", "pages"), ("area_id", "pages")],
         needs: &[],
         ordered: true,
         trashable: true,
         touched: "max(updated_at, created_at, coalesce(deleted_at, 0))",
-    },
-    Spec {
-        entity: "course",
-        table: "courses",
-        key: &["id"],
-        fields: &["name", "color", "teacher", "email", "office_hours", "room", "page_id", "weights", "created_at"],
-        refs: &[("page_id", "pages")],
-        needs: &[],
-        ordered: true,
-        trashable: false,
-        touched: "created_at",
     },
     Spec {
         entity: "file",
@@ -81,43 +73,18 @@ pub(crate) const SPECS: &[Spec] = &[
         touched: "created_at",
     },
     Spec {
-        entity: "assignment",
-        table: "assignments",
-        key: &["id"],
-        fields: &[
-            "title", "course_id", "due_date", "due_time", "status", "priority", "notes", "page_id", "tags", "source_uid", "score",
-            "max_score", "category", "created_at", "updated_at", "completed_at", "deleted_at",
-        ],
-        refs: &[("course_id", "courses"), ("page_id", "pages")],
-        needs: &[],
-        ordered: false,
-        trashable: true,
-        touched: "max(updated_at, created_at, coalesce(deleted_at, 0))",
-    },
-    Spec {
         entity: "event",
         table: "events",
         key: &["id"],
         fields: &[
-            "title", "start_date", "start_time", "end_date", "end_time", "color", "course_id", "location", "notes", "repeat",
+            "title", "start_date", "start_time", "end_date", "end_time", "color", "location", "notes", "repeat",
             "repeat_until", "page_id", "tags", "exdates", "source_uid", "created_at", "updated_at", "deleted_at",
         ],
-        refs: &[("course_id", "courses"), ("page_id", "pages")],
+        refs: &[("page_id", "pages")],
         needs: &[],
         ordered: false,
         trashable: true,
         touched: "max(updated_at, created_at, coalesce(deleted_at, 0))",
-    },
-    Spec {
-        entity: "attachment",
-        table: "attachments",
-        key: &["assignment_id", "file_id"],
-        fields: &["position"],
-        refs: &[],
-        needs: &[("assignment_id", "assignments"), ("file_id", "files")],
-        ordered: false,
-        trashable: false,
-        touched: "1",
     },
     Spec {
         entity: "occurrence",
@@ -176,6 +143,11 @@ pub(crate) const SPECS: &[Spec] = &[
     },
 ];
 
+/// Entities that synced once and no longer do (the school planner went in v16).
+/// Records of them are ignored as they come, and nothing is sent for them: a
+/// copy that hasn't upgraded keeps what it has (docs/sync.md, "Retired entities").
+pub(crate) const RETIRED: &[&str] = &["course", "assignment", "attachment"];
+
 fn spec_of(entity: &str) -> Option<(usize, &'static Spec)> {
     SPECS.iter().enumerate().find(|(_, s)| s.entity == entity)
 }
@@ -184,7 +156,7 @@ fn spec_of(entity: &str) -> Option<(usize, &'static Spec)> {
 const MAX_ITEMS: usize = 1000;
 
 /// What a database or row adds to its page's record (besides `c.<property>`).
-const PAGE_PARTS: &[&str] = &["db.description", "db.next_number", "row.sort_key", "row.number", "row.template"];
+const PAGE_PARTS: &[&str] = &["db.description", "db.next_number", "db.role", "row.sort_key", "row.number", "row.template"];
 const CELL: &str = "c.";
 const ORDER: &str = "order";
 const NEXT_NUMBER: &str = "db.next_number";
@@ -201,6 +173,10 @@ const MAX_TEXT: usize = 1 << 20;
 const MAX_FILE: i64 = 4 << 30;
 /// Fields a newer version added that this one keeps without knowing them, at most.
 const MAX_EXTRA: usize = 64;
+
+/// The stamp the built-ins are seeded with: older than any real change, so an
+/// edit on any copy wins over another copy's fresh seed (docs/sync.md, "Built-ins").
+pub(crate) const SEED: &str = "0000000000000-0000-5eed";
 
 /// The one shape a stamp has. Anything else sorts wrongly for good: a
 /// malformed one above every real stamp, a 14-digit time below them.
@@ -253,6 +229,7 @@ fn column_of(spec: &Spec, field: &str) -> Option<(&'static str, &'static str)> {
     match field {
         "db.description" => Some(("databases", "description")),
         "db.next_number" => Some(("databases", "next_number")),
+        "db.role" => Some(("databases", "role")),
         "row.sort_key" => Some(("db_rows", "sort_key")),
         "row.number" => Some(("db_rows", "number")),
         "row.template" => Some(("db_rows", "template")),
@@ -458,9 +435,10 @@ fn key_where(spec: &Spec) -> String {
 }
 
 const PAGE_SELECT: &str = "SELECT json_object('parent_id', p.parent_id, 'title', p.title, 'icon', p.icon, 'favorite', p.favorite,
-    'full_width', p.full_width, 'tags', p.tags, 'kind', p.kind, 'created_at', p.created_at, 'updated_at', p.updated_at,
-    'deleted_at', p.deleted_at),
-  CASE WHEN d.page_id IS NULL THEN NULL ELSE json_object('db.description', d.description, 'db.next_number', d.next_number) END,
+    'full_width', p.full_width, 'tags', p.tags, 'kind', p.kind, 'area_id', p.area_id, 'archived_at', p.archived_at,
+    'created_at', p.created_at, 'updated_at', p.updated_at, 'deleted_at', p.deleted_at),
+  CASE WHEN d.page_id IS NULL THEN NULL
+    ELSE json_object('db.description', d.description, 'db.next_number', d.next_number, 'db.role', d.role) END,
   CASE WHEN r.page_id IS NULL THEN NULL ELSE json_object('row.sort_key', r.sort_key, 'row.number', r.number, 'row.template', r.template) END,
   r.cells
   FROM pages p LEFT JOIN databases d ON d.page_id = p.id LEFT JOIN db_rows r ON r.page_id = p.id WHERE p.id = ?1";
@@ -570,6 +548,9 @@ fn write_database_part(tx: &Transaction, id: &str, changed: &Fields) -> Result<(
     }
     if let Some(v) = changed.get(NEXT_NUMBER) {
         tx.prepare_cached("UPDATE databases SET next_number = ?2 WHERE page_id = ?1")?.execute(params![id, to_sql(v)])?;
+    }
+    if let Some(v) = changed.get("db.role") {
+        tx.prepare_cached("UPDATE databases SET role = ?2 WHERE page_id = ?1")?.execute(params![id, to_sql(v)])?;
     }
     Ok(())
 }
@@ -839,7 +820,7 @@ fn owner_trashed(conn: &Connection, by: Option<&str>) -> Result<bool> {
 ///
 /// `ON CONFLICT DO NOTHING`, never `OR IGNORE`: SQLite runs a foreign key's
 /// cascade with its own conflict policy, which overrides `OR IGNORE` in triggers
-/// it sets off. Deleting a course whose assignment was already noted would fail.
+/// it sets off. Deleting a page whose event was already noted would fail.
 pub(crate) fn create_triggers(conn: &Connection) -> Result<()> {
     let mut sql = String::new();
     let note = |sql: &mut String, table: &str, entity: &str, key: &[&str]| {
@@ -891,13 +872,6 @@ pub(crate) fn create_triggers(conn: &Connection) -> Result<()> {
          WHEN old.position IS NOT new.position OR old.parent_id IS NOT new.parent_id OR old.deleted_at IS NOT new.deleted_at BEGIN
            INSERT INTO sync_changed (entity, id) VALUES ('order', 'page:' || ifnull(new.parent_id, '')) ON CONFLICT DO NOTHING;
            INSERT INTO sync_changed (entity, id) VALUES ('order', 'page:' || ifnull(old.parent_id, '')) ON CONFLICT DO NOTHING;
-         END;
-         CREATE TEMP TRIGGER IF NOT EXISTS sync_order_course_new AFTER INSERT ON main.courses BEGIN
-           INSERT INTO sync_changed (entity, id) VALUES ('order', 'course:') ON CONFLICT DO NOTHING;
-         END;
-         CREATE TEMP TRIGGER IF NOT EXISTS sync_order_course AFTER UPDATE OF position ON main.courses
-         WHEN old.position IS NOT new.position BEGIN
-           INSERT INTO sync_changed (entity, id) VALUES ('order', 'course:') ON CONFLICT DO NOTHING;
          END;",
     );
     conn.execute_batch(&sql)?;
@@ -1019,11 +993,6 @@ fn siblings(tx: &Transaction, group: &str) -> Result<Vec<(String, Option<String>
                 parent,
             )
         }
-        Some(("course", _)) => collect(
-            "SELECT c.id, s.sort_key, 0 FROM courses c LEFT JOIN sync_record s ON s.entity = 'course' AND s.id = c.id
-             WHERE ?1 IS NULL ORDER BY c.position, c.created_at, c.id",
-            None,
-        ),
         _ => Ok(Vec::new()),
     }
 }
@@ -1064,7 +1033,6 @@ fn assign_order(tx: &Transaction, group: &str, pass: &mut PassStamp) -> Result<(
     if sibs.is_empty() {
         return Ok(());
     }
-    let entity = if group.starts_with("course") { "course" } else { "page" };
     let keys: Vec<Option<&str>> = sibs.iter().map(|(_, k)| k.as_deref()).collect();
     let kept = keep_in_order(&keys);
     let mut next_kept = kept.iter().copied().peekable();
@@ -1083,12 +1051,12 @@ fn assign_order(tx: &Transaction, group: &str, pass: &mut PassStamp) -> Result<(
         let fresh = order::keys_between(lower.as_deref(), upper, end - i);
         for (j, key) in fresh.into_iter().enumerate() {
             let id = &sibs[i + j].0;
-            let mut state = load_state(tx, entity, id)?;
+            let mut state = load_state(tx, "page", id)?;
             state.stamps.insert(ORDER.to_string(), (pass.get()?, String::new()));
             lower = Some(key.clone());
             state.sort_key = Some(key);
             state.unsent = true;
-            save_state(tx, entity, id, &state)?;
+            save_state(tx, "page", id, &state)?;
         }
         i = end;
     }
@@ -1168,7 +1136,6 @@ fn hard_delete(tx: &Transaction, spec: &Spec, id: &str, run: &mut Run) -> Result
 fn group_of(spec: &Spec, fields: &Fields, current: Option<&Fields>) -> Vec<String> {
     let parent = |f: &Fields| f.get("parent_id").and_then(Value::as_str).unwrap_or("").to_string();
     match spec.entity {
-        "course" => vec!["course:".to_string()],
         "page" => {
             let mut out = Vec::new();
             if let Some(cur) = current {
@@ -1184,6 +1151,10 @@ fn group_of(spec: &Spec, fields: &Fields, current: Option<&Fields>) -> Vec<Strin
 }
 
 fn merge(tx: &Transaction, rec: &Record, seq: i64, run: &mut Run) -> Result<()> {
+    if RETIRED.contains(&rec.e.as_str()) {
+        // Not checked, kept or answered: a copy that hasn't upgraded keeps its own.
+        return Ok(());
+    }
     let Some((_, spec)) = spec_of(&rec.e) else {
         return Ok(());
     };
@@ -1489,15 +1460,7 @@ fn resort(tx: &Transaction, group: &str) -> Result<()> {
         (None, None) => std::cmp::Ordering::Equal,
     });
     let ids: Vec<String> = sibs.into_iter().map(|(id, _)| id).collect();
-    if group.starts_with("course") {
-        let mut stmt = tx.prepare_cached("UPDATE courses SET position = ?1 WHERE id = ?2 AND position != ?1")?;
-        for (i, id) in ids.iter().enumerate() {
-            stmt.execute(params![i as i64, id])?;
-        }
-        Ok(())
-    } else {
-        write_positions(tx, &ids)
-    }
+    write_positions(tx, &ids)
 }
 
 pub(crate) fn meta(conn: &Connection, key: &str) -> Result<Option<String>> {
@@ -1512,8 +1475,26 @@ pub(crate) fn set_meta(conn: &Connection, key: &str, value: &str) -> Result<()> 
     Ok(())
 }
 
+/// Gives a record just seeded (a built-in database, its properties and views,
+/// a default tag) the `SEED` stamp on every field. Written whether sync is on or
+/// not: turning it on later keeps the stamp of whatever is still as seeded.
+pub(crate) fn seed_stamp(tx: &Transaction, entity: &str, id: &str) -> Result<()> {
+    let Some((_, spec)) = spec_of(entity) else {
+        return Err(Error(format!("Nothing syncs as a {entity}")));
+    };
+    let Some(fields) = read_fields(tx, spec, id)? else {
+        return Ok(());
+    };
+    let mut state = State { unsent: true, ..Default::default() };
+    for (field, value) in &fields {
+        state.set(field, SEED, value);
+    }
+    save_state(tx, entity, id, &state)
+}
+
 /// Stamps everything that already exists, from when it last changed: a copied
 /// notes folder then merges on what's actually newer. Order keys come later.
+/// A field still as it was seeded keeps its seed stamp.
 fn backfill(tx: &Transaction) -> Result<()> {
     let device = device(tx)?;
     let mut newest = String::new();
@@ -1528,9 +1509,13 @@ fn backfill(tx: &Transaction) -> Result<()> {
                 continue;
             };
             let stamp = make(touched.max(1), 0, &device);
+            let seeded = load_state(tx, spec.entity, &id)?;
             let mut state = State { unsent: true, ..Default::default() };
             for (field, value) in &fields {
-                state.set(field, &stamp, value);
+                match seeded.stamps.get(field) {
+                    Some((at, hashed)) if at == SEED && *hashed == hash(value) => state.set(field, SEED, value),
+                    _ => state.set(field, &stamp, value),
+                }
             }
             save_state(tx, spec.entity, &id, &state)?;
             if stamp > newest {
@@ -1540,8 +1525,7 @@ fn backfill(tx: &Transaction) -> Result<()> {
     }
     tx.execute_batch(
         "INSERT OR IGNORE INTO sync_changed (entity, id)
-           SELECT DISTINCT 'order', 'page:' || ifnull(parent_id, '') FROM pages;
-         INSERT OR IGNORE INTO sync_changed (entity, id) SELECT DISTINCT 'order', 'course:' FROM courses;",
+           SELECT DISTINCT 'order', 'page:' || ifnull(parent_id, '') FROM pages;",
     )?;
     observe(tx, &newest)
 }
@@ -1591,7 +1575,9 @@ pub struct Applied {
 
 fn record_from(spec: &Spec, id: &str, state: &State, fields: &Fields) -> Record {
     let mut f = BTreeMap::new();
-    for (field, (stamp, _)) in &state.stamps {
+    // A stamp left from a field this version no longer has (an event's course)
+    // would go out as NULL, and could win over the real value on an older copy.
+    for (field, (stamp, _)) in state.stamps.iter().filter(|(f, _)| *f == ORDER || accepts(spec, f)) {
         let value = if field == ORDER { Value::from(state.sort_key.clone()) } else { fields.get(field).cloned().unwrap_or(Value::Null) };
         f.insert(field.clone(), (value, stamp.clone()));
     }
@@ -1681,6 +1667,51 @@ fn stale(state: &State, fields: Option<&Fields>) -> bool {
         || fields.iter().any(|(f, v)| state.stamps.get(f).is_none_or(|(_, h)| *h != hash(v)))
 }
 
+/// Forgets, without a word to the mailbox, what sync knew of retired entities
+/// and of fields this version no longer has. Run once, by the v16 migration:
+/// a tombstone or a NULL from here would reach copies that haven't upgraded.
+pub(crate) fn retire(tx: &Transaction) -> Result<()> {
+    for entity in RETIRED {
+        for table in ["sync_record", "sync_changed"] {
+            tx.execute(&format!("DELETE FROM {table} WHERE entity = ?1"), [entity])?;
+        }
+        tx.execute("DELETE FROM sync_quarantine WHERE substr(key, 1, length(?1) + 1) = ?1 || '/'", [entity])?;
+    }
+    // A parked value for something gone (an event's dangling course) would come
+    // back as a change, and could never be put back.
+    let parked: Vec<(String, String, String)> = {
+        let mut stmt = tx.prepare("SELECT entity, id, field FROM sync_parked")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    for (entity, id, field) in parked {
+        let known = spec_of(&entity).is_some_and(|(_, spec)| field == WHOLE || field == ROW_PART || accepts(spec, &field));
+        if !known {
+            tx.execute("DELETE FROM sync_parked WHERE entity = ?1 AND id = ?2 AND field = ?3", [&entity, &id, &field])?;
+        }
+    }
+    let all: Vec<(String, String, String)> = {
+        let mut stmt = tx.prepare("SELECT entity, id, stamps FROM sync_record WHERE gone IS NULL")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    for (entity, id, stamps) in all {
+        let Some((_, spec)) = spec_of(&entity) else {
+            continue;
+        };
+        let mut stamps: BTreeMap<String, Value> = serde_json::from_str(&stamps).unwrap_or_default();
+        let before = stamps.len();
+        stamps.retain(|field, _| field == ORDER || accepts(spec, field));
+        if stamps.len() != before {
+            tx.execute(
+                "UPDATE sync_record SET stamps = ?3 WHERE entity = ?1 AND id = ?2",
+                params![entity, id, serde_json::to_string(&stamps)?],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 impl Db {
     /// Called when the database opens.
     pub(crate) fn sync_on_open(&self) -> Result<()> {
@@ -1703,7 +1734,13 @@ impl Db {
             if meta(&conn, "enabled")?.is_some() {
                 return Ok(());
             }
-            let kept: bool = conn.query_row("SELECT EXISTS (SELECT 1 FROM sync_record)", [], |r| r.get(0))?;
+            // Seed stamps alone (built-ins made while sync was off) aren't a turn-off.
+            let kept: bool = conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM sync_record r WHERE r.gone IS NOT NULL OR r.stamps = '{}'
+                   OR EXISTS (SELECT 1 FROM json_each(r.stamps) j WHERE json_extract(j.value, '$[0]') IS NOT ?1))",
+                [SEED],
+                |r| r.get(0),
+            )?;
             let tx = conn.transaction()?;
             if !kept {
                 backfill(&tx)?;
@@ -1755,8 +1792,17 @@ impl Db {
         let mut conn = self.conn();
         drop_triggers(&conn)?;
         let tx = conn.transaction()?;
+        // Seed stamps stay (see `seed_stamp`): on the next account, whatever is
+        // still as seeded must lose to a real edit there, as on any copy.
+        tx.execute(
+            "UPDATE sync_record SET
+               stamps = (SELECT json_group_object(j.key, json(j.value)) FROM json_each(sync_record.stamps) j
+                         WHERE json_extract(j.value, '$[0]') = ?1),
+               sort_key = NULL, gone = NULL, gone_by = NULL, seq = 0, unsent = 1, tried = 0, extra = NULL",
+            [SEED],
+        )?;
         tx.execute_batch(
-            "DELETE FROM sync_record;
+            "DELETE FROM sync_record WHERE stamps = '{}';
              DELETE FROM sync_changed;
              DELETE FROM sync_inbox;
              DELETE FROM sync_y;
@@ -1946,8 +1992,7 @@ impl Db {
         // Positions aren't records: every set of siblings is looked at again.
         tx.execute_batch(
             "INSERT OR IGNORE INTO sync_changed (entity, id)
-               SELECT DISTINCT 'order', 'page:' || ifnull(parent_id, '') FROM pages;
-             INSERT OR IGNORE INTO sync_changed (entity, id) SELECT DISTINCT 'order', 'course:' FROM courses;",
+               SELECT DISTINCT 'order', 'page:' || ifnull(parent_id, '') FROM pages;",
         )?;
         tx.commit()?;
         Ok(noted.len() + bodies.len())

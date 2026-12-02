@@ -55,8 +55,8 @@ test('split view: open, edit, swap, resize and close', async ({ page }) => {
   });
 
   await test.step('Alt+click in the sidebar opens beside and leaves the main page', async () => {
-    await tree(page, 'Projects').click({ modifiers: ['Alt'] });
-    await expect(sideName(page)).toHaveText('Projects');
+    await tree(page, 'Project notes').click({ modifiers: ['Alt'] });
+    await expect(sideName(page)).toHaveText('Project notes');
     await expect(page.locator('.titlebar')).toContainText('Getting started');
   });
 
@@ -157,8 +157,8 @@ test('split view: drag and drop pages between the sides', async ({ page }) => {
 
   await test.step('a sidebar page dropped on the left opens there', async () => {
     const r = await panes();
-    await dragTo(tree(page, 'Projects'), r.x + r.width * 0.2, r.y + r.height / 2);
-    await expect(mainCrumb(page)).toContainText('Projects');
+    await dragTo(tree(page, 'Project notes'), r.x + r.width * 0.2, r.y + r.height / 2);
+    await expect(mainCrumb(page)).toContainText('Project notes');
     await expect(sideName(page)).toHaveText('Study plan');
   });
 
@@ -166,13 +166,13 @@ test('split view: drag and drop pages between the sides', async ({ page }) => {
     const r = await panes();
     await dragTo(page.locator('.side .pane-head .title'), r.x + r.width * 0.2, r.y + r.height / 2);
     await expect(mainCrumb(page)).toContainText('Study plan');
-    await expect(sideName(page)).toHaveText('Projects');
+    await expect(sideName(page)).toHaveText('Project notes');
   });
 
   await test.step('the title dragged right swaps them back', async () => {
     const r = await panes();
     await dragTo(mainCrumb(page), r.x + r.width * 0.8, r.y + r.height / 2);
-    await expect(mainCrumb(page)).toContainText('Projects');
+    await expect(mainCrumb(page)).toContainText('Project notes');
     await expect(sideName(page)).toHaveText('Study plan');
   });
 

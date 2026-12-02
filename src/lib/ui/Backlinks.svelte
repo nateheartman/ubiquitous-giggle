@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** Pages that link to this page, assignment, event or file ("Linked from"). */
+  /** Pages that link to this page, event or file ("Linked from"). */
   import PageIcon from '../components/PageIcon.svelte';
   import Icon from '../components/Icon.svelte';
   import { api } from '../api';
@@ -28,7 +28,6 @@
   const pages = $derived(ids.map((pid) => store.byId.get(pid)).filter((p): p is PageMeta => !!p && !p.deletedAt));
 
   function open(pid: string) {
-    ui.assignmentSheet = null;
     ui.eventSheet = null;
     store.open(pid);
   }

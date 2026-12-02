@@ -1,7 +1,7 @@
 /** Transient UI state: overlays, menus, dialogs and toasts. */
 
 import { t } from './i18n';
-import type { AssignmentPatch, EventPatch, FileMeta, TrashTable } from './types';
+import type { EventPatch, FileMeta, FilterRule, TrashTable } from './types';
 import type { IcsItem } from './ics';
 import type { Card } from './types';
 
@@ -67,7 +67,7 @@ export interface TagPickerState {
   id: string;
 }
 
-/** An assignment or event sheet: an existing item (id) or a new one (draft). */
+/** An event sheet: an existing item (id) or a new one (draft). */
 export interface SheetState<P> {
   id: string | null;
   draft: P;
@@ -85,7 +85,7 @@ export interface Toast {
 }
 
 /** The panes of Settings, as its list names them. */
-export type SettingsPane = 'account' | 'general' | 'appearance' | 'sidebar' | 'calendar' | 'courses' | 'keyboard' | 'meetings' | 'storage';
+export type SettingsPane = 'account' | 'general' | 'appearance' | 'sidebar' | 'calendar' | 'keyboard' | 'meetings' | 'automations' | 'storage';
 
 class UI {
   searchOpen = $state(false);
@@ -101,7 +101,6 @@ class UI {
   /** Quick Capture; the text it opens with. */
   capture = $state<{ text: string } | null>(null);
   confirmState = $state<ConfirmState | null>(null);
-  assignmentSheet = $state<SheetState<AssignmentPatch> | null>(null);
   eventSheet = $state<SheetState<EventPatch> | null>(null);
   /** File shown in the preview sheet. */
   filePreview = $state<string | null>(null);
@@ -122,6 +121,13 @@ class UI {
   toasts = $state<Toast[]>([]);
   /** Page whose title should take focus once shown (new page, "Rename"). */
   focusTitle = $state<string | null>(null);
+  /**
+   * A filter a database opens with (a project's "Open as table"): its page
+   * shows only the rows that pass it, in place of the view's own filters
+   * (which are set aside, not changed), until it's cleared or the page is
+   * left. Never saved in a view.
+   */
+  dbScope = $state<{ dbId: string; rule: FilterRule; label: string } | null>(null);
   #toastId = 0;
 
   get anyModalOpen() {
@@ -131,7 +137,6 @@ class UI {
       this.shortcutsHelp ||
       this.trashOpen ||
       this.confirmState !== null ||
-      this.assignmentSheet !== null ||
       this.eventSheet !== null ||
       this.filePreview !== null ||
       this.importSheet !== null ||

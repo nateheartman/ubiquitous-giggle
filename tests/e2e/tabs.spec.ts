@@ -23,26 +23,26 @@ test('pages open in new tabs, each with its own history', async ({ page }) => {
   });
 
   await test.step('moving in one tab leaves the other where it was', async () => {
-    await tree(page, 'Projects').click();
-    await expect(title(page)).toHaveText('Projects');
-    await expect(page.locator('.titlebar [role=tab][aria-selected=true]')).toContainText('Projects');
+    await tree(page, 'Project notes').click();
+    await expect(title(page)).toHaveText('Project notes');
+    await expect(page.locator('.titlebar [role=tab][aria-selected=true]')).toContainText('Project notes');
     await tab(page, 'Getting started').click();
     await expect(title(page)).toHaveText('Getting started');
-    await tab(page, 'Projects').click();
-    await expect(title(page)).toHaveText('Projects');
+    await tab(page, 'Project notes').click();
+    await expect(title(page)).toHaveText('Project notes');
   });
 
   await test.step('Back works per tab', async () => {
     await page.keyboard.press('Alt+ArrowLeft');
     await expect(title(page), 'this tab came from Getting started').toHaveText('Getting started');
     await page.keyboard.press('Alt+ArrowRight');
-    await expect(title(page)).toHaveText('Projects');
+    await expect(title(page)).toHaveText('Project notes');
     // The first tab came from Home, not from the other tab's page.
     await tab(page, 'Getting started').click();
     await page.keyboard.press('Alt+ArrowLeft');
     await expect(page.locator('h1.view-title').first()).toBeVisible();
     await expect(page.locator('.titlebar [role=tab][aria-selected=true]')).toContainText('Home');
-    await expect(tab(page, 'Projects'), 'the other tab is still on its page').toHaveCount(1);
+    await expect(tab(page, 'Project notes'), 'the other tab is still on its page').toHaveCount(1);
   });
 });
 
@@ -50,22 +50,22 @@ test('Ctrl+click and middle-click open in the background; shortcuts switch and c
   await open(page);
   await tree(page, 'Getting started').click();
 
-  await tree(page, 'Projects').click({ modifiers: [CLICK_MOD] });
+  await tree(page, 'Project notes').click({ modifiers: [CLICK_MOD] });
   await tree(page, 'Study plan').click({ button: 'middle' });
   await expect(page.locator('.titlebar [role=tab]')).toHaveCount(3);
   await expect(title(page), 'background tabs leave this one showing').toHaveText('Getting started');
 
-  // In the order they were opened: Getting started, Projects, Study plan.
+  // In the order they were opened: Getting started, Project notes, Study plan.
   await page.keyboard.press(`${MOD}+Tab`);
-  await expect(title(page)).toHaveText('Projects');
+  await expect(title(page)).toHaveText('Project notes');
   await page.keyboard.press(`${MOD}+Tab`);
   await expect(title(page)).toHaveText('Study plan');
   await page.keyboard.press(`${MOD}+Shift+Tab`);
-  await expect(title(page)).toHaveText('Projects');
+  await expect(title(page)).toHaveText('Project notes');
 
   await page.keyboard.press(`${MOD}+w`);
   await expect(page.locator('.titlebar [role=tab]')).toHaveCount(2);
-  await expect(tab(page, 'Projects')).toHaveCount(0);
+  await expect(tab(page, 'Project notes')).toHaveCount(0);
   await expect(title(page), 'closing shows the next tab').toHaveText('Study plan');
 
   // Middle-click a tab closes it; the last tab can't be closed.
@@ -84,14 +84,14 @@ test('a new tab opens on Home, and tabs come back after a restart', async ({ pag
   await expect(page.locator('.titlebar [role=tab][aria-selected=true]')).toContainText('Home');
   await page.keyboard.press(`${MOD}+t`);
   await expect(page.locator('.titlebar [role=tab]')).toHaveCount(3);
-  await tree(page, 'Projects').click();
+  await tree(page, 'Project notes').click();
 
   await page.waitForTimeout(400);
   await page.reload();
   await page.locator('.sidebar').waitFor();
   await expect(page.locator('.titlebar [role=tab]')).toHaveCount(3);
-  await expect(page.locator('.titlebar [role=tab][aria-selected=true]')).toContainText('Projects');
-  await expect(title(page)).toHaveText('Projects');
+  await expect(page.locator('.titlebar [role=tab][aria-selected=true]')).toContainText('Project notes');
+  await expect(title(page)).toHaveText('Project notes');
   await tab(page, 'Getting started').click();
   await expect(title(page)).toHaveText('Getting started');
 });
@@ -111,11 +111,11 @@ test('in a narrow window tabs shrink to icons and the title bar still fits', asy
   await page.setViewportSize({ width: 760, height: 700 });
   await open(page);
   await tree(page, 'Getting started').click();
-  for (const name of ['Projects', 'Study plan', 'Design review', 'Biology']) await tree(page, name).click({ modifiers: [CLICK_MOD] });
+  for (const name of ['Project notes', 'Study plan', 'Design review', 'Biology']) await tree(page, name).click({ modifiers: [CLICK_MOD] });
   await page.keyboard.press(`${MOD}+Shift+Tab`);
   await expect(page.locator('.titlebar [role=tab]')).toHaveCount(5);
   const order = await page.locator('.titlebar [role=tab]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tip')));
-  expect(order, 'opened one after another, in order').toEqual(['Getting started', 'Projects', 'Study plan', 'Design review', 'Biology']);
+  expect(order, 'opened one after another, in order').toEqual(['Getting started', 'Project notes', 'Study plan', 'Design review', 'Biology']);
 
   const box = (sel: string) => page.locator(sel).first().boundingBox();
   const width = page.viewportSize()!.width;

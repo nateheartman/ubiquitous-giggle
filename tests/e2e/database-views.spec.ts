@@ -67,7 +67,7 @@ test('duplicating a database copies its rows and views', async ({ page }) => {
 
 test('inline and linked databases in a page; search finds rows by value', async ({ page }) => {
   await open(page);
-  await page.click('[role=tree][aria-label=Pages] .row >> text=Projects');
+  await page.click('[role=tree][aria-label=Pages] .row >> text=Project notes');
   await page.click('.ProseMirror');
 
   await test.step('/database inserts a new database in the page', async () => {
@@ -170,7 +170,7 @@ test('rows let go in the background come back when the database is shown', async
 // Menus of a database inside a page float over the page, whole.
 test('a database in a page opens its menus in full', async ({ page }) => {
   await open(page);
-  await page.click('[role=tree][aria-label=Pages] .row >> text=Projects');
+  await page.click('[role=tree][aria-label=Pages] .row >> text=Project notes');
   await page.click('.ProseMirror');
   await page.keyboard.press('Control+End');
   await page.keyboard.press('Enter');

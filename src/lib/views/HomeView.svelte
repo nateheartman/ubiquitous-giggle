@@ -2,19 +2,20 @@
   import PageIcon from '../components/PageIcon.svelte';
   import { onMount } from 'svelte';
   import Icon from '../components/Icon.svelte';
-  import AssignmentRow from '../ui/AssignmentRow.svelte';
   import CaptureBox from '../ui/CaptureBox.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import EventRow from '../ui/EventRow.svelte';
   import SetupCard from '../ui/SetupCard.svelte';
   import SponsorGoal from '../ui/SponsorGoal.svelte';
+  import TaskRow from '../ui/TaskRow.svelte';
   import { CLOUD_FEATURES } from '../features';
   import FileTile from '../ui/FileTile.svelte';
   import { itemsByDay } from '../calendar.svelte';
   import { clock } from '../clock.svelte';
-  import { addDays, dueState, parseDate } from '../dates';
+  import { addDays, parseDate } from '../dates';
+  import { builtins, ROLE_IDS } from '../builtins.svelte';
+  import { databases } from '../databases.svelte';
   import { library } from '../library.svelte';
-  import { planner } from '../planner.svelte';
   import { prefs } from '../prefs.svelte';
   import { store } from '../store.svelte';
   import { tags } from '../tags.svelte';
@@ -26,7 +27,11 @@
   import { t } from '../i18n';
   import { fmt } from '../i18n/format';
 
-  onMount(() => void todos.load());
+  onMount(() => {
+    void todos.load();
+    // A task's project decides whether it's archived: both are read first.
+    void databases.ensure([ROLE_IDS.tasks, ROLE_IDS.projects]);
+  });
 
   const greeting = $derived.by(() => {
     const h = Number(clock.time.slice(0, 2));
@@ -42,27 +47,24 @@
   const today = $derived(itemsByDay(clock.today, clock.today).get(clock.today));
   const todayEvents = $derived(today ? [...today.allDay, ...today.timed] : []);
 
-  /** Overdue and due within a week, soonest first. */
-  const due = $derived(
-    planner.visible
-      .filter((a) => a.status !== 'done' && a.dueDate && a.dueDate <= addDays(clock.today, 7))
-      .slice(0, 6),
-  );
-  const overdue = $derived(due.filter((a) => dueState(a, clock.today, clock.time) === 'overdue').length);
+  /** Open tasks overdue or due within a week, soonest first (the first six show). */
+  const dueWeek = $derived(builtins.dueTasks().filter((d) => d.date <= addDays(clock.today, 7)));
+  const due = $derived(dueWeek.slice(0, 6));
+  const overdue = $derived(dueWeek.filter((d) => d.date < clock.today || (d.date === clock.today && d.time !== null && d.time < clock.time)).length);
 
-  /** To-dos grouped by the page they're written in. */
+  /** To-dos grouped by the page they're written in (not in the trash or archived). */
   const todoGroups = $derived.by(() => {
     const groups = new Map<string, Todo[]>();
     for (const todo of todos.items) {
       const page = store.byId.get(todo.pageId);
-      if (!page || page.deletedAt) continue;
+      if (!page || page.deletedAt || builtins.isArchived(page.id)) continue;
       let list = groups.get(todo.pageId);
       if (!list) groups.set(todo.pageId, (list = []));
       list.push(todo);
     }
     return [...groups].map(([pageId, items]) => ({ page: store.byId.get(pageId)!, items }));
   });
-  const openTodos = $derived(todos.items.length - Object.values(todos.done).filter(Boolean).length);
+  const openTodos = $derived(todoGroups.reduce((n, g) => n + g.items.filter((x) => !todos.isDone(x)).length, 0));
   // Thousands of to-dos render as you scroll down to them.
   const lazyTodos = new Progressive(40);
   const shownTodos = $derived(takeGrouped(todoGroups, (g) => g.items, lazyTodos.limit));
@@ -72,7 +74,7 @@
   const recentPages = $derived.by(() => {
     const top: PageMeta[] = [];
     for (const p of store.all) {
-      if (p.deletedAt || (top.length === 6 && p.updatedAt <= top[5].updatedAt) || store.isRow(p)) continue;
+      if (p.deletedAt || (top.length === 6 && p.updatedAt <= top[5].updatedAt) || store.isRow(p) || builtins.isArchived(p.id)) continue;
       top.push(p);
       top.sort((a, b) => b.updatedAt - a.updatedAt);
       if (top.length > 6) top.pop();
@@ -84,7 +86,7 @@
   const summary = $derived.by(() => {
     const parts: string[] = [];
     parts.push(t('planner.home.eventsToday', { count: todayEvents.length }));
-    if (due.length) parts.push(overdue ? t('planner.home.dueThisWeekOverdue', { count: due.length, overdue }) : t('planner.dueThisWeek', { count: due.length }));
+    if (dueWeek.length) parts.push(overdue ? t('planner.home.dueThisWeekOverdue', { count: dueWeek.length, overdue }) : t('planner.dueThisWeek', { count: dueWeek.length }));
     if (openTodos) parts.push(t('planner.home.todos', { count: openTodos }));
     if (cards.dueCount) parts.push(t('planner.home.flashcardsToStudy', { count: cards.dueCount }));
     return parts.join(' · ');
@@ -128,16 +130,16 @@
       <section>
         <h2 class="group-title">
           <span>{t('planner.home.dueSoon')}</span>
-          <button class="see-all" onclick={() => store.go('assignments')}>{t('common.views.assignments')} <Icon name="chevron-right" size={12} stroke={2.2} /></button>
+          <button class="see-all" onclick={() => store.open(ROLE_IDS.tasks)}>{t('shell.sidebar.tasks')} <Icon name="chevron-right" size={12} stroke={2.2} /></button>
         </h2>
         {#if due.length}
           <div class="group">
-            {#each due as a (a.id)}
-              <AssignmentRow {a} />
+            {#each due as d (d.id)}
+              <TaskRow rowId={d.id} />
             {/each}
           </div>
         {:else}
-          <div class="group"><EmptyState compact icon="assignment" title={t('planner.home.nothingDue')} text={t('planner.home.nothingDueText')} /></div>
+          <div class="group"><EmptyState compact icon="check-square" title={t('planner.home.nothingDue')} text={t('planner.home.nothingDueText')} /></div>
         {/if}
       </section>
 

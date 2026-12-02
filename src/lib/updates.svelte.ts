@@ -12,7 +12,7 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { databases } from './databases.svelte';
 import { CLOUD_FEATURES } from './features';
 import { t } from './i18n';
-import { planner } from './planner.svelte';
+import { events } from './events.svelte';
 import { store } from './store.svelte';
 import { ui } from './ui.svelte';
 
@@ -62,7 +62,7 @@ class Updates {
     if (!update || this.progress !== null) return;
     try {
       window.dispatchEvent(new Event('td:flush'));
-      await Promise.all([store.flush(), planner.flush(), databases.flush()]);
+      await Promise.all([store.flush(), events.flush(), databases.flush()]);
       let total = 0;
       let done = 0;
       this.progress = 0;

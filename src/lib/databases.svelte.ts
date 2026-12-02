@@ -10,10 +10,12 @@
 import { untrack } from 'svelte';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { api } from './api';
+import { automate } from './automate.svelte';
+import { builtins } from './builtins.svelte';
+import { ROLE_IDS } from './builtin-rules';
 import { clock } from './clock.svelte';
 import { colorVar } from './colors';
 import { library } from './library.svelte';
-import { planner } from './planner.svelte';
 import { prefs } from './prefs.svelte';
 import { store } from './store.svelte';
 import { tags } from './tags.svelte';
@@ -23,6 +25,8 @@ import { t, tAll, type TextKey } from './i18n';
 import { byKey, keyBetween, keysBetween } from './db/order';
 import { HopGuard, LoopGuard, MAX_HOPS } from './db/formula-scope';
 import { FDate, FRow, FormulaError, isEmpty as emptyF, renameProperty, run, toText, type FValue, type Scope } from './db/formula';
+import { certainRules, rulesOf, viewTree, withFilter } from './db/filter-tree';
+import { patchedConfig } from './db/view-ops';
 import { calculate, filterRows, groupRows, relationDefaults, resolveThisPage, searchRows, sortRows, type Ctx, type Group, type Plain } from './db/query';
 import {
   HAS_OPTIONS,
@@ -77,7 +81,7 @@ export interface UndoLabel {
 type Key = TextKey;
 
 /** The undo toasts for turning a property into each type (any but title). */
-const CHANGE_TYPE: Record<Exclude<PropertyType, 'title'>, { undone: Key; redone: Key }> = {
+const CHANGE_TYPE: Record<Exclude<PropertyType, 'title' | 'course'>, { undone: Key; redone: Key }> = {
   text: { undone: 'database.history.changeType.text.undone', redone: 'database.history.changeType.text.redone' },
   number: { undone: 'database.history.changeType.number.undone', redone: 'database.history.changeType.number.redone' },
   select: { undone: 'database.history.changeType.select.undone', redone: 'database.history.changeType.select.redone' },
@@ -88,7 +92,7 @@ const CHANGE_TYPE: Record<Exclude<PropertyType, 'title'>, { undone: Key; redone:
   url: { undone: 'database.history.changeType.url.undone', redone: 'database.history.changeType.url.redone' },
   email: { undone: 'database.history.changeType.email.undone', redone: 'database.history.changeType.email.redone' },
   phone: { undone: 'database.history.changeType.phone.undone', redone: 'database.history.changeType.phone.redone' },
-  course: { undone: 'database.history.changeType.course.undone', redone: 'database.history.changeType.course.redone' },
+  area: { undone: 'database.history.changeType.area.undone', redone: 'database.history.changeType.area.redone' },
   tags: { undone: 'database.history.changeType.tags.undone', redone: 'database.history.changeType.tags.redone' },
   files: { undone: 'database.history.changeType.files.undone', redone: 'database.history.changeType.files.redone' },
   relation: { undone: 'database.history.changeType.relation.undone', redone: 'database.history.changeType.relation.redone' },
@@ -118,8 +122,10 @@ const isDateValue = (v: unknown): v is DateValue =>
 /** A list cell's ids, each once: stored lists can repeat one (an import, a
  *  sync merge), and every list is drawn keyed by id. */
 const asList = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : []);
+/** The id filters and sorts give the Archived property (see `archived`). */
+export const ARCHIVED = 'archived';
 const pad = (n: number) => String(n).padStart(2, '0');
-const stamp = (ms: number) => {
+export const stamp = (ms: number) => {
   const d = new Date(ms);
   return `${isoDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
@@ -243,8 +249,9 @@ class Databases {
     this.rows = Object.fromEntries(rows.map((r) => [r.id, r]));
     this.#have = new Set(have);
     this.#ready = Object.fromEntries(have.map((db) => [db, true] as const));
-    await this.ensure(calendarDatabases(next));
+    await this.ensure(keptDatabases(next));
     this.loaded = true;
+    automate.start();
     // The databases opened lately are read once start-up has settled, so
     // the one you use opens at once; the rest wait until they're shown.
     setTimeout(() => this.readRecent(), 1500);
@@ -278,7 +285,7 @@ class Databases {
    */
   async release() {
     const keep = new Set<string>();
-    for (const db of [...this.#shown.keys(), ...calendarDatabases(this.schemas)]) for (const d of this.#reach(db)) keep.add(d);
+    for (const db of [...this.#shown.keys(), ...keptDatabases(this.schemas)]) for (const d of this.#reach(db)) keep.add(d);
     const drop = new Set([...this.#have].filter((db) => !keep.has(db) && !this.#loading.has(db)));
     if (!drop.size) return;
     await this.flush();
@@ -356,7 +363,7 @@ class Databases {
     const c = view.config;
     const plain =
       (view.type === 'table' || view.type === 'list' || view.type === 'gallery') &&
-      !c.sorts?.length && !c.filters?.length && !c.group && !Object.keys(c.calc ?? {}).length && !this.subItems(dbId);
+      !c.sorts?.length && !rulesOf(viewTree(c)).length && !c.group && !Object.keys(c.calc ?? {}).length && !this.subItems(dbId);
     return plain && [...this.#reach(dbId)].every((db) => db === dbId || this.#ready[db] || !this.schemas[db]);
   }
 
@@ -418,6 +425,37 @@ class Databases {
     return this.schemas[dbId]?.properties ?? [];
   }
 
+  /** The properties people see and pick from: all but the system ones (kept for an outside calendar or task list). */
+  visibleProps(dbId: string): Property[] {
+    const list = this.props(dbId);
+    return list.some((p) => p.config.system) ? list.filter((p) => !p.config.system) : list;
+  }
+
+  /**
+   * "Archived": a property no database stores, there to filter and sort by.
+   * A view leaves archived rows out unless one of its filters asks about it.
+   */
+  readonly archived: Property = {
+    id: ARCHIVED,
+    // Read when shown, so it follows the interface's language.
+    get name() {
+      return t('database.archived');
+    },
+    type: 'checkbox',
+    config: {},
+    sortKey: '',
+  };
+
+  /** The properties a view can filter or sort by: those people see, and Archived. */
+  filterProps(dbId: string): Property[] {
+    return [...this.visibleProps(dbId).filter((p) => p.type !== 'button'), this.archived];
+  }
+
+  /** A property a filter or sort names (Archived among them). */
+  filterProp(dbId: string, propId: string | undefined | null): Property | undefined {
+    return this.prop(dbId, propId) ?? (propId === ARCHIVED ? this.archived : undefined);
+  }
+
   prop(dbId: string, propId: string | undefined | null): Property | undefined {
     if (!propId) return undefined;
     const plain = this.#copies?.get(dbId);
@@ -470,6 +508,11 @@ class Databases {
     return (db ? store.under(db, stamps) : store.byId).get(id);
   }
 
+  /** Changes so far to a database's values (reading it follows them). */
+  version(dbId: string): number {
+    return this.#version[dbId] ?? 0;
+  }
+
   /** Tells everything showing a database's values that they changed. */
   touch(dbId: string) {
     this.#version[dbId] = (this.#version[dbId] ?? 0) + 1;
@@ -505,6 +548,7 @@ class Databases {
 
   /** What a property holds for a row, normalised for sorting and filtering. */
   get(row: DbRow, p: Property): Plain {
+    if (p === this.archived) return builtins.isArchived(row.id);
     this.#track(row.dbId);
     const page = this.#page(row.id, p.type === 'created' || p.type === 'edited');
     const c = row.cells[p.id];
@@ -522,7 +566,11 @@ class Databases {
       case 'status':
         return typeof c === 'string' && option(p, c) ? c : null;
       case 'course':
-        return typeof c === 'string' && planner.courseById.has(c) ? c : null;
+        // Retired: whatever it holds isn't shown.
+        return null;
+      case 'area':
+        // Not a cell: the page's own Area, else (a task or note) its project's.
+        return page ? builtins.effectiveArea(row.id) : null;
       case 'multiSelect':
         return asList(c).filter((id) => option(p, id));
       case 'files':
@@ -578,8 +626,8 @@ class Databases {
         return option(p, v)?.name ?? '';
       case 'multiSelect':
         return (v as string[]).map((id) => option(p, id)?.name ?? '').join(', ');
-      case 'course':
-        return v ? (planner.courseById.get(v as string)?.name ?? '') : '';
+      case 'area':
+        return v ? this.title(v as string) : '';
       case 'tags':
         return (v as string[]).join(', ');
       case 'files':
@@ -682,8 +730,8 @@ class Databases {
         return option(q, v)?.name ?? null;
       case 'multiSelect':
         return (v as string[]).map((id) => option(q, id)?.name ?? '');
-      case 'course':
-        return v ? (planner.courseById.get(v as string)?.name ?? null) : null;
+      case 'area':
+        return v ? this.title(v as string) : null;
       case 'files':
         return (v as string[]).map((id) => library.byId.get(id)?.name ?? '');
       case 'relation':
@@ -754,16 +802,19 @@ class Databases {
     });
   }
 
-  /** Options (or courses) a property's values can take, as groups. */
+  /** Options (or Areas) a property's values can take, as groups. */
   groupsFor(p: Property): { key: string; label: string; color?: string }[] {
     if (HAS_OPTIONS.has(p.type)) return options(p).map((o) => ({ key: o.id, label: o.name, color: colorVar(o.color) }));
-    if (p.type === 'course') return planner.courses.map((c) => ({ key: c.id, label: c.name || t('common.untitled'), color: colorVar(c.color) }));
+    if (p.type === 'area') return builtins.liveAreas().map((a) => ({ key: a.id, label: a.title || t('common.untitled'), color: builtins.areaColor(a.id) }));
     return [];
   }
 
   labelFor(p: Property, key: string): string {
     if (HAS_OPTIONS.has(p.type)) return option(p, key)?.name ?? t('database.deletedOption');
-    if (p.type === 'course') return planner.courseById.get(key)?.name ?? t('database.deletedCourse');
+    if (p.type === 'area') {
+      const page = store.byId.get(key);
+      return page && !page.deletedAt ? page.title || t('common.untitled') : t('database.deletedArea');
+    }
     if (p.type === 'relation') return this.title(key);
     if (p.type === 'tags') return `#${key}`;
     if (p.type === 'files') return library.byId.get(key)?.name ?? '';
@@ -773,6 +824,7 @@ class Databases {
   ctx(dbId: string): Ctx {
     // Asked once per row while sorting and filtering; a property's kind holds for one query.
     const kinds = new Map<Property, ValueKind>();
+    let areaOrder: Map<string, number> | undefined;
     return {
       get: (row, p) => this.get(row, p),
       text: (row, p) => this.text(row, p),
@@ -782,7 +834,7 @@ class Databases {
         return k;
       },
       rank: (p, key) => {
-        const i = p.type === 'course' ? planner.courses.findIndex((c) => c.id === key) : options(p).findIndex((o) => o.id === key);
+        const i = p.type === 'area' ? ((areaOrder ??= new Map(builtins.liveAreas().map((a, n) => [a.id, n]))).get(key) ?? -1) : options(p).findIndex((o) => o.id === key);
         return i < 0 ? 1e9 : i;
       },
       groups: (p) => this.groupsFor(p),
@@ -803,10 +855,9 @@ class Databases {
    * Only for running the view; editing it goes by the stored one.
    */
   resolveView(dbId: string, view: DbView, host: string | null | undefined): DbView {
-    const filters = view.config.filters;
-    if (!filters?.length) return view;
-    const resolved = resolveThisPage(filters, (r) => (this.hostFits(host, this.prop(dbId, r.prop)) ? (host ?? null) : null));
-    return resolved === filters ? view : { ...view, config: { ...view.config, filters: resolved } };
+    const tree = viewTree(view.config);
+    const resolved = resolveThisPage(tree, (r) => (this.hostFits(host, this.prop(dbId, r.prop)) ? (host ?? null) : null));
+    return resolved === tree ? view : { ...view, config: withFilter(view.config, resolved) };
   }
 
   /** A view's rows: searched, filtered, sorted and (when set) grouped. */
@@ -823,7 +874,10 @@ class Databases {
       JSON.stringify(view.config),
       JSON.stringify(props),
       ...[...reach].map((db) => `${this.#version[db] ?? 0}:${store.stamp(db, this.props(db).some((p) => p.type === 'edited'))}`),
-      props.some((p) => p.type === 'course') ? JSON.stringify(planner.courses) : '',
+      // Which rows are archived: pages archived or moved anywhere above them.
+      store.archiveStamp,
+      // An Area is read off pages: its name, and the Areas of a task's projects.
+      props.some((p) => p.type === 'area') ? [ROLE_IDS.areas, ROLE_IDS.projects].map((db) => `${this.#version[db] ?? 0}:${store.stamp(db)}`).join(':') : '',
     ].join('\n');
     const files = props.some((p) => p.type === 'files') ? library.byId : null;
     const rows = this.rowsOf(dbId);
@@ -873,15 +927,19 @@ class Databases {
 
   #query(dbId: string, view: DbView, search: string): { rows: DbRow[]; groups: Group[] | null } {
     const ctx = this.ctx(dbId);
-    const map = this.propMap(dbId);
+    let map = this.propMap(dbId);
     const c = view.config;
+    const tree = viewTree(c);
     let rows = this.rowsOf(dbId);
+    // Archived rows stay out of sight unless a filter asks about them.
+    if (!rulesOf(tree).some((r) => r.prop === ARCHIVED)) rows = rows.filter((r) => !builtins.isArchived(r.id));
+    if (!map.has(ARCHIVED)) map = new Map(map).set(ARCHIVED, this.archived);
     if (search.trim()) {
       const hidden = new Set(c.hidden ?? []);
-      const searched = this.props(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
+      const searched = this.visibleProps(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
       rows = searchRows(rows, search, searched, ctx, this.#haystack(dbId, searched));
     }
-    rows = filterRows(rows, c.filters ?? [], c.match ?? 'all', map, ctx, prefs.weekStart === 0);
+    rows = filterRows(rows, tree, map, ctx, prefs.weekStart === 0);
     rows = sortRows(rows, c.sorts ?? [], map, ctx);
     const gp = c.group ? map.get(c.group) : undefined;
     return { rows, groups: gp ? groupRows(rows, gp, ctx) : null };
@@ -911,10 +969,10 @@ class Databases {
   findRows(query: string, limit = 5): { row: DbRow; prop: Property; text: string }[] {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return [];
-    const SEARCHED = new Set<PropertyType>(['text', 'select', 'multiSelect', 'status', 'url', 'email', 'phone', 'course', 'tags', 'number', 'date', 'relation']);
+    const SEARCHED = new Set<PropertyType>(['text', 'select', 'multiSelect', 'status', 'url', 'email', 'phone', 'area', 'tags', 'number', 'date', 'relation']);
     const out: { row: DbRow; prop: Property; text: string }[] = [];
     for (const d of this.list) {
-      const props = this.props(d.id).filter((p) => SEARCHED.has(p.type));
+      const props = this.visibleProps(d.id).filter((p) => SEARCHED.has(p.type));
       const texts = this.#valueTexts(d.id, props);
       for (const row of this.rowsOf(d.id)) {
         const [shown, lower] = texts(row);
@@ -1017,30 +1075,40 @@ class Databases {
   raw(row: DbRow, p: Property): CellValue {
     if (p.type === 'title') return this.#page(row.id)?.title ?? '';
     if (p.type === 'tags') return [...(this.#page(row.id)?.tags ?? [])];
+    if (p.type === 'area') return this.#page(row.id)?.areaId ?? null;
     const v = row.cells[p.id];
     return v === undefined ? null : $state.snapshot(v) as CellValue;
   }
 
   /**
    * Sets values (one cell, a pasted block, a column fill…) as one undo step.
-   * Edits made by hand run the database's automations, whose changes join
-   * the same undo step.
+   * Edits made by hand (typing, a button, a command) run the database's
+   * automations; what they set on the edited row first joins the same undo
+   * step, the rest runs after (see automate.svelte.ts). Automations' own
+   * edits pass `automate: false`, so they never start other automations.
    */
-  set(changes: CellSet[], { undo = true, label = { undone: t('database.history.editUndone'), redone: t('database.history.editRedone') }, automate = undo }: { undo?: boolean; label?: UndoLabel; automate?: boolean } = {}) {
+  set(changes: CellSet[], { undo = true, label = { undone: t('database.history.editUndone'), redone: t('database.history.editRedone') }, automate: run = undo }: { undo?: boolean; label?: UndoLabel; automate?: boolean } = {}) {
     if (!changes.length) return;
-    let later: (() => unknown)[] = [];
-    if (automate) {
-      const fired = this.#triggered(changes);
-      changes = [...changes, ...fired.sets];
-      later = fired.later;
-    }
     const before: CellSet[] = changes.map((c) => ({ row: c.row, prop: c.prop, value: this.raw(c.row, c.prop) }));
     for (const c of changes) this.#write(c.row, c.prop, c.value, true);
-    if (undo) {
-      const after = changes.map((c) => ({ ...c }));
-      this.#push({ label, undo: () => this.set(before, { undo: false }), redo: () => this.set(after, { undo: false }) });
+    let all = changes;
+    let was = before;
+    if (run) {
+      // An Area is the one a row ends up in: clearing its own while it still takes its project's isn't "emptied".
+      const seen = (c: CellSet, v: CellValue) => (c.prop.type === 'area' ? (typeof v === 'string' && v) || builtins.projectArea(c.row.id) : v);
+      const extra = automate.handle(changes.map((c, i) => ({ kind: 'changed' as const, row: c.row, prop: c.prop, before: seen(c, before[i].value), after: seen(c, c.value) })));
+      if (extra.length) {
+        const extraBefore = extra.map((c) => ({ row: c.row, prop: c.prop, value: this.raw(c.row, c.prop) }));
+        for (const c of extra) this.#write(c.row, c.prop, c.value, true);
+        all = [...changes, ...extra];
+        was = [...before, ...extraBefore];
+      }
     }
-    for (const run of later) void run();
+    if (undo) {
+      const after = all.map((c) => ({ ...c }));
+      const prior = [...was].reverse();
+      this.#push({ label, undo: () => this.set(prior, { undo: false }), redo: () => this.set(after, { undo: false }) });
+    }
   }
 
   setOne(row: DbRow, prop: Property, value: CellValue) {
@@ -1054,6 +1122,9 @@ class Databases {
         return;
       case 'tags':
         void tags.set('pages', row.id, asList(value));
+        return;
+      case 'area':
+        void store.setArea(row.id, typeof value === 'string' && value ? value : null);
         return;
       case 'created':
       case 'edited':
@@ -1115,9 +1186,9 @@ class Databases {
         return s ? this.#optionFor(p, s) : null;
       case 'multiSelect':
         return [...new Set(s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean).map((x) => this.#optionFor(p, x)))];
-      case 'course': {
-        const c = planner.courses.find((x) => x.name.trim().toLowerCase() === s.toLowerCase());
-        return c?.id ?? null;
+      case 'area': {
+        const a = builtins.liveAreas().find((x) => x.title.trim().toLowerCase() === s.toLowerCase());
+        return a?.id ?? null;
       }
       case 'tags':
         return s.split(/[,;\s]+/).map((x) => x.replace(/^#/, '')).filter(Boolean);
@@ -1169,7 +1240,9 @@ class Databases {
       if (first) out[p.id] = first.id;
     }
     Object.assign(out, base);
-    for (const f of view?.config.filters ?? []) {
+    const tree = view ? viewTree(view.config) : undefined;
+    // Only rules every row must pass say what a new row needs.
+    for (const f of tree ? certainRules(tree) : []) {
       const p = this.prop(dbId, f.prop);
       if (!p || !EDITABLE_CELL.has(p.type)) continue;
       const v = f.value;
@@ -1181,8 +1254,7 @@ class Databases {
       else if (f.op === 'is' && p.type === 'date' && typeof v === 'string' && v) out[p.id] = { start: v.slice(0, 10) };
     }
     // A relation filter ("Project has any <this page>") puts the new row in those rows, so it shows up in the view. "This page" has already become its page's id by now; one that didn't resolve is left out, and the token never reaches a cell.
-    const links = (view?.config.filters ?? []).filter((f) => this.prop(dbId, f.prop)?.type === 'relation');
-    for (const [prop, ids] of relationDefaults(links, view?.config.match ?? 'all')) {
+    for (const [prop, ids] of tree ? relationDefaults(tree) : []) {
       const p = this.prop(dbId, prop);
       if (!p) continue;
       // A row has one parent.
@@ -1194,9 +1266,20 @@ class Databases {
       if (p && group.key) {
         if (p.type === 'multiSelect') out[p.id] = [group.key];
         else if (p.type === 'checkbox') out[p.id] = group.key === 'true';
-        else if (p.type === 'select' || p.type === 'status' || p.type === 'course') out[p.id] = group.key;
+        else if (p.type === 'select' || p.type === 'status' || p.type === 'area') out[p.id] = group.key;
         else if (p.type === 'text') out[p.id] = group.key;
       }
+    }
+    return out;
+  }
+
+  /** The tags a new row needs to show up in a view: the ones its "Tags has any" rules name, from certain rules only. Tags live on the page, not in a cell. */
+  #tagDefaults(dbId: string, view?: DbView): string[] {
+    if (!view) return [];
+    const out: string[] = [];
+    for (const f of certainRules(viewTree(view.config))) {
+      if (f.op !== 'hasAny' || !Array.isArray(f.value) || this.prop(dbId, f.prop)?.type !== 'tags') continue;
+      for (const v of f.value) if (typeof v === 'string' && v) out.push(v);
     }
     return out;
   }
@@ -1247,7 +1330,7 @@ class Databases {
     const row = created[0] ?? null;
     if (row) {
       const groupTags = opts.group && this.prop(dbId, opts.group.prop)?.type === 'tags' && opts.group.key ? [opts.group.key] : [];
-      const newTags = [...(opts.tags ?? []), ...groupTags];
+      const newTags = [...(opts.tags ?? []), ...groupTags, ...this.#tagDefaults(dbId, opts.view)];
       if (newTags.length) void tags.set('pages', row.id, [...new Set([...(store.byId.get(row.id)?.tags ?? []), ...newTags])]);
       this.#linkNew([row]);
       this.#push({
@@ -1316,9 +1399,9 @@ class Databases {
     const tpl = made[0] ?? null;
     if (!tpl) return null;
     if (from) {
-      ui.toast(t('database.savedAsTemplate', { title: page?.title || t('common.untitled') }), { label: t('common.actions.edit'), run: () => store.open(tpl.id) });
+      ui.toast(t('database.savedAsTemplate', { title: page?.title || t('common.untitled') }), { label: t('common.actions.edit'), run: () => store.open(tpl.id, { asPage: true }) });
     } else {
-      store.open(tpl.id);
+      store.open(tpl.id, { asPage: true });
       ui.focusTitle = tpl.id;
     }
     return tpl;
@@ -1449,6 +1532,15 @@ class Databases {
       }
       case 'value':
         return structuredClone($state.snapshot(v.value)) as CellValue;
+      // A button's list edits (automations work these out themselves, variables and all; see automate.svelte.ts).
+      case 'include':
+      case 'exclude': {
+        const ids = v.ids.map((id) => (id === '@trigger' ? row.id : id)).filter((id) => !id.startsWith('$'));
+        const cur = asList(this.raw(row, p));
+        return v.mode === 'exclude' ? cur.filter((x) => !ids.includes(x)) : [...new Set([...cur, ...ids])];
+      }
+      case 'text':
+        return this.parse(this.fill(v.text, row), p);
     }
   }
 
@@ -1508,54 +1600,10 @@ class Databases {
     for (const run of later) void run();
   }
 
-  /** Whether a change of a value starts an automation. */
-  #fires(a: Automation, p: Property, before: CellValue, after: CellValue): boolean {
-    const norm = (v: CellValue) => (v === undefined || v === '' || v === false || (Array.isArray(v) && !v.length) ? null : v);
-    if (JSON.stringify(norm(before)) === JSON.stringify(norm(after))) return false;
-    const to = a.config.to;
-    if (to === undefined || to === null) return true;
-    if (p.type === 'checkbox') return (after === true) === to;
-    if (p.type === 'multiSelect') return asList(after).includes(to as string) && !asList(before).includes(to as string);
-    return after === to;
-  }
-
-  /** Changes that automations make in answer to `changes`. */
-  #triggered(changes: CellSet[]): { sets: CellSet[]; later: (() => unknown)[] } {
-    const sets: CellSet[] = [];
-    const later: (() => unknown)[] = [];
-    // What's set by hand wins over what a rule would set.
-    const touched = new Set(changes.map((c) => `${c.row.id}|${c.prop.id}`));
-    for (const c of changes) {
-      if (c.row.template) continue;
-      for (const a of this.automations(c.row.dbId)) {
-        if (a.config.off || a.type !== 'changed' || a.config.prop !== c.prop.id) continue;
-        if (!this.#fires(a, c.prop, this.raw(c.row, c.prop), c.value)) continue;
-        const plan = this.#plan(c.row, a.config.actions ?? []);
-        for (const s of plan.sets) {
-          const key = `${s.row.id}|${s.prop.id}`;
-          if (touched.has(key)) continue;
-          touched.add(key);
-          sets.push(s);
-        }
-        later.push(...plan.later);
-      }
-    }
-    return { sets, later };
-  }
-
-  /** Runs "row added" automations on new rows. */
+  /** Runs "page added" automations on new rows (their first edits to the row are written with it). */
   #added(rows: DbRow[]) {
-    const later: (() => unknown)[] = [];
-    for (const row of rows) {
-      if (row.template) continue;
-      for (const a of this.automations(row.dbId)) {
-        if (a.config.off || a.type !== 'added') continue;
-        const plan = this.#plan(row, a.config.actions ?? []);
-        for (const s of plan.sets) this.#write(s.row, s.prop, s.value, true);
-        later.push(...plan.later);
-      }
-    }
-    for (const run of later) void run();
+    const extra = automate.handle(rows.filter((r) => !r.template).map((row) => ({ kind: 'added' as const, row })));
+    for (const c of extra) this.#write(c.row, c.prop, c.value, true);
   }
 
   #autoTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -1599,9 +1647,14 @@ class Databases {
   async #create(dbId: string, list: NewRow[]): Promise<DbRow[]> {
     try {
       await this.flush();
+      // An Area isn't a cell: it's put on the new row's page once it's made.
+      const areaProps = this.props(dbId).filter((p) => p.type === 'area');
+      const areas = list.map((r) => areaProps.map((p) => r.cells[p.id]).find((v): v is string => typeof v === 'string' && !!v) ?? null);
+      if (areaProps.length) list = list.map((r) => ({ ...r, cells: Object.fromEntries(Object.entries(r.cells).filter(([id]) => !areaProps.some((p) => p.id === id))) }));
       const created: CreatedRow[] = [];
       for (let i = 0; i < list.length; i += BATCH) created.push(...(await api.createRows(dbId, list.slice(i, i + BATCH))));
       this.#adopt(created);
+      await Promise.all(created.map((c, i) => (areas[i] ? store.setArea(c.row.id, areas[i]) : null)));
       return created.map((c) => this.rows[c.row.id]);
     } catch (e) {
       ui.error(e);
@@ -1835,7 +1888,7 @@ class Databases {
    */
   async changeType(dbId: string, propId: string, type: PropertyType) {
     const p = this.prop(dbId, propId);
-    if (!p || p.type === type || p.type === 'title' || type === 'title') return;
+    if (!p || p.type === type || p.type === 'title' || type === 'title' || type === 'course') return;
     const rows = this.rowsOf(dbId);
     const texts = new Map(rows.map((r) => [r.id, this.text(r, p)]));
     const before = $state.snapshot(p) as Property;
@@ -1924,7 +1977,7 @@ class Databases {
   updateView(dbId: string, viewId: string, patch: Partial<ViewConfig>) {
     const v = this.views(dbId).find((x) => x.id === viewId);
     if (!v) return;
-    v.config = { ...v.config, ...patch };
+    v.config = patchedConfig(v.config, patch);
     this.#saveView(dbId, v);
   }
 
@@ -1947,7 +2000,7 @@ class Databases {
     };
     switch (type) {
       case 'board': {
-        const g = first('status', 'select', 'course', 'checkbox', 'multiSelect') ?? (await this.addProperty(dbId, 'status', { name: this.freeName(dbId, typeInfo('status').label) }));
+        const g = first('status', 'select', 'area', 'checkbox', 'multiSelect') ?? (await this.addProperty(dbId, 'status', { name: this.freeName(dbId, typeInfo('status').label) }));
         return { group: g?.id ?? null };
       }
       case 'calendar': {
@@ -1961,7 +2014,7 @@ class Databases {
       case 'form':
         return { form: { fields: props.filter((p) => FORM_TYPES.has(p.type)).map((p) => ({ prop: p.id, required: p.type === 'title' })) } };
       case 'chart': {
-        const x = first('status', 'select', 'course', 'multiSelect', 'checkbox', 'tags', 'date');
+        const x = first('status', 'select', 'area', 'multiSelect', 'checkbox', 'tags', 'date');
         const y = first('number');
         return { chart: { kind: 'bar', x: x?.id ?? 'title', agg: y ? 'sum' : 'count', y: y?.id } };
       }
@@ -2182,7 +2235,7 @@ class Databases {
     const heading: JNode = { type: 'paragraph', content: [{ type: 'text', text: title, marks: [{ type: 'bold' }] }] };
     if (!view) return [heading];
     const hidden = new Set(view.config.hidden ?? []);
-    const cols = this.props(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
+    const cols = this.visibleProps(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
     const { rows } = this.query(dbId, view);
     const cell = (type: string, text: string): JNode => ({ type, content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }] });
     return [
@@ -2203,7 +2256,7 @@ class Databases {
     const view = this.view(dbId, viewId);
     if (!view) return;
     const hidden = new Set(view.config.hidden ?? []);
-    const props = this.props(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
+    const props = this.visibleProps(dbId).filter((p) => p.type === 'title' || !hidden.has(p.id));
     const { rows } = this.query(dbId, view);
     const title = store.byId.get(dbId)?.title || t('common.untitled');
     try {
@@ -2217,13 +2270,13 @@ class Databases {
 
   /** Every row and property of a database as CSV, for the workspace export. */
   csv(dbId: string): string {
-    return this.#csv(this.props(dbId).filter((p) => p.type !== 'button'), this.rowsOf(dbId));
+    return this.#csv(this.visibleProps(dbId).filter((p) => p.type !== 'button'), this.rowsOf(dbId));
   }
 
   /** A row's values by property name, as written in a CSV (empty ones left
    *  out), for the workspace export. */
   fields(row: DbRow): [string, string][] {
-    return this.props(row.dbId)
+    return this.visibleProps(row.dbId)
       .filter((p) => p.type !== 'title' && p.type !== 'button')
       .map((p): [string, string] => [p.name, this.#csvText(row, p)])
       .filter(([, v]) => v !== '');
@@ -2287,13 +2340,13 @@ const parseCsv = (text: string) => parseRawCsv(text).map((row) => row.map(unguar
 const BATCH = 20_000;
 
 /** Types a button or automation can set. */
-export const ACTION_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'course']);
+export const ACTION_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'area']);
 
 /** Types a form can ask for. */
-export const FORM_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'course', 'relation', 'files', 'tags']);
+export const FORM_TYPES = new Set<PropertyType>(['title', 'text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'area', 'relation', 'files', 'tags']);
 
 /** Types whose cells a new row can be given from a view's filters. */
-const EDITABLE_CELL = new Set<PropertyType>(['text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'course']);
+const EDITABLE_CELL = new Set<PropertyType>(['text', 'number', 'select', 'multiSelect', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'area']);
 
 const VIEW_NAME_KEYS: Record<ViewType, Key> = {
   table: 'database.viewNames.table',
@@ -2329,6 +2382,16 @@ function calendarDatabases(schemas: Record<string, DatabaseSchema>): string[] {
     .map((s) => s.id);
 }
 
+/**
+ * Databases whose rows are read at start-up and never let go: those on the
+ * Calendar, and Tasks, which Home and reminders read whatever the Calendar
+ * shows.
+ */
+function keptDatabases(schemas: Record<string, DatabaseSchema>): string[] {
+  const ids = calendarDatabases(schemas);
+  return schemas[ROLE_IDS.tasks] && !ids.includes(ROLE_IDS.tasks) ? [...ids, ROLE_IDS.tasks] : ids;
+}
+
 export const databases = new Databases();
 
 // After a while in the background, rows of databases not on screen are let
@@ -2354,7 +2417,7 @@ window.addEventListener('focus', () => {
 // Putting a date property on the Calendar brings that database's rows in.
 $effect.root(() => {
   $effect(() => {
-    const ids = calendarDatabases(databases.schemas);
+    const ids = keptDatabases(databases.schemas);
     if (databases.loaded) void databases.ensure(ids);
   });
 });

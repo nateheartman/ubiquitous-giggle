@@ -15,7 +15,7 @@
   import { databases, FORM_TYPES } from '../databases.svelte';
   import { useViewScope } from './view-scope.svelte';
   import { library } from '../library.svelte';
-  import { planner } from '../planner.svelte';
+  import { builtins } from '../builtins.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
   import { t } from '../i18n';
@@ -108,7 +108,7 @@
     patch({ fields: list });
   }
 
-  const unused = $derived(databases.props(dbId).filter((p) => FORM_TYPES.has(p.type) && !form.fields.some((f) => f.prop === p.id)));
+  const unused = $derived(databases.visibleProps(dbId).filter((p) => FORM_TYPES.has(p.type) && !form.fields.some((f) => f.prop === p.id)));
 
   function addQuestion(e: MouseEvent) {
     ui.openMenuAt(
@@ -234,15 +234,15 @@
                   <span class="none">{t('dbViews.form.noChoices')}</span>
                 {/each}
               </div>
-            {:else if p.type === 'course'}
+            {:else if p.type === 'area'}
               <div class="choices" role="radiogroup" aria-label={p.name}>
-                {#each planner.activeCourses as course (course.id)}
-                  <button type="button" class="choice" class:on={values[p.id] === course.id} onclick={() => toggle(p, course.id)} role="radio" aria-checked={values[p.id] === course.id}>
-                    <span class="dot" style:--dot={colorVar(course.color)}></span>{course.name || t('common.untitled')}
-                    {#if values[p.id] === course.id}<Icon name="check" size={13} stroke={2.4} />{/if}
+                {#each builtins.liveAreas() as area (area.id)}
+                  <button type="button" class="choice" class:on={values[p.id] === area.id} onclick={() => toggle(p, area.id)} role="radio" aria-checked={values[p.id] === area.id}>
+                    <span class="dot" style:--dot={builtins.areaColor(area.id)}></span>{area.title || t('common.untitled')}
+                    {#if values[p.id] === area.id}<Icon name="check" size={13} stroke={2.4} />{/if}
                   </button>
                 {:else}
-                  <span class="none">{t('dbViews.form.noCourses')}</span>
+                  <span class="none">{t('dbViews.form.noAreas')}</span>
                 {/each}
               </div>
             {:else if p.type === 'checkbox'}

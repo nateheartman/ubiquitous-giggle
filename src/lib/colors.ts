@@ -1,4 +1,4 @@
-/** The label palette (courses, events) and the accent colours. Their names
+/** The label palette (areas, events) and the accent colours. Their names
  * are in the interface's language, which is fixed while the app runs. */
 
 import { t } from './i18n';

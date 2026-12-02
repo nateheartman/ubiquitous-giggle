@@ -6,7 +6,7 @@
    * and the view choice belongs to the block).
    */
   import PageIcon from '../components/PageIcon.svelte';
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import Popover from './Popover.svelte';
   import TableView from './TableView.svelte';
@@ -22,6 +22,8 @@
   import FilterPanel from './FilterPanel.svelte';
   import SortPanel from './SortPanel.svelte';
   import ViewSettings from './ViewSettings.svelte';
+  import AreaChip, { openAreaMenu } from '../ui/AreaChip.svelte';
+  import { builtins } from '../builtins.svelte';
   import { databases, VIEW_NAMES } from '../databases.svelte';
   import { prefs } from '../prefs.svelte';
   import { store } from '../store.svelte';
@@ -29,6 +31,7 @@
   import { randomIcon } from '../page-icon';
   import { ViewScope, provideViewScope } from './view-scope.svelte';
   import { OPS, THIS_PAGE, ruleActive, ruleText } from './query';
+  import { isGroup, rulesOf, toTree, viewTree, withFilter } from './filter-tree';
   import { option } from './schema';
   import type { DbView, FilterRule, Property, ViewType } from '../types';
   import { t, type TextKey } from '../i18n';
@@ -68,14 +71,35 @@
   provideViewScope(scope);
 
   const meta = $derived(store.byId.get(id));
+  /** Whether this database can sit in an Area (any but the built-ins), and the one it's in. */
+  const areaable = $derived(builtins.canHaveArea(id));
+  const area = $derived.by(() => {
+    const a = areaable ? builtins.effectiveArea(id) : null;
+    const p = a ? store.byId.get(a) : undefined;
+    return p && !p.deletedAt ? p : undefined;
+  });
   const schema = $derived(databases.schemas[id]);
   const views = $derived(scope.views(id));
   const chosen = $derived(embedded ? viewId : prefs.dbViews[id]);
   const view = $derived(views.find((v) => v.id === chosen) ?? views[0]);
   let search = $state('');
   let searching = $state(false);
-  // The view as it runs here, with "This page" filters turned into the host page. Its settings and filters are edited on the stored one.
-  const shown = $derived((view ? databases.resolveView(id, view, host) : view) as DbView);
+  /**
+   * The filter this page was opened with (a project's "Open as table"), if
+   * any. While it's on it stands in for the view's own filters (Tasks'
+   * "Unsorted" would leave a project's tasks out); the view's layout, sorts
+   * and groups stay. It's never saved.
+   */
+  const pinned = $derived(!embedded && ui.dbScope?.dbId === id ? ui.dbScope : null);
+  onDestroy(() => {
+    if (!embedded && ui.dbScope?.dbId === id) ui.dbScope = null;
+  });
+  // The view as it runs here, with "This page" filters turned into the host page (or the pinned filter instead of its own). Its settings and filters are edited on the stored one.
+  const shown = $derived.by(() => {
+    const v = view ? databases.resolveView(id, view, host) : view;
+    if (!v || !pinned) return v as DbView;
+    return { ...v, config: withFilter(v.config, { id: 'pinned', match: 'and', items: [pinned.rule] }) };
+  });
   const result = $derived(view ? databases.query(id, shown, search) : { rows: [], groups: null });
   const total = $derived(databases.rowCount(id));
   // Its rows are read the first time it's shown.
@@ -159,14 +183,18 @@
   const activeRules = $derived(databases.automations(id).filter((a) => !a.config.off).length);
   const templateCount = $derived(databases.templatesOf(id).length);
 
-  const activeFilters = $derived((view?.config.filters ?? []).filter((r) => ruleActive(r, databases.prop(id, r.prop), databases.ctx(id))));
-  const sorts = $derived((view?.config.sorts ?? []).filter((s) => databases.prop(id, s.prop)));
+  const filterTree = $derived(view ? viewTree(view.config) : toTree());
+  const activeFilters = $derived(rulesOf(filterTree).filter((r) => ruleActive(r, databases.filterProp(id, r.prop), databases.ctx(id))));
+  /** One "and" group of rules keeps a chip per rule; groups or "or" show one "Advanced filter" chip instead. */
+  const simpleFilter = $derived(!filterTree.items.some(isGroup) && (filterTree.match === 'and' || filterTree.items.length < 2));
+  const sorts = $derived((view?.config.sorts ?? []).filter((s) => databases.filterProp(id, s.prop)));
 
   async function filterOn(p: Property) {
     if (!view) return;
     const kind = databases.kind(id, p);
     const rule: FilterRule = { id: crypto.randomUUID().slice(0, 8), prop: p.id, op: OPS[kind][0].op };
-    scope.updateView(id, view.id, { filters: [...(view.config.filters ?? []), rule] });
+    const tree = viewTree(view.config);
+    scope.updateView(id, view.id, { filter: { ...tree, items: [...tree.items, rule] } });
     await tick();
     if (filterBtn) panel = { kind: 'filter', anchor: filterBtn };
   }
@@ -177,7 +205,7 @@
 
   /** "Status is Done, Doing", "Due is before today"… for the chips (worded by query.ts, beside the filters' labels). */
   function describe(r: FilterRule): string {
-    const p = databases.prop(id, r.prop);
+    const p = databases.filterProp(id, r.prop);
     if (!p) return '';
     const names = Array.isArray(r.value)
       ? (r.value as string[]).map((k) => (k === THIS_PAGE ? t('dbEdit.filter.thisPage') : p.type === 'select' || p.type === 'status' || p.type === 'multiSelect' ? (option(p, k)?.name ?? '') : databases.labelFor(p, k)))
@@ -323,9 +351,15 @@
       <header class="head" class:has-icon={!!meta.icon}>
         {#if meta.icon}
           <button class="db-icon" onclick={pickIcon} data-tip={t('dbTable.header.changeIcon')}><PageIcon icon={meta.icon} /></button>
-        {:else}
+        {/if}
+        {#if !meta.icon || (areaable && !area)}
           <div class="head-tools">
-            <button class="tool" onclick={() => store.update(id, { icon: randomIcon() }, { immediate: true })}><Icon name="smile" size={16} /> {t('dbTable.header.addIcon')}</button>
+            {#if !meta.icon}
+              <button class="tool" onclick={() => store.update(id, { icon: randomIcon() }, { immediate: true })}><Icon name="smile" size={16} /> {t('dbTable.header.addIcon')}</button>
+            {/if}
+            {#if areaable && !area}
+              <button class="tool" onclick={(e) => openAreaMenu(e.currentTarget, id)}><Icon name="layers" size={16} /> {t('pages.head.addArea')}</button>
+            {/if}
           </div>
         {/if}
         <!-- svelte-ignore a11y_missing_content -->
@@ -351,6 +385,7 @@
           oninput={() => databases.setDescription(id, descEl?.textContent ?? '')}
           onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), descEl?.blur())}
         ></p>
+        {#if area}<div class="db-area"><AreaChip pageId={id} /></div>{/if}
       </header>
     {/if}
 
@@ -439,22 +474,39 @@
       </div>
     </div>
 
-    {#if activeFilters.length || sorts.length || search}
+    {#if pinned}
+      <div class="pinned" data-testid="db-scope">
+        <Icon name="filter" size={13} />
+        <span class="grow">{t('dbTable.pinned.label', { name: pinned.label })}</span>
+        <span class="count">{t('dbTable.shownOfTotal', { shown: result.rows.length, count: total })}</span>
+        <button class="clear" onclick={() => (ui.dbScope = null)}>{t('dbTable.pinned.clear')}</button>
+      </div>
+    {/if}
+
+    {#if (!pinned && activeFilters.length) || sorts.length || search}
       <div class="chips">
         {#each sorts as s (s.prop)}
           <button class="chip small" onclick={(e) => (panel = { kind: 'sort', anchor: e.currentTarget as Element })}>
             <Icon name={s.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size={12} />
-            {databases.prop(id, s.prop)?.name}
+            {databases.filterProp(id, s.prop)?.name}
           </button>
         {/each}
-        {#each activeFilters as r (r.id)}
-          <button class="chip small" onclick={(e) => (panel = { kind: 'filter', anchor: e.currentTarget as Element })}><Icon name="filter" size={12} /> {describe(r)}</button>
-        {/each}
-        {#if activeFilters.length || search}<span class="count">{t('dbTable.shownOfTotal', { shown: result.rows.length, count: total })}</span>{/if}
+        {#if pinned}
+          <!-- The view's own filters are set aside while the pinned one is on. -->
+        {:else if simpleFilter}
+          {#each activeFilters as r (r.id)}
+            <button class="chip small" onclick={(e) => (panel = { kind: 'filter', anchor: e.currentTarget as Element })}><Icon name="filter" size={12} /> {describe(r)}</button>
+          {/each}
+        {:else if activeFilters.length}
+          <button class="chip small" onclick={(e) => (panel = { kind: 'filter', anchor: e.currentTarget as Element })}><Icon name="filter" size={12} /> {t('database.filter.advanced', { count: activeFilters.length })}</button>
+        {/if}
+        {#if (!pinned && activeFilters.length) || search}<span class="count">{t('dbTable.shownOfTotal', { shown: result.rows.length, count: total })}</span>{/if}
         <button
           class="clear"
           onclick={() => {
-            scope.updateView(id, view.id, { filters: [], sorts: [] });
+            // While a pin stands in for the view's filters, they aren't shown, so they aren't cleared either.
+            if (!pinned) scope.updateView(id, view.id, { filter: toTree(), sorts: [] });
+            else if (sorts.length) scope.updateView(id, view.id, { sorts: [] });
             search = '';
             searching = false;
           }}>{t('dbTable.clearFilters')}</button
@@ -495,7 +547,7 @@
     <Popover
       anchor={open.anchor}
       align="end"
-      width={open.kind === 'settings' ? 300 : open.kind === 'filter' ? 440 : open.kind === 'templates' ? 280 : open.kind === 'automations' ? 420 : 360}
+      width={open.kind === 'settings' ? 300 : open.kind === 'filter' ? 440 : open.kind === 'templates' ? 280 : open.kind === 'automations' ? 560 : 360}
       onclose={() => (panel = null)}
       label={t(PANEL_LABELS[open.kind])}
     >
@@ -562,7 +614,15 @@
   .db-icon:hover {
     background: var(--fill);
   }
+  .head.has-icon .head-tools {
+    top: 12px;
+  }
+  .db-area {
+    margin: -8px 0 16px;
+  }
   .head-tools {
+    display: flex;
+    gap: 2px;
     position: absolute;
     top: 32px;
     left: calc(var(--page-pad) - 8px);
@@ -710,6 +770,24 @@
   }
   .embedded .chips {
     padding: 8px 0 0;
+  }
+  .pinned {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px var(--page-pad) 0;
+    padding: 6px 10px;
+    border-radius: var(--r-sm);
+    background: var(--fill);
+    font-size: var(--fs-footnote);
+    color: var(--text-2);
+  }
+  .pinned .grow {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .chip.small {
     height: 24px;

@@ -15,6 +15,10 @@ export interface PageMeta {
   kind: string;
   /** The Cowork room (invite code) of a page shared live, else null. */
   sharedRoom: string | null;
+  /** The area (a row of the Areas database) this page sits in, if any. */
+  areaId: string | null;
+  /** When the page was archived (ms); null while it's in use. */
+  archivedAt: number | null;
 }
 
 /** A file the workspace export writes: its text, or a library file to copy. */
@@ -65,100 +69,9 @@ export interface DataInfo {
   /** Live files in the library. */
   fileCount: number;
   pageCount: number;
-  assignmentCount: number;
   eventCount: number;
   version: string;
 }
-
-export interface Course {
-  id: string;
-  name: string;
-  /** Palette key, see colors.ts. */
-  color: string;
-  position: number;
-  createdAt: number;
-  teacher: string;
-  email: string;
-  officeHours: string;
-  room: string;
-  /** The page holding this course's notes; lecture notes go inside it. */
-  pageId: string | null;
-  /** Grade category → weight in percent. Empty: the grade is total points. */
-  weights: Record<string, number>;
-  /** When it was archived: it leaves the sidebar and pickers, nothing is deleted. */
-  archivedAt: number | null;
-}
-
-export type CoursePatch = Partial<
-  Pick<Course, 'name' | 'color' | 'teacher' | 'email' | 'officeHours' | 'room' | 'pageId' | 'weights'>
-> & {
-  /** true archives, false restores. */
-  archived?: boolean;
-};
-
-/** Work mode: a short effort with an outcome and a deadline (PARA's "Project"). */
-export interface Project {
-  id: string;
-  name: string;
-  color: string;
-  /** The area (a course under its work name) it belongs to. */
-  areaId: string | null;
-  /** One line on what "done" looks like. */
-  outcome: string;
-  /** Local calendar date, "YYYY-MM-DD". */
-  deadline: string | null;
-  status: 'active' | 'done';
-  /** The page holding the project's notes. */
-  pageId: string | null;
-  position: number;
-  createdAt: number;
-  updatedAt: number;
-  archivedAt: number | null;
-}
-
-export type ProjectPatch = Partial<Pick<Project, 'name' | 'color' | 'areaId' | 'outcome' | 'deadline' | 'status' | 'pageId'>> & {
-  /** true archives, false restores. */
-  archived?: boolean;
-};
-
-export type AssignmentStatus = 'todo' | 'doing' | 'done';
-
-export interface Assignment {
-  id: string;
-  title: string;
-  courseId: string | null;
-  /** Local calendar date, "YYYY-MM-DD". */
-  dueDate: string | null;
-  /** Local time, "HH:MM"; null means "end of the day". */
-  dueTime: string | null;
-  status: AssignmentStatus;
-  /** 0 none, 1 low, 2 medium, 3 high. */
-  priority: number;
-  notes: string;
-  pageId: string | null;
-  fileIds: string[];
-  createdAt: number;
-  updatedAt: number;
-  completedAt: number | null;
-  deletedAt: number | null;
-  tags: string[];
-  /** UID of the calendar entry it was imported from. */
-  sourceUid: string | null;
-  /** Points earned and possible, once graded. */
-  score: number | null;
-  maxScore: number | null;
-  /** Grade category ("Homework", "Exams"), weighted by the course. */
-  category: string;
-  /** The project it belongs to (Work mode). */
-  projectId: string | null;
-}
-
-export type AssignmentPatch = Partial<
-  Pick<
-    Assignment,
-    'title' | 'courseId' | 'dueDate' | 'dueTime' | 'status' | 'priority' | 'notes' | 'pageId' | 'fileIds' | 'score' | 'maxScore' | 'category' | 'projectId'
-  >
-> & { sourceUid?: string };
 
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly';
 
@@ -170,9 +83,8 @@ export interface CalEvent {
   startTime: string | null;
   endDate: string;
   endTime: string | null;
-  /** Palette key; empty means "use the course color". */
+  /** Palette key; empty means the default color. */
   color: string;
-  courseId: string | null;
   location: string;
   notes: string;
   repeat: Repeat;
@@ -256,7 +168,6 @@ export type EventPatch = { exdates?: string[]; sourceUid?: string } & Partial<
     | 'endDate'
     | 'endTime'
     | 'color'
-    | 'courseId'
     | 'location'
     | 'notes'
     | 'repeat'
@@ -303,7 +214,7 @@ export interface FileUsage {
 }
 
 /** Everything that can sit in the trash. */
-export type TrashTable = 'pages' | 'assignments' | 'events' | 'files';
+export type TrashTable = 'pages' | 'events' | 'files';
 
 // ------------------------------------------------------------------ databases
 
@@ -326,6 +237,8 @@ export type PropertyType =
   | 'created'
   | 'edited'
   | 'tags'
+  | 'area'
+  /** Retired (a school course): old databases may still have one; it shows empty and can only be retyped or deleted. */
   | 'course'
   | 'id'
   | 'button';
@@ -384,18 +297,66 @@ export interface PropertyConfig {
   /** Button: what it says and what it does. */
   label?: string;
   actions?: DbAction[];
+  /** Kept for an outside calendar or task list: never shown (see `visibleProps`). */
+  system?: boolean;
 }
 
 /** Something a button or an automation does. */
 export type DbAction =
-  /** Sets a property of the row. */
+  /** Sets a property of the row (the trigger page, for an automation). */
   | { type: 'set'; prop: string; value: ActionValue }
-  /** Adds a row to a database (this one or another), maybe linked back to this row. */
-  | { type: 'add'; db: string; title?: string; link?: string | null; open?: boolean }
+  /** Adds a row to a database (this one or another), maybe linked back to this row, with values of its own. */
+  | { type: 'add'; db: string; title?: string; link?: string | null; open?: boolean; cells?: CellAction[] }
   /** Opens the row as a page. */
   | { type: 'open' }
   /** Opens a web address. */
-  | { type: 'url'; url: string };
+  | { type: 'url'; url: string }
+  /** Automations: changes rows of a database, those a filter finds or those a variable holds. */
+  | { type: 'edit'; db: string; target: EditTarget; sets: CellAction[] }
+  /** Automations: a notification here (system and inbox), naming people. */
+  | { type: 'notify'; to: Recipient[]; message: string }
+  /** Automations: an email draft in the mail app (a mailto: link; nothing is sent by the app). */
+  | { type: 'mail'; to: Recipient[]; cc?: Recipient[]; bcc?: Recipient[]; subject: string; message: string; replyTo?: string }
+  /** Automations: JSON about the trigger page POSTed to an address. */
+  | { type: 'webhook'; url: string }
+  /** Automations: a message to the Slack incoming webhook set in Settings. */
+  | { type: 'slack'; message: string }
+  /** Automations: named values (formulas) later actions can use. */
+  | { type: 'vars'; vars: AutoVar[] };
+
+/** A property and what to put in it. */
+export interface CellAction {
+  prop: string;
+  value: ActionValue;
+}
+
+/** The rows an "edit pages in" action changes. */
+export type EditTarget =
+  | {
+      mode: 'filter';
+      filter?: FilterGroup;
+      /** Legacy (read only): flat rules, converted with `toTree`. */
+      filters?: FilterRule[];
+      match?: 'all' | 'any';
+    }
+  | { mode: 'var'; name: string };
+
+/** Who a notification or email is for: a row (of a People database, say), the rows (or address) in a property of the trigger page, or an address. */
+export type Recipient = { kind: 'row'; id: string } | { kind: 'prop'; prop: string } | { kind: 'email'; email: string };
+
+/** A variable: its name (used in later formulas as is) and its value: a formula, or the pages a filter finds in a database. */
+export interface AutoVar {
+  name: string;
+  formula: string;
+  /** Instead of the formula: these pages (a list of rows, like a relation's). */
+  query?: {
+    db: string;
+    filter?: FilterGroup;
+    /** Legacy (read only): flat rules, converted with `toTree`. */
+    filters?: FilterRule[];
+    match?: 'all' | 'any';
+  } | null;
+}
 
 /** The value a "set" action gives. */
 export type ActionValue =
@@ -408,22 +369,98 @@ export type ActionValue =
   /** A checkbox: flipped. */
   | { mode: 'toggle' }
   /** A number: raised (or lowered) by an amount. */
-  | { mode: 'add'; by: number };
+  | { mode: 'add'; by: number }
+  /** A list (multi-select, relation, tags): these added, the rest kept. `@trigger` is the trigger page, `$Name` a variable's rows. */
+  | { mode: 'include'; ids: string[] }
+  /** A list: these taken out, the rest kept. */
+  | { mode: 'exclude'; ids: string[] }
+  /** Text with mentions and formulas ("{Name}", "{@today}", "{=…}", "{$Variable}"), read as the property's kind of value. */
+  | { mode: 'text'; text: string };
 
-/** A rule: when a row is added or a value changes, do something. */
+/** How a "property edited" trigger looks at the change. */
+export type ChangeOp = 'edited' | 'is' | 'contains' | 'added' | 'removed';
+
+/** What starts an automation. */
+export type AutoTrigger =
+  /** A page (row) is added to the database. */
+  | { kind: 'added' }
+  /** A property (or any, when `prop` is null) is edited; `value` narrows it for `is`, `contains`, `added` and `removed`. */
+  | { kind: 'changed'; prop: string | null; op: ChangeOp; value?: string | number | boolean | null }
+  /** A clock: every day, weekday, week (on `days`, 0 = Sunday) or month (on `monthDay`) at `time` ("09:00") in `tz`, between optional dates. */
+  | {
+      kind: 'schedule';
+      every: 'day' | 'weekday' | 'week' | 'month';
+      time: string;
+      tz: string;
+      days?: number[];
+      monthDay?: number;
+      start?: string | null;
+      end?: string | null;
+    };
+
+/** A rule: when something happens, do something. */
 export interface Automation {
   id: string;
   name: string;
-  type: 'added' | 'changed';
+  /** Its first trigger's kind (storage checks it); the triggers themselves are in `config.triggers`. */
+  type: 'added' | 'changed' | 'schedule';
   config: {
     /** Off rules are kept but don't run. */
     off?: boolean;
-    /** "changed": which property, and (optionally) the value it changed to. */
+    /** Older rules: "changed" watched this property, and (optionally) the value it changed to. */
     prop?: string;
     to?: string | boolean | null;
+    /** What starts it; with several, any of them (or all within a few seconds, with `match: 'all'`). */
+    triggers?: AutoTrigger[];
+    match?: 'any' | 'all';
+    /** Only when the trigger page also matches this filter. */
+    condition?: FilterGroup;
+    /** Legacy (read only): flat conditions; `condition` wins when set. */
+    conditions?: FilterRule[];
+    conditionMatch?: 'all' | 'any';
     actions: DbAction[];
+    /** Set when a run failed: the rule waits until it's resumed by hand. */
+    paused?: { at: number; reason: string } | null;
   };
   sortKey: string;
+}
+
+/** One run of an automation, as its history shows it. */
+export interface AutomationRun {
+  id: string;
+  dbId: string;
+  ruleId: string;
+  ruleName: string;
+  trigger: 'added' | 'changed' | 'schedule' | 'manual';
+  pageId: string | null;
+  startedAt: number;
+  finishedAt: number | null;
+  status: 'ok' | 'failed';
+  error: string | null;
+  steps: RunStep[];
+}
+
+/** What one action of a run did. */
+export interface RunStep {
+  type: DbAction['type'];
+  ok: boolean;
+  /** In words: "Set Status", "Added Task", "POST https://… → 200". */
+  text: string;
+  /** For webhooks and Slack: what was sent and what came back. */
+  sent?: unknown;
+  status?: number;
+  reply?: string;
+  error?: string;
+}
+
+/** A notification an automation left in the inbox. */
+export interface InboxItem {
+  id: string;
+  createdAt: number;
+  title: string;
+  body: string;
+  pageId: string | null;
+  readAt: number | null;
 }
 
 export interface Property {
@@ -463,14 +500,26 @@ export interface FilterRule {
   value?: unknown;
 }
 
+/** A group of filter rules and nested groups, joined by and / or. */
+export interface FilterGroup {
+  id: string;
+  match: 'and' | 'or';
+  items: FilterNode[];
+}
+
+export type FilterNode = FilterRule | FilterGroup;
+
 export interface SortRule {
   prop: string;
   dir: 'asc' | 'desc';
 }
 
 export interface ViewConfig {
+  /** The filter tree; wins over the legacy fields below. */
+  filter?: FilterGroup;
+  /** Legacy (read only): flat rules, converted with `toTree`. */
   filters?: FilterRule[];
-  /** Whether rows must match every filter or any of them. */
+  /** Legacy (read only): whether rows must match every filter or any of them. */
   match?: 'all' | 'any';
   sorts?: SortRule[];
   /** Property to group by (a board's columns). */
@@ -538,6 +587,8 @@ export interface DbView {
 export interface DatabaseSchema {
   id: string;
   description: string;
+  /** The built-in database this is, or '' for one the user made. */
+  role: '' | 'areas' | 'projects' | 'tasks' | 'notes';
   properties: Property[];
   views: DbView[];
   automations: Automation[];
