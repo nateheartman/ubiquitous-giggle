@@ -12,7 +12,7 @@
   import { ui } from '../ui.svelte';
   import { relativeWhen } from '../time';
   import { pageMenuItems } from '../page-actions';
-  import { planner } from '../planner.svelte';
+  import { events } from '../events.svelte';
   import { cards } from '../cards.svelte';
   import { library } from '../library.svelte';
   import { shortcuts } from '../shortcuts.svelte';
@@ -41,7 +41,6 @@
   const deck = $derived(page ? cards.deck(page.id) : undefined);
   const VIEW_CRUMBS: Record<string, { label: string; icon: string }> = {
     home: { label: t('common.views.home'), icon: 'home' },
-    assignments: { label: t('common.views.assignments'), icon: 'assignment' },
     calendar: { label: t('common.views.calendar'), icon: 'calendar' },
     files: { label: t('common.views.files'), icon: 'files' },
     cards: { label: t('common.views.flashcards'), icon: 'cards' },
@@ -56,11 +55,9 @@
   const viewCrumb = $derived(
     store.view === 'tag'
       ? { label: `#${store.tag ?? ''}`, icon: 'tag' }
-      : store.view === 'course'
-        ? { label: planner.courseById.get(store.courseId ?? '')?.name || t('common.course'), icon: 'book' }
-        : store.view === 'area'
-          ? { label: areaTitle() || t('common.area'), icon: 'layers' }
-          : VIEW_CRUMBS[store.view],
+      : store.view === 'area'
+        ? { label: areaTitle() || t('common.area'), icon: 'layers' }
+        : VIEW_CRUMBS[store.view],
   );
   const crumbs = $derived.by(() => {
     if (!page) return [];
@@ -104,8 +101,7 @@
   }
   const trashCount = $derived(
     store.trash.length +
-      planner.assignments.filter((a) => a.deletedAt).length +
-      planner.events.filter((e) => e.deletedAt).length +
+      events.all.filter((e) => e.deletedAt).length +
       library.files.filter((f) => f.deletedAt).length,
   );
 

@@ -17,8 +17,8 @@ export interface JNode {
   marks?: Mark[];
 }
 
-/** Title of a linked page, assignment, event or file. */
-type TitleOf = (id: string, kind?: 'page' | 'assignment' | 'event' | 'file') => string;
+/** Title of a linked page, event or file. */
+type TitleOf = (id: string, kind?: 'page' | 'event' | 'file') => string;
 
 /** Where an export puts what a page points to outside itself. */
 export interface Links {

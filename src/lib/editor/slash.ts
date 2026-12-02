@@ -3,7 +3,7 @@ import { PluginKey } from '@tiptap/pm/state';
 import Suggestion from '@tiptap/suggestion';
 import { clock } from '../clock.svelte';
 import { comboLabel } from '../shortcuts.svelte';
-import { planner } from '../planner.svelte';
+import { addTask } from '../capture';
 import { store } from '../store.svelte';
 import { ui } from '../ui.svelte';
 import { databases } from '../databases.svelte';
@@ -23,8 +23,8 @@ function caretRect(editor: Editor): DOMRect {
   return new DOMRect(c.left, c.top, 0, c.bottom - c.top);
 }
 
-/** Inserts an inline link to a just-created assignment or event. */
-function linkCreated(editor: Editor, kind: 'assignment' | 'event') {
+/** Inserts an inline link to a just-created task (a page) or event. */
+function linkCreated(editor: Editor, kind: 'page' | 'event') {
   return (id: string) => {
     if (editor.isDestroyed) return;
     editor
@@ -219,15 +219,17 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
     },
   },
   {
-    id: 'assignment',
+    id: 'task',
     group: 'planner',
-    title: t('editor.slash.assignment.title'),
-    description: t('editor.slash.assignment.description'),
-    icon: 'assignment',
-    keywords: searchText('editor.slash.assignment.title', 'editor.slash.assignment.keywords'),
-    run: (e, r) => {
+    title: t('editor.slash.task.title'),
+    description: t('editor.slash.task.description'),
+    icon: 'check-square',
+    keywords: searchText('editor.slash.task.title', 'editor.slash.task.keywords'),
+    run: async (e, r) => {
       clear(e, r).run();
-      ui.assignmentSheet = { id: null, draft: {}, onCreated: linkCreated(e, 'assignment') };
+      const res = await ui.prompt({ title: t('planner.project.newTaskTitle'), placeholder: t('planner.project.taskName'), confirmLabel: t('common.actions.add'), icon: 'check-square' });
+      const id = res ? await addTask(res.value) : null;
+      if (id) linkCreated(e, 'page')(id);
     },
   },
   {

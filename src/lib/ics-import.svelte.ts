@@ -16,7 +16,7 @@ import { options } from './db/schema';
 import { t } from './i18n';
 import { parseIcs, type IcsItem } from './ics';
 import { pickFiles } from './library.svelte';
-import { planner } from './planner.svelte';
+import { events } from './events.svelte';
 import { store } from './store.svelte';
 import { ui } from './ui.svelte';
 import type { CellValue, DbRow } from './types';
@@ -59,7 +59,7 @@ function previousTask(uid: string): DbRow | undefined {
 /** The live item an entry was imported as before (as what it's set to import as now), if any. */
 export function previous(row: IcsItem) {
   if (row.kind === 'task') return previousTask(row.uid);
-  return planner.liveEvents.find((e) => e.sourceUid === row.uid);
+  return events.live.find((e) => e.sourceUid === row.uid);
 }
 
 /** A task's due date from an entry: its day, and its time if it has one. */
@@ -103,11 +103,11 @@ export async function runImport(rows: ImportRow[]): Promise<{ added: number; upd
       repeatUntil: r.repeatUntil,
       exdates: r.exdates,
     };
-    const old = planner.liveEvents.find((e) => e.sourceUid === r.uid);
+    const old = events.live.find((e) => e.sourceUid === r.uid);
     if (old) {
-      planner.updateEvent(old.id, patch, { immediate: true });
+      events.updateEvent(old.id, patch, { immediate: true });
       updated++;
-    } else if (await planner.addEvent({ ...patch, sourceUid: r.uid })) added++;
+    } else if (await events.addEvent({ ...patch, sourceUid: r.uid })) added++;
   }
   if (newTasks.length) added += (await databases.addRows(ROLE_IDS.tasks, newTasks)).length;
   await databases.flush();

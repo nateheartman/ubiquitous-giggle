@@ -133,7 +133,7 @@ export function formatDue(date: string | null, time: string | null, today = toda
 
 export type DueState = 'done' | 'overdue' | 'today' | 'soon' | 'later' | 'none';
 
-/** Urgency of an assignment, for colouring its due label. */
+/** Urgency of something due, for colouring its due label. */
 export function dueState(
   a: { dueDate: string | null; dueTime: string | null; status: string },
   today = todayISO(),

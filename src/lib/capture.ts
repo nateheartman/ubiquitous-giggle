@@ -8,7 +8,7 @@ import { P, ROLE_IDS } from './builtins.svelte';
 import { calendar } from './calendar.svelte';
 import { databases } from './databases.svelte';
 import { todayISO } from './dates';
-import { planner } from './planner.svelte';
+import { events } from './events.svelte';
 import { store } from './store.svelte';
 import { ui } from './ui.svelte';
 import { t } from './i18n';
@@ -32,8 +32,8 @@ function plainText(node: JNode): string {
 
 const paragraph = (text: string): JNode => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] });
 
-/** Adds a task, due on `date` (and `time`) when given. */
-async function addTodo(text: string, date?: string, time?: string): Promise<string | null> {
+/** Adds a row to Tasks, due on `date` (and `time`) when given. Returns its id. */
+export async function addTask(text: string, date?: string, time?: string): Promise<string | null> {
   await databases.ensure([ROLE_IDS.tasks]);
   const cells: Record<string, CellValue> = date ? { [P.tasks.due]: { start: time ? `${date}T${time}` : date } } : {};
   const row = await databases.addRow(ROLE_IDS.tasks, { title: text.slice(0, 500), cells });
@@ -60,7 +60,7 @@ export async function capture(kind: CaptureKind, text: string, opts: { date?: st
   if (!value) return false;
   try {
     if (kind === 'todo') {
-      const id = await addTodo(value, opts.date || undefined, opts.date ? opts.time || undefined : undefined);
+      const id = await addTask(value, opts.date || undefined, opts.date ? opts.time || undefined : undefined);
       if (id) ui.toast(t('planner.capture.addedToTasks'), { label: t('common.actions.open'), run: () => store.open(id) });
       return !!id;
     }
@@ -70,13 +70,13 @@ export async function capture(kind: CaptureKind, text: string, opts: { date?: st
       return !!id;
     }
     const date = opts.date || todayISO();
-    const ev = await planner.addEvent({ title: value, startDate: date, endDate: date, startTime: opts.time || null, endTime: opts.time || null });
+    const ev = await events.addEvent({ title: value, startDate: date, endDate: date, startTime: opts.time || null, endTime: opts.time || null });
     if (ev) {
       ui.toast(t('planner.capture.eventAdded'), {
         label: t('common.actions.show'),
         run: () => {
           calendar.show(ev.startDate);
-          planner.openEvent(ev.id);
+          events.openEvent(ev.id);
         },
       });
     }

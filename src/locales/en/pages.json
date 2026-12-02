@@ -11,9 +11,9 @@
   },
   "starters": {
     "region": "Start this page",
-    "@region": "screen-reader name of the row of ways to start an empty page (Lecture notes, Study guide, Database…)",
+    "@region": "screen-reader name of the row of ways to start an empty page (Notes, Study guide, Database…)",
     "startWith": "Start with",
-    "@startWith": "label in front of the buttons that fill an empty page from a starting point (Lecture notes, Study guide, Database…)",
+    "@startWith": "label in front of the buttons that fill an empty page from a starting point (Notes, Study guide, Database…)",
     "database": "Database",
     "@database": "button under an empty page that puts a new database (a table, board or tracker) in it; a noun",
     "databaseHint": "A table, board or tracker in this page",
@@ -88,31 +88,17 @@
   "@showInFolder": "command that opens the computer's file manager at a file or folder (in a file's menu, and on the message after exporting all notes)",
   "item": {
     "openNotesPage": "Open Notes Page",
-    "@openNotesPage": "menu command on an assignment or event that has a notes page: opens it (its opposite is Create Notes Page)",
+    "@openNotesPage": "menu command on an event that has a notes page: opens it (its opposite is Create Notes Page)",
     "createNotesPage": "Create Notes Page",
-    "@createNotesPage": "menu command on an assignment or event with no notes page yet: makes one and opens it",
+    "@createNotesPage": "menu command on an event with no notes page yet: makes one and opens it",
     "showInCalendar": "Show in Calendar",
-    "@showInCalendar": "menu command on an assignment or event: opens the calendar on its day"
-  },
-  "assignment": {
-    "markDone": "Mark as Done",
-    "@markDone": "assignment menu command; shown when it isn't done yet (its opposite is Mark as Not Done)",
-    "markNotDone": "Mark as Not Done",
-    "@markNotDone": "assignment menu command; shown when it is done, to open it again",
-    "inProgress": "In Progress",
-    "@inProgress": "assignment menu option with a check mark: the assignment has been started but isn't done (a status)",
-    "due": "Due",
-    "@due": "heading in an assignment's menu above the choices of due date (Today, Tomorrow, Next Week, No Due Date)",
-    "nextWeek": "Next Week",
-    "@nextWeek": "due-date choice in an assignment's menu, under the heading Due: Monday of next week",
-    "noDueDate": "No Due Date",
-    "@noDueDate": "due-date choice in an assignment's menu, under the heading Due: takes the due date away"
+    "@showInCalendar": "menu command on an event: opens the calendar on its day"
   },
   "event": {
     "openNotes": "Open Notes",
-    "@openNotes": "menu command on one class or event: opens the notes already taken for this session (its opposite is Take Notes)",
+    "@openNotes": "menu command on one session of an event: opens the notes already taken for this session (its opposite is Take Notes)",
     "takeNotes": "Take Notes",
-    "@takeNotes": "menu command on one class or event: starts a notes page for this session",
+    "@takeNotes": "menu command on one session of an event: starts a notes page for this session",
     "skipDate": "Skip This Date",
     "@skipDate": "menu command on one date of a repeating event: that date no longer happens, the others stay",
     "deleteSeries": "Delete Series",
@@ -142,7 +128,7 @@
       "one": "“#{name}” will be removed from {count} item. The items stay.",
       "other": "“#{name}” will be removed from {count} items. The items stay."
     },
-    "@deleteMessage": "text of the dialog that asks before deleting a tag; {name} is the tag's name (#{name} reads #exam), {count} how many pages, assignments, events and files carry it. The items themselves are not deleted"
+    "@deleteMessage": "text of the dialog that asks before deleting a tag; {name} is the tag's name (#{name} reads #urgent), {count} how many pages, events and files carry it. The items themselves are not deleted"
   },
   "export": {
     "progress": "Exporting your notes…",

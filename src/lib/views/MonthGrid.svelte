@@ -5,7 +5,7 @@
   import { clock } from '../clock.svelte';
   import { formatTime, parseDate, weekdayNames } from '../dates';
   import { eventMenuItems } from '../item-actions';
-  import { planner } from '../planner.svelte';
+  import { events } from '../events.svelte';
   import { prefs } from '../prefs.svelte';
   import { ui } from '../ui.svelte';
   import type { Occurrence } from '../dates';
@@ -111,14 +111,14 @@
                 class:pill={it.kind === 'allDay'}
                 class:starts={it.kind === 'allDay' && day === it.occ.start}
                 class:ends={it.kind === 'allDay' && day === it.occ.end}
-                style:--c={planner.eventColor(ev)}
+                style:--c={events.eventColor(ev)}
                 draggable="true"
                 ondragstart={(e) => dragStart(e, 'event', ev.id, day, it.occ.start)}
                 ondragend={() => (calendar.drag = null)}
                 onclick={(e) => {
                   e.stopPropagation();
                   calendar.selected = day;
-                  planner.openEvent(ev.id, it.occ.start);
+                  events.openEvent(ev.id, it.occ.start);
                 }}
                 oncontextmenu={(e) => menu(e, eventMenuItems(ev.id, it.occ.start))}
               >

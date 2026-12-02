@@ -1,12 +1,6 @@
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
 import type {
-  Assignment,
-  AssignmentPatch,
   CalEvent,
-  Course,
-  CoursePatch,
-  Project,
-  ProjectPatch,
   OccurrencePage,
   Reminder,
   Card,
@@ -100,23 +94,6 @@ export const api = {
   openFile: (id: string) => invoke<void>('open_file', { id }),
   revealFile: (id: string) => invoke<void>('reveal_file', { id }),
   exportFile: (id: string) => invoke<string>('export_file', { id }),
-
-  listCourses: () => invoke<Course[]>('list_courses'),
-  createCourse: (name: string, color: string) => invoke<Course>('create_course', { name, color }),
-  updateCourse: (id: string, patch: CoursePatch) => invoke<Course>('update_course', { id, patch }),
-  /** Puts the courses in this order (every course's id). */
-  reorderCourses: (ids: string[]) => invoke<void>('reorder_courses', { ids }),
-  deleteCourse: (id: string) => invoke<void>('delete_course', { id }),
-  listProjects: () => invoke<Project[]>('list_projects'),
-  createProject: (name: string, color: string) => invoke<Project>('create_project', { name, color }),
-  updateProject: (id: string, patch: ProjectPatch) => invoke<Project>('update_project', { id, patch }),
-  /** Puts the projects in this order (every project's id). */
-  reorderProjects: (ids: string[]) => invoke<void>('reorder_projects', { ids }),
-  deleteProject: (id: string) => invoke<void>('delete_project', { id }),
-
-  listAssignments: () => invoke<Assignment[]>('list_assignments'),
-  createAssignment: (input: AssignmentPatch) => invoke<Assignment>('create_assignment', { input }),
-  updateAssignment: (id: string, patch: AssignmentPatch) => invoke<Assignment>('update_assignment', { id, patch }),
 
   listEvents: () => invoke<CalEvent[]>('list_events'),
   createEvent: (input: EventPatch) => invoke<CalEvent>('create_event', { input }),

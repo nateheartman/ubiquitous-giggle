@@ -152,7 +152,7 @@ export function rank<T extends { title: string; keywords?: string }>(items: T[],
 }
 
 /**
- * Ranks several kinds of entries (pages, assignments…), each kept together
+ * Ranks several kinds of entries (pages, events…), each kept together
  * under its heading, with the kind holding the best match listed first.
  */
 export function rankGroups<T extends { title: string; keywords?: string }>(groups: [T[], number][], query: string): T[] {

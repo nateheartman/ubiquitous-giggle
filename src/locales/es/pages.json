@@ -51,14 +51,6 @@
     "createNotesPage": "Crear página de notas",
     "showInCalendar": "Mostrar en el calendario"
   },
-  "assignment": {
-    "markDone": "Marcar como hecha",
-    "markNotDone": "Marcar como pendiente",
-    "inProgress": "En curso",
-    "due": "Vence",
-    "nextWeek": "Próxima semana",
-    "noDueDate": "Sin fecha de entrega"
-  },
   "event": {
     "openNotes": "Abrir notas",
     "takeNotes": "Tomar notas",

@@ -11,7 +11,7 @@
     "newColumn": "Nueva columna",
     "newCardHere": "Nueva tarjeta aquí",
     "hideColumn": "Ocultar columna",
-    "setupHint": "Elige qué propiedad forma las columnas (un estado, una selección, un curso…).",
+    "setupHint": "Elige qué propiedad forma las columnas (un estado, una selección, un área…).",
     "chooseColumns": "Elegir columnas",
     "columnOptions": "Opciones de la columna",
     "newCardIn": "Nueva tarjeta en {column}",
@@ -35,7 +35,7 @@
     "newRowOn": "Nueva fila el {date}"
   },
   "chart": {
-    "setupHint": "Elige qué contar: un estado, una selección, un curso o una fecha a lo largo de la parte inferior.",
+    "setupHint": "Elige qué contar: un estado, una selección, un área o una fecha a lo largo de la parte inferior.",
     "setUp": "Configurar el gráfico",
     "settings": "Ajustes del gráfico",
     "summaryCount": "Filas · por {groupBy}",

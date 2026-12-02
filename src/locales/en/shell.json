@@ -179,7 +179,7 @@
       "one": "Trash · {count} item",
       "other": "Trash · {count} items"
     },
-    "@trashTip": "tooltip of the Trash button; {count} is how many deleted pages, assignments, events and files are in it",
+    "@trashTip": "tooltip of the Trash button; {count} is how many deleted pages, events and files are in it",
     "badgeOverflow": "{max}+",
     "@badgeOverflow": "the number on the Trash button when there are more than it shows; {max} is that number (99): “more than 99”"
   },

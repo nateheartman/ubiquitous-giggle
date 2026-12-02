@@ -254,7 +254,7 @@ function seedPlanner(): PlannerData {
   persistBlobs();
   return {
     events: [
-      event('Biology lecture', iso(-2), '09:00', '10:30', { repeat: 'weekly', location: 'Hall B' }),
+      event('Planning call', iso(-2), '09:00', '10:30', { repeat: 'weekly', location: 'Room B' }),
       event('History seminar', iso(-1), '13:00', '14:00', { repeat: 'weekly' }),
       event('Study group', iso(1), '16:00', '18:00', { color: 'purple', location: 'Library' }),
       event('Midterm exam', iso(6), '10:00', '12:00', { tags: ['exam'] }),
@@ -627,8 +627,8 @@ if (!FRESH && NEW_DATABASES) {
   const books: [string, string, string, string[], number, string?][] = [
     ['The Left Hand of Darkness', 'Ursula K. Le Guin', 'finished', ['fiction'], 304, 'r5'],
     ['Sapiens', 'Yuval Noah Harari', 'reading', ['history', 'science'], 443],
-    ['The Selfish Gene', 'Richard Dawkins', 'want', ['science', 'course'], 360],
-    ['Middlemarch', 'George Eliot', 'want', ['fiction', 'course'], 880],
+    ['The Selfish Gene', 'Richard Dawkins', 'want', ['science', 'work'], 360],
+    ['Middlemarch', 'George Eliot', 'want', ['fiction', 'work'], 880],
   ];
   mockCreateDatabase(null, 'Reading list', 'icon:book-open:purple', {
     properties: t.properties,
@@ -1399,25 +1399,6 @@ mockIPC((cmd, payload) => {
         for (const f of planner.files.filter((x) => x.deletedAt)) delete blobs[f.stored];
         planner.files = planner.files.filter((x) => !x.deletedAt);
         persistBlobs();
-        return null;
-      // The school planner's commands are gone from the backend; the screens
-      // that still call them get nothing back.
-      // TODO(Task 15): remove with callers
-      case 'list_courses':
-      case 'list_projects':
-      case 'list_assignments':
-        return [];
-      // TODO(Task 15): remove with callers
-      case 'create_course':
-      case 'reorder_courses':
-      case 'update_course':
-      case 'delete_course':
-      case 'create_project':
-      case 'reorder_projects':
-      case 'update_project':
-      case 'delete_project':
-      case 'create_assignment':
-      case 'update_assignment':
         return null;
       case 'list_events':
         return planner.events;

@@ -8,7 +8,6 @@
 
 import { t, type MessageKey, type PluralKey } from './i18n';
 import { prefs } from './prefs.svelte';
-import { planner } from './planner.svelte';
 import { store, VIEWS, type AppView, type Entry, type Nav, type View } from './store.svelte';
 
 export interface Tab {
@@ -25,7 +24,6 @@ export interface Tab {
 
 const VIEW_LABELS: Record<AppView, { title: Exclude<MessageKey, PluralKey>; icon: string }> = {
   home: { title: 'common.views.home', icon: 'home' },
-  assignments: { title: 'common.views.assignments', icon: 'assignment' },
   calendar: { title: 'common.views.calendar', icon: 'calendar' },
   files: { title: 'common.views.files', icon: 'files' },
   cards: { title: 'common.views.flashcards', icon: 'cards' },
@@ -34,7 +32,7 @@ const VIEW_LABELS: Record<AppView, { title: Exclude<MessageKey, PluralKey>; icon
   archives: { title: 'common.views.archives', icon: 'archive' },
 };
 
-const KNOWN_VIEWS = new Set<string>(['page', 'tag', 'course', 'project', 'area', ...VIEWS]);
+const KNOWN_VIEWS = new Set<string>(['page', 'tag', 'project', 'area', ...VIEWS]);
 
 const fresh = (place: Entry, live: string | null = null): Tab => ({ id: crypto.randomUUID(), place, nav: { history: [place], index: 0 }, live });
 
@@ -61,7 +59,6 @@ class Tabs {
       return { title: p?.title || (db ? t('common.untitledDatabase') : t('common.untitled')), icon: store.defaultIcon(p), pageIcon: p?.icon ?? '' };
     }
     if (place.view === 'tag') return { title: `#${place.id ?? ''}`, icon: 'tag', pageIcon: '' };
-    if (place.view === 'course') return { title: planner.courseById.get(place.id ?? '')?.name || t('common.course'), icon: 'book', pageIcon: '' };
     if (place.view === 'area') {
       const area = place.id ? store.byId.get(place.id) : undefined;
       return { title: (area && !area.deletedAt && area.title) || t('common.area'), icon: 'layers', pageIcon: '' };

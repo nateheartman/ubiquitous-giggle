@@ -1,7 +1,7 @@
 {
   "welcome": "Welcome to ThoughtNotes",
   "@welcome": "heading of the first screen a new install shows, also that screen's name for screen readers. ThoughtNotes is the app's name: keep it as it is",
-  "lead": "Your notes, classes and deadlines in one quiet place. Everything stays on this computer.",
+  "lead": "Your notes, areas and deadlines in one quiet place. Everything stays on this computer.",
   "@lead": "line under the welcome heading",
   "nameLabel": "What should we call you?",
   "@nameLabel": "label above the field for the name the Home screen greets you by",
@@ -48,10 +48,10 @@
     "@slashBody": "first tip's text; keep the /",
     "searchTitle": "Find anything",
     "@searchTitle": "second tip's heading, beside the search shortcut (Ctrl+K)",
-    "searchBody": "Pages, assignments, events and files, as fast as you can type.",
+    "searchBody": "Pages, tasks, events and files, as fast as you can type.",
     "homeTitle": "Home has your day",
     "@homeTitle": "third tip's heading: the Home screen shows what's on today",
-    "homeBody": "Today's classes, what's due soon and every open to-do, in one place."
+    "homeBody": "Today's meetings, what's due soon and every open to-do, in one place."
   },
   "shortcutsAside": "Forgot a shortcut? <kbd>{mod}</kbd><kbd>/</kbd> shows them all.",
   "@shortcutsAside": "line under the tips; each <kbd>…</kbd> is a key drawn as a keycap: {mod} is the shortcut key's name (Ctrl, or ⌘ on a Mac) and / is the slash key, pressed together to list every shortcut",
@@ -60,7 +60,7 @@
     "@title": "heading of the last welcome step, when no name was given",
     "titleNamed": "You're all set, {name}.",
     "@titleNamed": "heading of the last welcome step; {name} is the first word of the name they gave",
-    "lead": "Home will help you add your courses and class schedule next. Start whenever you're ready."
+    "lead": "Home will help you add your areas and tasks next. Start whenever you're ready."
   },
   "back": "Back",
   "@back": "button that goes back to the previous welcome step",
@@ -73,7 +73,7 @@
   "stepOf": "Step {step} of {total}",
   "@stepOf": "screen-reader name of the dots that show progress through the welcome; {step} is the current step's number, {total} how many steps there are",
   "search": {
-    "placeholder": "Search pages, assignments, events and files",
+    "placeholder": "Search pages, tasks, events and files",
     "@placeholder": "placeholder of the search box (Ctrl+K)",
     "nothingMatches": "Nothing matches “{query}”",
     "@nothingMatches": "shown in search above the rows that create something, when nothing matches; {query} is what was typed",
@@ -81,13 +81,9 @@
       "recent": "Recently Edited",
       "@recent": "heading in search, before anything is typed: pages edited lately",
       "upNext": "Up Next",
-      "@upNext": "heading in search, before anything is typed: assignments due next",
+      "@upNext": "heading in search, before anything is typed: tasks due next",
       "pages": "Pages",
       "@pages": "heading of the pages found in search",
-      "assignments": "Assignments",
-      "@assignments": "heading of the assignments found in search",
-      "courses": "Courses",
-      "@courses": "heading of the courses found in search",
       "rows": "Database Rows",
       "@rows": "heading of the database rows found in search by one of their values",
       "events": "Events",
@@ -97,7 +93,7 @@
       "goTo": "Go To",
       "@goTo": "heading of the commands found in search (open a view, a window or a dialog)",
       "create": "Create",
-      "@create": "heading of the rows in search that make a new page, database, assignment or event named after what was typed"
+      "@create": "heading of the rows in search that make a new page, database, task or event named after what was typed"
     },
     "commands": {
       "homeWords": "today start dashboard",
@@ -106,8 +102,8 @@
       "@quickCapture": "command in search that opens the small window for jotting a note or to-do into the Inbox",
       "quickCaptureWords": "capture inbox note todo add",
       "@quickCaptureWords": "search words (never shown) that also find Quick Capture, separated by spaces",
-      "assignmentsWords": "homework tasks due",
-      "@assignmentsWords": "search words (never shown) that also find the Assignments command, separated by spaces",
+      "tasksWords": "tasks todo due deadlines",
+      "@tasksWords": "search words (never shown) that also find the Tasks command, separated by spaces",
       "calendarWords": "schedule events week month",
       "@calendarWords": "search words (never shown) that also find the Calendar command, separated by spaces",
       "flashcardsWords": "study cards decks review memorize quiz",
@@ -163,9 +159,7 @@
       "one": "{count} item",
       "other": "{count} items"
     },
-    "@tagItems": "beside a tag found in search: how many pages, assignments, events and files have it; {count} is that number",
-    "courseWords": "course class",
-    "@courseWords": "search words (never shown) that find courses in search, separated by spaces",
+    "@tagItems": "beside a tag found in search: how many pages, events and files have it; {count} is that number",
     "rowPath": "{database} · {property}: {value}",
     "@rowPath": "beside a database row found in search by one of its values; {database} is the database's name, {property} the column's name, {value} the value that matched",
     "repeats": "{when} · repeats",
@@ -174,8 +168,8 @@
     "@newPage": "row in search that makes a page with what was typed as its title; {query} is that text",
     "newDatabase": "New database “{query}”",
     "@newDatabase": "row in search that makes a database with what was typed as its name; {query} is that text",
-    "newAssignment": "New assignment “{query}”",
-    "@newAssignment": "row in search that makes an assignment with what was typed as its title; {query} is that text",
+    "newTask": "New task “{query}”",
+    "@newTask": "row in search that makes a task (a row of Tasks) with what was typed as its title; {query} is that text",
     "newEvent": "New event “{query}”",
     "@newEvent": "row in search that makes a calendar event, today, with what was typed as its title; {query} is that text",
     "kinds": {
@@ -183,8 +177,8 @@
       "@page": "beside the New page row in search: what it makes (a noun)",
       "database": "Database",
       "@database": "beside the New database row in search: what it makes (a noun)",
-      "assignment": "Assignment",
-      "@assignment": "beside the New assignment row in search: what it makes (a noun)",
+      "task": "Task",
+      "@task": "beside the New task row in search: what it makes (a noun)",
       "event": "Event",
       "@event": "beside the New event row in search: what it makes, a calendar event (a noun)"
     },
@@ -199,8 +193,6 @@
     "chips": {
       "pages": "Pages",
       "@pages": "button in the Trash that shows only pages; the number of them follows it",
-      "assignments": "Assignments",
-      "@assignments": "button in the Trash that shows only assignments; the number of them follows it",
       "events": "Events",
       "@events": "button in the Trash that shows only calendar events; the number of them follows it",
       "files": "Files",
@@ -209,8 +201,6 @@
     "kinds": {
       "page": "Page",
       "@page": "what a deleted item is, under its name in the Trash, before when it was deleted (Page · Deleted 3 minutes ago)",
-      "assignment": "Assignment",
-      "@assignment": "what a deleted item is, under its name in the Trash, before when it was deleted (Assignment · Deleted yesterday)",
       "event": "Event",
       "@event": "what a deleted item is, a calendar event, under its name in the Trash, before when it was deleted",
       "file": "File",
@@ -220,15 +210,15 @@
       "now": "Deleted just now",
       "@now": "under a deleted item's name in the Trash, when it was deleted less than a minute ago",
       "nowFrom": "Deleted just now from {origin}",
-      "@nowFrom": "the same, saying where it was; {origin} is the parent page's path (Notes › Biology) or the assignment's course",
+      "@nowFrom": "the same, saying where it was; {origin} is the parent page's path (Notes › Biology)",
       "relative": "Deleted {when}",
       "@relative": "under a deleted item's name in the Trash; {when} is how long ago, already worded: 3 minutes ago, 2 hours ago, yesterday",
       "relativeFrom": "Deleted {when} from {origin}",
-      "@relativeFrom": "the same, saying where it was; {when} is how long ago (3 minutes ago, yesterday), {origin} the parent page's path (Notes › Biology) or the assignment's course",
+      "@relativeFrom": "the same, saying where it was; {when} is how long ago (3 minutes ago, yesterday), {origin} the parent page's path (Notes › Biology)",
       "date": "Deleted {date}",
       "@date": "under a deleted item's name in the Trash, deleted a week or more ago; {date} is the date, like Oct 3, 2025",
       "dateFrom": "Deleted {date} from {origin}",
-      "@dateFrom": "the same, saying where it was; {date} is the date (Oct 3, 2025), {origin} the parent page's path (Notes › Biology) or the assignment's course"
+      "@dateFrom": "the same, saying where it was; {date} is the date (Oct 3, 2025), {origin} the parent page's path (Notes › Biology)"
     },
     "filter": "Filter",
     "@filter": "placeholder of the field that filters the Trash by name",
@@ -239,7 +229,7 @@
     "noMatchesHint": "Try a different name.",
     "isEmpty": "Trash is empty",
     "@isEmpty": "heading in the Trash when there's nothing in it",
-    "isEmptyHint": "Pages, assignments, events and files you delete stay here until you remove them for good.",
+    "isEmptyHint": "Pages, tasks, events and files you delete stay here until you remove them for good.",
     "restoreHint": "Restoring a page brings back the sub-pages deleted with it.",
     "@restoreHint": "line at the bottom of the Trash",
     "emptyTrash": "Empty Trash",
@@ -249,7 +239,7 @@
     "deletePage": "“{title}” and its sub-pages will be deleted. You can’t undo this.",
     "@deletePage": "text of that dialog for a page; {title} is the page's title",
     "deleteItem": "“{title}” will be deleted. You can’t undo this.",
-    "@deleteItem": "text of that dialog for an assignment, event or file; {title} is its title or file name",
+    "@deleteItem": "text of that dialog for an event or file; {title} is its title or file name",
     "emptyTitle": "Empty the Trash?",
     "@emptyTitle": "title of the dialog that asks before deleting everything in the Trash for good",
     "emptyMessage": {
@@ -592,17 +582,5 @@
     "@library": "heading of every file in the file picker before anything is typed (the file library)",
     "noMatch": "No files match “{query}”",
     "@noMatch": "shown in the file picker when no file matches; {query} is what was typed"
-  },
-  "mode": {
-    "title": "How will you use ThoughtNotes?",
-    "lead": "You can switch any time in Settings. Nothing is lost.",
-    "school": "School",
-    "@school": "welcome step: the card for school use (one word)",
-    "schoolNote": "Courses, assignments, grades",
-    "@schoolNote": "under the School card: what the app is organised around",
-    "work": "Work",
-    "@work": "welcome step: the card for work use (one word)",
-    "workNote": "Areas, projects, tasks",
-    "@workNote": "under the Work card: what the app is organised around"
   }
 }

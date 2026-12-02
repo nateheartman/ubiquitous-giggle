@@ -326,5 +326,5 @@
     "@inTrash": "shown in a page where a database block is, while the database is in the Trash (followed by a Restore button); {title} is the database's name; the Trash is the app's Trash, so use the same name the app gives it elsewhere"
   },
   "legacyHint": "A retired course property. Change its type or delete it.",
-  "@legacyHint": "tooltip on the \"Legacy\" mark in a column header: the property is a retired kind (a school course) and shows nothing"
+  "@legacyHint": "tooltip on the \"Legacy\" mark in a column header: the property is a retired kind (a course, from an older version) and shows nothing"
 }

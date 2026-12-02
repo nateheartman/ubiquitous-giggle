@@ -165,13 +165,13 @@
         <section>
           <h2 class="group-title">
             <span>{t('planner.project.tasks')}</span>
-            <span class="count">{doneCount ? t('sheets.courseView.doneCount', { count: doneCount }) : ''}</span>
+            <span class="count">{doneCount ? t('sheets.projectView.doneCount', { count: doneCount }) : ''}</span>
           </h2>
           <div class="group" data-testid="project-tasks">
             {#each ordered as r (r.id)}
               <TaskRow rowId={r.id} />
             {:else}
-              <EmptyState compact icon="assignment" title={t('sheets.courseView.nothingOpen')} text={t('planner.project.nothingOpenText')} />
+              <EmptyState compact icon="assignment" title={t('sheets.projectView.nothingOpen')} text={t('planner.project.nothingOpenText')} />
             {/each}
           </div>
         </section>
@@ -225,7 +225,7 @@
         <section>
           <h2 class="group-title">
             <span>{t('sheets.section.notes')}</span>
-            <button class="see-all" onclick={() => void newNote()}>{t('sheets.courseView.newNote')} <Icon name="plus" size={12} stroke={2.2} /></button>
+            <button class="see-all" onclick={() => void newNote()}>{t('sheets.projectView.newNote')} <Icon name="plus" size={12} stroke={2.2} /></button>
           </h2>
           <div class="group" data-testid="project-notes">
             {#each notes.slice(0, 8) as p (p.id)}
@@ -235,7 +235,7 @@
                 <span class="meta">{relativeTime(p.updatedAt)}</span>
               </button>
             {:else}
-              <EmptyState compact icon="note" title={t('sheets.courseView.noNotes')} text={t('planner.project.noNotesText')} />
+              <EmptyState compact icon="note" title={t('sheets.projectView.noNotes')} text={t('planner.project.noNotesText')} />
             {/each}
           </div>
         </section>

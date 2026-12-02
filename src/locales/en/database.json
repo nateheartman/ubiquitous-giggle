@@ -3,7 +3,7 @@
     "basic": "Basic",
     "@basic": "heading of a section in the list of property types (Text, Number, Select…): the everyday ones",
     "app": "ThoughtNotes",
-    "@app": "heading of a section in the list of property types: those tied to the app itself (Course, Tags, Files). It's the app's name, usually kept as it is",
+    "@app": "heading of a section in the list of property types: those tied to the app itself (Area, Tags, Files). It's the app's name, usually kept as it is",
     "advanced": "Advanced",
     "@advanced": "heading of a section in the list of property types: Relation, Rollup, Formula, Button",
     "automatic": "Automatic",
@@ -51,7 +51,7 @@
     "area": "Area",
     "@area": "property type whose value is the Area a row sits in (an Area is an ongoing part of work, like Marketing); one word",
     "legacy": "Legacy",
-    "@legacy": "label of a retired property type (a school course) that old databases may still have; it shows no values; one word"
+    "@legacy": "label of a retired property type (a course, from an older version) that old databases may still have; it shows no values; one word"
   },
   "typeHints": {
     "title": "The row’s name",
@@ -747,8 +747,8 @@
         "@science": "Reading list template: a Genre option. Written into the database",
         "history": "History",
         "@history": "Reading list template: a Genre option (the subject). Written into the database",
-        "forClass": "For class",
-        "@forClass": "Reading list template: a Genre option, reading for a school class. Written into the database"
+        "forClass": "For work",
+        "@forClass": "Reading list template: a Genre option, reading for work. Written into the database"
       },
       "views": {
         "shelf": "Shelf",
@@ -852,8 +852,8 @@
     },
     "contacts": {
       "name": "People",
-      "@name": "a database template's name: classmates, teachers and other contacts. Also the title of a database made from it",
-      "description": "Classmates, teachers and contacts in one place",
+      "@name": "a database template's name: colleagues, clients and other contacts. Also the title of a database made from it",
+      "description": "Colleagues, clients and contacts in one place",
       "props": {
         "email": "Email",
         "@email": "People template: name of the property for the person's email address. Written into the database",

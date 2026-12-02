@@ -68,7 +68,7 @@
     "duplicate": "Duplicate property",
     "delete": "Delete property",
     "legacyNote": "“{name}” is a retired course property and shows no values. Change its type or delete it.",
-    "@legacyNote": "note at the top of a retired property's menu (a school course property from before); {name} is the property's name"
+    "@legacyNote": "note at the top of a retired property's menu (a course property from an older version); {name} is the property's name"
   },
   "choices": {
     "heading": "Choices",

@@ -15,7 +15,7 @@ import { api } from '../api';
 import { cards } from '../cards.svelte';
 import { databases } from '../databases.svelte';
 import { library } from '../library.svelte';
-import { planner } from '../planner.svelte';
+import { events } from '../events.svelte';
 import { store } from '../store.svelte';
 import { tags } from '../tags.svelte';
 import { todos } from '../todos.svelte';
@@ -81,8 +81,8 @@ async function refreshStores(entities: string[]) {
   const jobs: Promise<unknown>[] = [];
   if (has('page')) jobs.push(store.refresh(), databases.load(), cards.load(), todos.loaded ? todos.load() : Promise.resolve());
   else if (has('property', 'view', 'automation')) jobs.push(databases.load());
-  if (has('course', 'assignment', 'event', 'occurrence', 'attachment')) jobs.push(planner.load());
-  if (has('file', 'attachment')) jobs.push(library.load());
+  if (has('event', 'occurrence')) jobs.push(events.load());
+  if (has('file')) jobs.push(library.load());
   if (has('tag')) jobs.push(tags.load(), store.refresh());
   if (has('review') && !has('page')) jobs.push(cards.load());
   const results = await Promise.allSettled(jobs);
@@ -224,7 +224,7 @@ class Engine {
     on('visibilitychange', () => document.visibilityState === 'visible' && soon(), document);
     const every = setInterval(() => this.request(0), EVERY);
     this.#cleanups.push(() => clearInterval(every));
-    // Whatever was changed, however: a title, an assignment, a course.
+    // Whatever was changed, however: a title, a row, an event.
     const look = setInterval(() => {
       if (document.visibilityState === 'visible' && !this.#cycleP)
         void api.syncHasChanges().then((yes) => yes && this.changed(), () => {});

@@ -5,7 +5,7 @@
   import { clock } from '../clock.svelte';
   import { formatHour, formatTime, fromMinutes, minutes, parseDate, type Occurrence } from '../dates';
   import { eventMenuItems } from '../item-actions';
-  import { planner } from '../planner.svelte';
+  import { events } from '../events.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
   import { t } from '../i18n';
@@ -130,11 +130,11 @@
         {#each d.allDay as occ (occ.key)}
           <button
             class="chip-ev pill"
-            style:--c={planner.eventColor(occ.event)}
+            style:--c={events.eventColor(occ.event)}
             draggable="true"
             ondragstart={(e) => start(e, 'event', occ.event.id, day, occ.start)}
             ondragend={() => (calendar.drag = null)}
-            onclick={() => planner.openEvent(occ.event.id, occ.start)}
+            onclick={() => events.openEvent(occ.event.id, occ.start)}
             oncontextmenu={(e) => menu(e, eventMenuItems(occ.event.id, occ.start))}>{occ.event.title || t('planner.untitledEvent')}</button
           >
         {/each}
@@ -191,7 +191,7 @@
             <button
               class="block"
               class:short={b.height < 36}
-              style:--c={planner.eventColor(ev)}
+              style:--c={events.eventColor(ev)}
               style:top="{b.top}px"
               style:height="{b.height}px"
               style:left="calc({(b.col / b.cols) * 100}% + 2px)"
@@ -199,7 +199,7 @@
               draggable="true"
               ondragstart={(e) => start(e, 'event', ev.id, day, b.occ.start)}
               ondragend={() => (calendar.drag = null)}
-              onclick={() => planner.openEvent(ev.id, b.occ.start)}
+              onclick={() => events.openEvent(ev.id, b.occ.start)}
               oncontextmenu={(e) => menu(e, eventMenuItems(ev.id, b.occ.start))}
             >
               <span class="b-title">{ev.title || t('planner.untitledEvent')}</span>

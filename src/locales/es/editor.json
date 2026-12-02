@@ -100,15 +100,15 @@
       "description": "Adjunta un archivo de tu biblioteca",
       "keywords": "adjunto subir pdf documento biblioteca archivo"
     },
-    "assignment": {
+    "task": {
       "title": "Tarea",
       "description": "Añade una y enlázala aquí",
-      "keywords": "deberes tarea entrega fecha límite pendiente curso"
+      "keywords": "tarea pendiente plazo entrega proyecto área"
     },
     "event": {
       "title": "Evento",
       "description": "Añádelo a tu calendario y enlázalo aquí",
-      "keywords": "reunión clase examen horario calendario evento cita"
+      "keywords": "reunión llamada horario calendario evento cita plazo"
     },
     "page": {
       "title": "Página",
@@ -223,14 +223,14 @@
   },
   "starters": {
     "lecture": {
-      "label": "Apuntes de clase",
+      "label": "Notas",
       "hint": "Ideas clave, preguntas y un resumen",
-      "title": "Apuntes de clase · {date}",
+      "title": "Notas · {date}",
       "keyIdeas": "Ideas clave",
       "questions": "Preguntas para hacer",
       "summary": "Resumen",
       "followUp": "Pendientes",
-      "review": "Repasa estos apuntes antes de la próxima clase"
+      "review": "Repasa estas notas antes de la próxima reunión"
     },
     "study": {
       "label": "Guía de estudio",

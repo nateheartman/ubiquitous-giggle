@@ -2,19 +2,19 @@ import { Extension, type Editor, type Range } from '@tiptap/core';
 import { PluginKey } from '@tiptap/pm/state';
 import Suggestion from '@tiptap/suggestion';
 import { clock } from '../clock.svelte';
-import { formatDate, formatDue } from '../dates';
+import { formatDate } from '../dates';
 import { t, type MessageKey } from '../i18n';
 import { KINDS, fileKind, library } from '../library.svelte';
-import { planner } from '../planner.svelte';
+import { events } from '../events.svelte';
 import { store } from '../store.svelte';
 import { builtins } from '../builtins.svelte';
+import { addTask } from '../capture';
 import type { MentionKind } from './page-link';
 import { rankGroups, suggestionRenderer, type MenuEntry } from './suggestion.svelte';
 
 /** The "@" menu's sections and what each is called. */
 const GROUP_LABELS = {
   pages: 'blocks.mention.groups.pages',
-  assignments: 'blocks.mention.groups.assignments',
   events: 'blocks.mention.groups.events',
   files: 'blocks.mention.groups.files',
   create: 'blocks.mention.groups.create',
@@ -28,8 +28,9 @@ function insertMention(editor: Editor, range: Range | null, id: string, kind: Me
 }
 
 /**
- * "@" links to anything in the workspace: pages, assignments, events and
- * files. With no query it offers recent pages and what's due next.
+ * "@" links to anything in the workspace: pages (tasks and notes among
+ * them), events and files. With no query it offers recent pages and what's
+ * coming up.
  */
 export const MentionSuggest = Extension.create({
   name: 'mentionSuggest',
@@ -59,21 +60,7 @@ export const MentionSuggest = Extension.create({
                 run: (editor, range) => insertMention(editor, range, p.id, 'page'),
               };
             });
-          const assignments: MenuEntry[] = planner.live
-            .filter((a) => (q ? true : a.status !== 'done'))
-            .map((a) => ({
-              id: `a:${a.id}`,
-              title: a.title || t('common.untitled'),
-              description: [a.courseId ? planner.courseById.get(a.courseId)?.name : null, formatDue(a.dueDate, a.dueTime, clock.today)]
-                .filter(Boolean)
-                .join(' · '),
-              icon: 'assignment',
-              keywords: a.courseId ? planner.courseById.get(a.courseId)?.name : undefined,
-              group: 'assignments',
-              groupLabel: t(GROUP_LABELS.assignments),
-              run: (editor, range) => insertMention(editor, range, a.id, 'assignment'),
-            }));
-          const events: MenuEntry[] = planner.liveEvents
+          const upcoming: MenuEntry[] = events.live
             .filter((e) => (q ? true : e.endDate >= clock.today))
             .sort((a, b) => a.startDate.localeCompare(b.startDate))
             .map((e) => ({
@@ -96,8 +83,8 @@ export const MentionSuggest = Extension.create({
           }));
 
           const results: MenuEntry[] = q
-            ? rankGroups([[pages, 5], [assignments, 4], [events, 3], [files, 3]], q)
-            : [...pages.slice(0, 5), ...assignments.slice(0, 3), ...events.slice(0, 2), ...files.slice(0, 2)];
+            ? rankGroups([[pages, 5], [upcoming, 3], [files, 3]], q)
+            : [...pages.slice(0, 5), ...upcoming.slice(0, 2), ...files.slice(0, 2)];
           if (q) {
             results.push(
               {
@@ -115,16 +102,16 @@ export const MentionSuggest = Extension.create({
                 },
               },
               {
-                id: '__assignment__',
-                title: t('blocks.mention.newAssignment', { query: q }),
-                description: t('blocks.mention.newAssignmentHint'),
-                icon: 'assignment',
+                id: '__task__',
+                title: t('blocks.mention.newTask', { query: q }),
+                description: t('blocks.mention.newTaskHint'),
+                icon: 'check-square',
                 group: 'create',
                 groupLabel: t(GROUP_LABELS.create),
                 run: (editor, range) => {
                   editor.chain().focus().deleteRange(range).run();
-                  void planner.addAssignment({ title: q }).then((a) => {
-                    if (a && !editor.isDestroyed) insertMention(editor, null, a.id, 'assignment');
+                  void addTask(q).then((id) => {
+                    if (id && !editor.isDestroyed) insertMention(editor, null, id, 'page');
                   });
                 },
               },

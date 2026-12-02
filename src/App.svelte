@@ -15,7 +15,7 @@
   import { prefs } from './lib/prefs.svelte';
   import { store } from './lib/store.svelte';
   import { ROLE_IDS } from './lib/builtin-rules';
-  import { planner } from './lib/planner.svelte';
+  import { events } from './lib/events.svelte';
   import { library } from './lib/library.svelte';
   import { tags } from './lib/tags.svelte';
   import './lib/reminders.svelte';
@@ -57,15 +57,12 @@
   import TagPicker from './lib/components/TagPicker.svelte';
   import HomeView from './lib/views/HomeView.svelte';
   import TagView from './lib/views/TagView.svelte';
-  import CourseView from './lib/views/CourseView.svelte';
   import ProjectView from './lib/views/ProjectView.svelte';
   import AreaView from './lib/views/AreaView.svelte';
   import ArchivesView from './lib/views/ArchivesView.svelte';
   import CaptureSheet from './lib/sheets/CaptureSheet.svelte';
-  import AssignmentsView from './lib/views/AssignmentsView.svelte';
   import CalendarView from './lib/views/CalendarView.svelte';
   import FilesView from './lib/views/FilesView.svelte';
-  import AssignmentSheet from './lib/sheets/AssignmentSheet.svelte';
   import EventSheet from './lib/sheets/EventSheet.svelte';
   import FilePreview from './lib/sheets/FilePreview.svelte';
   import ImportSheet from './lib/sheets/ImportSheet.svelte';
@@ -137,8 +134,8 @@
     nextTab: () => tabs.step(1),
     prevTab: () => tabs.step(-1),
     goHome,
-    // ⌘2 opens Tasks, which took Assignments' place.
-    goAssignments: () => store.open(ROLE_IDS.tasks),
+    // ⌘2 opens Tasks.
+    goTasks: () => store.open(ROLE_IDS.tasks),
     goCalendar: () => store.go('calendar'),
     goFiles: () => store.go('files'),
     goCards: () => store.go('cards'),
@@ -155,7 +152,6 @@
   // Each view starts at the top.
   $effect(() => {
     void store.view;
-    void store.courseId;
     void store.projectId;
     void store.areaId;
     void store.tag;
@@ -199,7 +195,7 @@
   }
 
   /** Saves everything that's waiting to be written. */
-  const flushAll = () => Promise.all([store.flush(), planner.flush(), databases.flush()]);
+  const flushAll = () => Promise.all([store.flush(), events.flush(), databases.flush()]);
 
   // A new language (Settings) restarts the window once everything is saved:
   // the whole interface is then drawn in it from the start (lib/i18n).
@@ -253,8 +249,8 @@
     let unlistenMenu: (() => void) | undefined;
     void (async () => {
       try {
-        // Pages decide where to start, so the planner and files load alongside.
-        await Promise.all([planner.load(), library.load(), tags.load(), databases.load(), store.load()]);
+        // Pages decide where to start, so events and files load alongside.
+        await Promise.all([events.load(), library.load(), tags.load(), databases.load(), store.load()]);
         tabs.init();
         // Thought Desk's online features start here; ThoughtNotes never signs in (features.ts).
         if (CLOUD_FEATURES) {
@@ -403,23 +399,17 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="scroller" class:active={showSplit && activePane === 'main'} class:fill={store.view === 'galaxy' && prefs.galaxyOn} class:targeted={split.preview === 'main'} onfocusin={() => (activePane = 'main')} onpointerdown={() => (activePane = 'main')} data-nav={store.navDirection} bind:this={scroller} use:paneSize onscroll={() => (scrolled = (scroller?.scrollTop ?? 0) > 2)}>
       {#if store.view === 'home'}
-        {#if planner.loaded && library.loaded}<HomeView />{/if}
+        {#if events.loaded && library.loaded}<HomeView />{/if}
       {:else if store.view === 'tag' && store.tag}
         {#key store.tag}<TagView name={store.tag} />{/key}
-      {:else if store.view === 'course' && store.courseId}
-        {#if planner.loaded && library.loaded}
-          {#key store.courseId}<CourseView id={store.courseId} />{/key}
-        {/if}
       {:else if store.view === 'area' && store.areaId}
         {#key store.areaId}<AreaView id={store.areaId} />{/key}
       {:else if store.view === 'project' && store.projectId}
-        {#if planner.loaded && library.loaded}
+        {#if events.loaded && library.loaded}
           {#key store.projectId}<ProjectView id={store.projectId} />{/key}
         {/if}
-      {:else if store.view === 'assignments'}
-        {#if planner.loaded}<AssignmentsView />{/if}
       {:else if store.view === 'calendar'}
-        {#if planner.loaded}<CalendarView />{/if}
+        {#if events.loaded}<CalendarView />{/if}
       {:else if store.view === 'files'}
         {#if library.loaded}<FilesView />{/if}
       {:else if store.view === 'archives'}
@@ -429,7 +419,7 @@
       {:else if store.view === 'friends'}
         <FriendsView />
       {:else if store.view === 'galaxy'}
-        {#if !prefs.galaxyOn}<GalaxyIntro />{:else if planner.loaded}<GalaxyView />{/if}
+        {#if !prefs.galaxyOn}<GalaxyIntro />{:else if events.loaded}<GalaxyView />{/if}
       {:else if store.view === 'page' && store.current?.kind === 'database'}
         {#if databases.loaded}
           {#key store.currentId}<DatabaseView id={store.current.id} />{/key}
@@ -489,9 +479,6 @@
 {/if}
 {#if ui.iconPicker}
   {#key ui.iconPicker}<IconPicker picker={ui.iconPicker} />{/key}
-{/if}
-{#if ui.assignmentSheet}
-  {#key ui.assignmentSheet}<AssignmentSheet sheet={ui.assignmentSheet} />{/key}
 {/if}
 {#if ui.eventSheet}
   {#key ui.eventSheet}<EventSheet sheet={ui.eventSheet} />{/key}

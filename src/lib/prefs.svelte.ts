@@ -27,9 +27,8 @@ export type TextSize = 'small' | 'default' | 'large' | 'xlarge';
 export type WeekStart = 0 | 1;
 export type CalendarMode = 'month' | 'week';
 export type FilesLayout = 'grid' | 'list';
-export type AssignmentScope = 'upcoming' | 'all' | 'done';
 /** When to be reminded of a due date: the evening before or that morning. */
-export type RemindAssignments = 'off' | 'evening' | 'morning';
+export type RemindTasks = 'off' | 'evening' | 'morning';
 /** Minutes before a timed event (0 = off). */
 export type RemindEvents = 0 | 5 | 10 | 15 | 30;
 
@@ -56,12 +55,11 @@ interface Stored {
   /** Sidebar items turned off (see SIDEBAR_ITEMS): true = hidden. */
   sidebarHidden: Record<string, boolean>;
   lastPageId: string | null;
-  /** Last place the user was ("page", "assignments", "calendar", "files"). */
+  /** Last place the user was ("page", "home", "calendar", "files"). */
   lastView: string;
   weekStart: WeekStart;
   calendarMode: CalendarMode;
   filesLayout: FilesLayout;
-  assignmentScope: AssignmentScope;
   /** Study cards in a random order. */
   studyShuffle: boolean;
   /** Study answer first: show the back, recall the front. */
@@ -86,7 +84,7 @@ interface Stored {
   splitOpen: boolean;
   splitPageId: string | null;
   splitRatio: number;
-  remindAssignments: RemindAssignments;
+  remindTasks: RemindTasks;
   remindEvents: RemindEvents;
   /** The user's own shortcuts; null turns one off. Missing: the default. */
   shortcuts: Partial<Record<ShortcutId, string | null>>;
@@ -137,7 +135,6 @@ const defaults: Stored = {
   weekStart: localeWeekStart(),
   calendarMode: 'month',
   filesLayout: 'grid',
-  assignmentScope: 'upcoming',
   studyShuffle: false,
   studyReverse: false,
   globalCapture: true,
@@ -151,7 +148,7 @@ const defaults: Stored = {
   splitOpen: false,
   splitPageId: null,
   splitRatio: 0.5,
-  remindAssignments: 'evening',
+  remindTasks: 'evening',
   remindEvents: 10,
   shortcuts: {},
   customTheme: { hue: 250, tint: 0.5 },
@@ -180,7 +177,7 @@ function read(): Stored {
       if (!stored.coworkPages || typeof stored.coworkPages !== 'object') stored.coworkPages = {};
       if (!stored.sidebarHidden || typeof stored.sidebarHidden !== 'object') stored.sidebarHidden = {};
       if (!stored.sections || typeof stored.sections !== 'object') stored.sections = {};
-      // Pages and Databases became Resources' groups, and Assignments the Tasks item.
+      // Pages and Databases became Resources' groups, and the old school list the Tasks item.
       for (const [from, to] of [['pages', 'resources.pages'], ['databases', 'resources.databases']]) {
         if (from in stored.sections) {
           stored.sections[to] ??= stored.sections[from];
@@ -190,6 +187,15 @@ function read(): Stored {
       if ('assignments' in stored.sidebarHidden) {
         stored.sidebarHidden.tasks ??= stored.sidebarHidden.assignments;
         delete stored.sidebarHidden.assignments;
+      }
+      // School mode's names: its reminders and its list's shortcut became the Tasks ones.
+      if ('remindAssignments' in parsed && !('remindTasks' in parsed)) stored.remindTasks = parsed.remindAssignments;
+      delete (stored as { remindAssignments?: unknown }).remindAssignments;
+      delete (stored as { assignmentScope?: unknown }).assignmentScope;
+      if (stored.shortcuts && typeof stored.shortcuts === 'object' && 'goAssignments' in stored.shortcuts) {
+        const old = stored.shortcuts as Record<string, unknown>;
+        old.goTasks ??= old.goAssignments;
+        delete old.goAssignments;
       }
       // "Small text" was a switch before there were sizes.
       if (!('textSize' in parsed)) stored.textSize = parsed.smallText ? 'small' : 'default';
@@ -230,7 +236,6 @@ class Prefs {
   weekStart = $state<WeekStart>(this.#initial.weekStart);
   calendarMode = $state<CalendarMode>(this.#initial.calendarMode);
   filesLayout = $state<FilesLayout>(this.#initial.filesLayout);
-  assignmentScope = $state<AssignmentScope>(this.#initial.assignmentScope);
   studyShuffle = $state(this.#initial.studyShuffle);
   studyReverse = $state(this.#initial.studyReverse);
   globalCapture = $state(this.#initial.globalCapture);
@@ -244,7 +249,7 @@ class Prefs {
   splitOpen = $state(this.#initial.splitOpen);
   splitPageId = $state<string | null>(this.#initial.splitPageId);
   splitRatio = $state(this.#initial.splitRatio);
-  remindAssignments = $state<RemindAssignments>(this.#initial.remindAssignments);
+  remindTasks = $state<RemindTasks>(this.#initial.remindTasks);
   remindEvents = $state<RemindEvents>(this.#initial.remindEvents);
   shortcuts = $state<Partial<Record<ShortcutId, string | null>>>(this.#initial.shortcuts);
   customTheme = $state<CustomTheme>(this.#initial.customTheme);
@@ -277,7 +282,6 @@ class Prefs {
       weekStart: this.weekStart,
       calendarMode: this.calendarMode,
       filesLayout: this.filesLayout,
-      assignmentScope: this.assignmentScope,
       studyShuffle: this.studyShuffle,
       studyReverse: this.studyReverse,
       globalCapture: this.globalCapture,
@@ -291,7 +295,7 @@ class Prefs {
       splitOpen: this.splitOpen,
       splitPageId: this.splitPageId,
       splitRatio: this.splitRatio,
-      remindAssignments: this.remindAssignments,
+      remindTasks: this.remindTasks,
       remindEvents: this.remindEvents,
       shortcuts: $state.snapshot(this.shortcuts),
       customTheme: $state.snapshot(this.customTheme),

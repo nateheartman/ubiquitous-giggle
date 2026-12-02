@@ -1,7 +1,6 @@
 <script lang="ts">
   import PageIcon from '../components/PageIcon.svelte';
   import Icon from '../components/Icon.svelte';
-  import AssignmentRow from '../ui/AssignmentRow.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import EventRow from '../ui/EventRow.svelte';
   import FileTile from '../ui/FileTile.svelte';
@@ -18,7 +17,7 @@
   let { name }: { name: string } = $props();
 
   const items = $derived(tags.itemsWith(name));
-  const total = $derived(items.pages.length + items.assignments.length + items.events.length + items.files.length);
+  const total = $derived(items.pages.length + items.events.length + items.files.length);
 
   // One budget across the sections, so a tag on thousands of items renders as you scroll.
   const lazy = new Progressive();
@@ -33,7 +32,7 @@
       left -= out.length;
       return out;
     };
-    return { pages: take(items.pages), assignments: take(items.assignments), events: take(items.events), files: take(items.files) };
+    return { pages: take(items.pages), events: take(items.events), files: take(items.files) };
   });
 
   function menu(e: MouseEvent) {
@@ -80,15 +79,6 @@
           <span class="title">{p.title || t('common.untitled')}</span>
           <span class="meta">{relativeTime(p.updatedAt)}</span>
         </button>
-      {/each}
-    </div>
-  {/if}
-
-  {#if shown.assignments.length}
-    <h2 class="group-title"><span>{t('sheets.section.assignments')}</span><span class="count">{fmt.number(items.assignments.length)}</span></h2>
-    <div class="group">
-      {#each shown.assignments as a (a.id)}
-        <AssignmentRow {a} />
       {/each}
     </div>
   {/if}

@@ -3,8 +3,6 @@
     "groups": {
       "pages": "Páginas",
       "@pages": "encabezado en el menú @ (enlaces a cualquier cosa en el área de trabajo) sobre las páginas encontradas",
-      "assignments": "Tareas",
-      "@assignments": "encabezado en el menú @ sobre las tareas (homework) encontradas",
       "events": "Eventos",
       "@events": "encabezado en el menú @ sobre los eventos del calendario encontrados",
       "files": "Archivos",
@@ -18,10 +16,10 @@
     "@newPage": "en el menú @ la entrada que crea una página nueva y crea un enlace a ella; {query} es lo que se escribió después de @, que se convierte en el título de la página",
     "newPageHint": "Crearla dentro de esta página",
     "@newPageHint": "debajo de “Nueva página …” en el menú @: la página nueva va dentro de la página que se está escribiendo",
-    "newAssignment": "Nueva tarea “{query}”",
-    "@newAssignment": "en el menú @ la entrada que crea una tarea nueva y crea un enlace a ella; {query} es lo que se escribió después de @, que se convierte en el título de la tarea",
-    "newAssignmentHint": "Crearla dentro de esta página",
-    "@newAssignmentHint": "debajo de “Nueva tarea …” en el menú @: la tarea nueva va dentro de la página que se está escribiendo",
+    "newTask": "Nueva tarea “{query}”",
+    "@newTask": "en el menú @ la entrada que crea una tarea nueva y crea un enlace a ella; {query} es lo que se escribió después de @, que se convierte en el título de la tarea",
+    "newTaskHint": "Añadirla a Tareas",
+    "@newTaskHint": "debajo de “Nueva tarea …” en el menú @: la tarea nueva va dentro de la página que se está escribiendo",
     "nothingFound": "Nada encontrado",
     "@nothingFound": "se muestra en el menú @ cuando nada coincide con lo que se escribió"
   },
@@ -39,17 +37,11 @@
     "deleted": {
       "page": "Página eliminada",
       "@page": "se muestra en lugar de un enlace a una página que está en la Papelera",
-      "assignment": "Tarea eliminada",
-      "@assignment": "se muestra en lugar de un enlace a una tarea que está en la Papelera",
       "event": "Evento eliminado",
       "@event": "se muestra en lugar de un enlace a un evento de calendario que está en la Papelera",
       "file": "Archivo eliminado",
       "@file": "se muestra en lugar de un enlace a un archivo que está en la Papelera"
-    },
-    "markDone": "Marcar como hecha",
-    "@markDone": "etiqueta del círculo con una marca de verificación en una tarea enlazada en una página, cuando la tarea no está hecha",
-    "markNotDone": "Marcar como no hecha",
-    "@markNotDone": "etiqueta del círculo con una marca de verificación en una tarea enlazada en una página, cuando la tarea está hecha"
+    }
   },
   "file": {
     "fallbackName": "Archivo",

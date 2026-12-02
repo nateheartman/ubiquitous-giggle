@@ -25,7 +25,7 @@
     startOfWeek,
     toISODate,
   } from '../dates';
-  import { planner } from '../planner.svelte';
+  import { events } from '../events.svelte';
   import { prefs, type CalendarMode } from '../prefs.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
@@ -115,7 +115,7 @@
 
   function newEvent(date = calendar.selected, time = '09:00') {
     const end = Math.min(minutes(time) + 60, 23 * 60 + 59);
-    planner.newEvent({ startDate: date, endDate: date, startTime: time, endTime: fromMinutes(end) });
+    events.newEvent({ startDate: date, endDate: date, startTime: time, endTime: fromMinutes(end) });
   }
 
   /** Adds a task due on `date` (it lands in Tasks › Unsorted) and opens it. */
@@ -193,7 +193,7 @@
     </div>
   </header>
 
-  {#if !planner.events.some((e) => !e.deletedAt)}
+  {#if !events.all.some((e) => !e.deletedAt)}
     <div class="first-run">
       <Icon name="calendar" size={18} />
       <div class="grow">

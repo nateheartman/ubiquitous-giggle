@@ -2,13 +2,13 @@
   import { CLOUD_FEATURES } from '../features';
   import { split } from '../split.svelte';
   import PageIcon from './PageIcon.svelte';
-  import { colorVar } from '../colors';
   import { importCalendar } from '../ics-import.svelte';
   import { exportWorkspace } from '../export-workspace';
   import { tabs } from '../tabs.svelte';
   import { cards } from '../cards.svelte';
   import { databases } from '../databases.svelte';
-  import { builtins } from '../builtins.svelte';
+  import { builtins, ROLE_IDS } from '../builtins.svelte';
+  import { addTask } from '../capture';
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
   import Modal from './Modal.svelte';
@@ -19,7 +19,7 @@
   import { dueState, formatDate, formatDue } from '../dates';
   import { rank } from '../editor/suggestion.svelte';
   import { KINDS, fileKind, library } from '../library.svelte';
-  import { planner } from '../planner.svelte';
+  import { events } from '../events.svelte';
   import { keyName } from '../shortcuts.svelte';
   import { store } from '../store.svelte';
   import { tags } from '../tags.svelte';
@@ -31,14 +31,12 @@
 
   type Label = TextKey;
 
-  type GroupId = 'recent' | 'upNext' | 'pages' | 'assignments' | 'tags' | 'courses' | 'rows' | 'events' | 'files' | 'goTo' | 'create';
+  type GroupId = 'recent' | 'upNext' | 'pages' | 'tags' | 'rows' | 'events' | 'files' | 'goTo' | 'create';
   const GROUP_LABELS: Record<GroupId, Label> = {
     recent: 'onboarding.search.groups.recent',
     upNext: 'onboarding.search.groups.upNext',
     pages: 'onboarding.search.groups.pages',
-    assignments: 'onboarding.search.groups.assignments',
     tags: 'common.tags',
-    courses: 'onboarding.search.groups.courses',
     rows: 'onboarding.search.groups.rows',
     events: 'onboarding.search.groups.events',
     files: 'onboarding.search.groups.files',
@@ -54,7 +52,7 @@
     icon?: string;
     emoji?: string;
     file?: FileMeta;
-    /** CSS colour for the icon (course and event colours). */
+    /** CSS colour for the icon (event and tag colours). */
     color?: string;
     path?: string;
     snippet?: string;
@@ -150,7 +148,7 @@
   const GOTO = [
     command('home', 'common.views.home', 'onboarding.search.commands.homeWords', 'home', () => store.go('home')),
     command('capture', 'onboarding.search.commands.quickCapture', 'onboarding.search.commands.quickCaptureWords', 'bolt', () => (ui.capture = { text: '' })),
-    command('assignments', 'common.views.assignments', 'onboarding.search.commands.assignmentsWords', 'assignment', () => store.go('assignments')),
+    command('tasks', 'shell.sidebar.tasks', 'onboarding.search.commands.tasksWords', 'check-square', () => store.open(ROLE_IDS.tasks)),
     command('calendar', 'common.views.calendar', 'onboarding.search.commands.calendarWords', 'calendar', () => store.go('calendar')),
     command('cards', 'common.views.flashcards', 'onboarding.search.commands.flashcardsWords', 'cards', () => store.go('cards')),
     command('study', 'onboarding.search.commands.study', 'onboarding.search.commands.studyWords', 'cards', () => void cards.study(null, t('onboarding.search.allDecks'))),
@@ -198,28 +196,25 @@
         side: () => split.show(hit.id),
       }),
     );
-    const assignmentRow = (a: (typeof planner.live)[number]): Row => {
-      const course = a.courseId ? planner.courseById.get(a.courseId) : undefined;
-      return {
-        key: `a:${a.id}`,
-        group: q ? 'assignments' : 'upNext',
-        title: a.title || t('common.untitled'),
-        icon: a.status === 'done' ? 'check' : 'assignment',
-        color: planner.courseColor(a.courseId),
-        path: course?.name,
-        meta: formatDue(a.dueDate, a.dueTime, clock.today),
-        metaClass: dueState(a, clock.today, clock.time),
-        run: () => planner.openAssignment(a.id),
-      };
-    };
-
     if (!q) {
       out.push(...pages.slice(0, 8));
+      // The next open tasks that are due.
       out.push(
-        ...planner.live
-          .filter((a) => a.status !== 'done' && a.dueDate)
+        ...builtins
+          .dueTasks()
           .slice(0, 3)
-          .map(assignmentRow),
+          .map(
+            (d): Row => ({
+              key: `d:${d.id}`,
+              group: 'upNext',
+              title: d.title || t('common.untitled'),
+              icon: 'check-square',
+              meta: formatDue(d.date, d.time, clock.today),
+              metaClass: dueState({ dueDate: d.date, dueTime: d.time, status: 'todo' }, clock.today, clock.time),
+              run: () => store.open(d.id),
+              side: () => split.show(d.id),
+            }),
+          ),
       );
       return out;
     }
@@ -241,21 +236,6 @@
         }),
       );
     if (q.startsWith('#')) out.push(...tagRows);
-    const courseWords = searchText('onboarding.search.courseWords');
-    const courses = planner.activeCourses.map((c) => ({ c, title: c.name, keywords: `${c.teacher} ${c.room} ${courseWords}` }));
-    out.push(
-      ...rank(courses, q, 3).map(
-        ({ c }): Row => ({
-          key: `c:${c.id}`,
-          group: 'courses',
-          title: c.name || t('common.untitled'),
-          icon: 'book',
-          color: colorVar(c.color),
-          path: c.teacher || undefined,
-          run: () => store.openCourse(c.id),
-        }),
-      ),
-    );
     out.push(...pages);
     // Rows found by their values ("Tolkien" finds the book by its author).
     out.push(
@@ -276,26 +256,20 @@
         ),
     );
     const tagWords = (list: string[]) => list.map((tag) => `#${tag} ${tag}`).join(' ');
-    const assignments = planner.live.map((a) => ({
-      a,
-      title: a.title,
-      keywords: `${a.notes} ${a.courseId ? (planner.courseById.get(a.courseId)?.name ?? '') : ''} ${tagWords(a.tags)}`,
-    }));
-    out.push(...rank(assignments, q, 6).map(({ a }) => assignmentRow(a)));
-    const events = planner.liveEvents.map((e) => ({ e, title: e.title, keywords: `${e.location} ${e.notes} ${tagWords(e.tags)}` }));
+    const found = events.live.map((e) => ({ e, title: e.title, keywords: `${e.location} ${e.notes} ${tagWords(e.tags)}` }));
     out.push(
-      ...rank(events, q, 5).map(
+      ...rank(found, q, 5).map(
         ({ e }): Row => ({
           key: `e:${e.id}`,
           group: 'events',
           title: e.title || t('common.untitled'),
           icon: 'calendar',
-          color: planner.eventColor(e),
+          color: events.eventColor(e),
           path: e.location || undefined,
           meta: e.repeat !== 'none' ? t('onboarding.search.repeats', { when: eventWhen(e) }) : eventWhen(e),
           run: () => {
             calendar.show(e.startDate);
-            planner.openEvent(e.id);
+            events.openEvent(e.id);
           },
         }),
       ),
@@ -334,12 +308,12 @@
         run: () => void databases.create({ title: q }),
       },
       {
-        key: 'new-assignment',
+        key: 'new-task',
         group: 'create',
-        title: t('onboarding.search.newAssignment', { query: q }),
-        icon: 'assignment',
-        meta: t('onboarding.search.kinds.assignment'),
-        run: () => planner.newAssignment({ title: q }),
+        title: t('onboarding.search.newTask', { query: q }),
+        icon: 'check-square',
+        meta: t('onboarding.search.kinds.task'),
+        run: () => void addTask(q).then((id) => id && store.open(id)),
       },
       {
         key: 'new-event',
@@ -347,7 +321,7 @@
         title: t('onboarding.search.newEvent', { query: q }),
         icon: 'calendar',
         meta: t('onboarding.search.kinds.event'),
-        run: () => planner.newEvent({ title: q, startDate: clock.today, endDate: clock.today, startTime: '09:00', endTime: '10:00' }),
+        run: () => events.newEvent({ title: q, startDate: clock.today, endDate: clock.today, startTime: '09:00', endTime: '10:00' }),
       },
     );
     return out;

@@ -15,7 +15,7 @@ export type ShortcutId =
   | 'newPage'
   | 'capture'
   | 'goHome'
-  | 'goAssignments'
+  | 'goTasks'
   | 'goCalendar'
   | 'goFiles'
   | 'goCards'
@@ -81,7 +81,7 @@ const ALL_SHORTCUTS: ShortcutDef[] = [
   { id: 'nextTab', label: t('settings.commands.nextTab'), group: 'tabs', defaults: ['Mod+Tab', 'Mod+PageDown'] },
   { id: 'prevTab', label: t('settings.commands.prevTab'), group: 'tabs', defaults: ['Mod+Shift+Tab', 'Mod+PageUp'] },
   { id: 'goHome', label: t('common.views.home'), group: 'goTo', defaults: ['Mod+Digit1'] },
-  { id: 'goAssignments', label: t('shell.sidebar.tasks'), group: 'goTo', defaults: ['Mod+Digit2'] },
+  { id: 'goTasks', label: t('shell.sidebar.tasks'), group: 'goTo', defaults: ['Mod+Digit2'] },
   { id: 'goCalendar', label: t('common.views.calendar'), group: 'goTo', defaults: ['Mod+Digit3'] },
   { id: 'goFiles', label: t('common.views.files'), group: 'goTo', defaults: ['Mod+Digit4'] },
   { id: 'goCards', label: t('common.views.flashcards'), group: 'goTo', defaults: ['Mod+Digit5'] },

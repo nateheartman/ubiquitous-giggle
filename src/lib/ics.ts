@@ -1,6 +1,6 @@
 /**
- * Reads iCalendar (.ics) files: the class schedules and due dates schools
- * publish from Canvas, Google Calendar, Outlook and the like. Turns each
+ * Reads iCalendar (.ics) files: the calendars and due dates exported from
+ * Google Calendar, Outlook, Canvas and the like. Turns each
  * entry into an event or a task (something due) in Thought Desk's own shape, with
  * times converted to the local time zone.
  *
@@ -18,8 +18,6 @@ export interface IcsItem {
   uid: string;
   kind: 'event' | 'task';
   title: string;
-  /** Course name from a Canvas-style "Title [Course]" summary. */
-  course: string | null;
   startDate: string;
   startTime: string | null;
   endDate: string;
@@ -129,7 +127,7 @@ function zonedToUtc(y: number, mo: number, d: number, h: number, mi: number, s: 
   return ts;
 }
 
-/** Outlook writes Windows zone names; these are the ones schools mostly use. */
+/** Outlook writes Windows zone names; these are the ones most used. */
 const WINDOWS_ZONES: Record<string, string> = {
   'Eastern Standard Time': 'America/New_York',
   'Central Standard Time': 'America/Chicago',
@@ -195,14 +193,8 @@ function plusMinutes(stamp: Stamp, mins: number): Stamp {
 
 // ------------------------------------------------------------- recognising
 
-const ASSIGNMENT_WORDS =
+const TASK_WORDS =
   /\b(due|homework|hw|assignment|quiz|essay|problem set|pset|lab report|worksheet|submission|deadline|reading response)\b/i;
-
-/** "Lab Report [BIO 101]" → title and course. */
-function splitCourse(summary: string): { title: string; course: string | null } {
-  const m = /^(.*\S)\s*\[([^\]]+)\]\s*$/.exec(summary);
-  return m ? { title: m[1], course: m[2].trim() } : { title: summary, course: null };
-}
 
 // ------------------------------------------------------------------ parsing
 
@@ -304,13 +296,12 @@ export function parseIcs(text: string): IcsItem[] {
     if (endDate < start.date) endDate = start.date;
     if (start.time && endDate === start.date && endTime! < start.time) endTime = start.time;
 
-    const summary = unescape(first(e, 'SUMMARY')?.value ?? '');
-    const { title, course } = splitCourse(summary);
+    const title = unescape(first(e, 'SUMMARY')?.value ?? '');
     const notes = unescape(first(e, 'DESCRIPTION')?.value ?? '').slice(0, 4000);
     const location = unescape(first(e, 'LOCATION')?.value ?? '');
     const pointInTime = !start.time ? endDate === start.date : endDate === start.date && endTime === start.time;
     const kind: IcsItem['kind'] =
-      /assignment/i.test(uid) || (pointInTime && ASSIGNMENT_WORDS.test(title)) ? 'task' : 'event';
+      /assignment/i.test(uid) || (pointInTime && TASK_WORDS.test(title)) ? 'task' : 'event';
 
     const exdates: string[] = [];
     for (const p of e.props.get('EXDATE') ?? []) {
@@ -324,7 +315,6 @@ export function parseIcs(text: string): IcsItem[] {
       uid: replaces ? `${uid}#${replaces}` : uid,
       kind,
       title: title || t('common.untitled'),
-      course,
       startDate: start.date,
       startTime: start.time,
       endDate,

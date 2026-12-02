@@ -24,7 +24,7 @@
       (it) => (kind === 'all' || it.table === kind) && it.title.toLowerCase().includes(filter.trim().toLowerCase()),
     ),
   );
-  const tables: TrashTable[] = ['pages', 'assignments', 'events', 'files'];
+  const tables: TrashTable[] = ['pages', 'events', 'files'];
 
   // A big trash renders as you scroll; a new filter starts at the top.
   const lazy = new Progressive();

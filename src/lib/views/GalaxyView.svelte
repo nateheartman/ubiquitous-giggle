@@ -12,7 +12,6 @@
   import { GalaxyRenderer } from '../galaxy/render';
   import { cancelSky, readSky, skyKey, starOf, starPages, Superseded, type Sky } from '../galaxy/sky';
   import { i18n, t } from '../i18n';
-  import { planner } from '../planner.svelte';
   import { split } from '../split.svelte';
   import { store } from '../store.svelte';
   import { tabs } from '../tabs.svelte';
@@ -37,8 +36,6 @@
   const key = $derived(skyKey(pages));
   /** Saves of a page's text, which can change its links and its length. */
   let saves = $state(0);
-  // A course's notes are a cluster of their own, so the sky changes with the courses.
-  const courseKey = $derived(planner.courses.map((c) => c.pageId ?? '').join(','));
 
   const title = (star: number) => (sky && store.untracked.get(sky.ids[star])?.title) || t('common.untitled');
 
@@ -93,7 +90,6 @@
   $effect(() => {
     void key;
     void saves;
-    void courseKey;
     const list = untrack(() => pages);
     const timer = setTimeout(() => void load(list), untrack(() => sky) ? 600 : 0);
     return () => clearTimeout(timer);

@@ -78,7 +78,7 @@
       <span class="title">{page.title || t('common.untitled')}</span>
       {#if stage === 'doing' || priority || projects.length}
         <span class="meta">
-          {#if stage === 'doing'}<span class="bit doing"><Icon name="clock" size={12} stroke={2.2} />{t('planner.assignment.inProgress')}</span>{/if}
+          {#if stage === 'doing'}<span class="bit doing"><Icon name="clock" size={12} stroke={2.2} />{t('planner.task.inProgress')}</span>{/if}
           {#if priority}<span class="bit" style:color={colorVar(priority.color)}><Icon name="flag" size={12} stroke={2.2} />{priority.name}</span>{/if}
           {#each projects as name, i (i)}<span class="bit"><Icon name="flag" size={12} stroke={2.2} />{name}</span>{/each}
         </span>

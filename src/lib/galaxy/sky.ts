@@ -5,7 +5,6 @@
  * back to the view with nothing changed is instant.
  */
 import { api } from '../api';
-import { planner } from '../planner.svelte';
 import { store } from '../store.svelte';
 import type { PageMeta } from '../types';
 import { layoutGalaxy, type GalaxyInput, type GalaxyLayout } from './layout';
@@ -107,8 +106,6 @@ export function cancelSky() {
 export async function readSky(pages: PageMeta[]): Promise<Sky> {
   const ids = pages.map((p) => p.id);
   const known = new Set(ids);
-  // A course's notes are their own cluster, wherever they sit.
-  const courses = new Set(planner.courses.flatMap((c) => (c.pageId ? [c.pageId] : [])));
 
   let failed = false;
   let pairs: [string, string][] = [];
@@ -142,7 +139,7 @@ export async function readSky(pages: PageMeta[]): Promise<Sky> {
     pages: pages.map((p) => {
       // Inside a database row is inside its database, as far as the sky goes.
       const up = p.parentId ? starOf(p.parentId) : undefined;
-      return { id: p.id, parent: courses.has(p.id) || !up || up === p.id || !known.has(up) ? null : up };
+      return { id: p.id, parent: !up || up === p.id || !known.has(up) ? null : up };
     }),
     links,
     seed: await seed,

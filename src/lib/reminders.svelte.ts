@@ -10,8 +10,8 @@ import { clock } from './clock.svelte';
 import { addDays, formatTime, minutes, occurrences, parseDate } from './dates';
 import { builtins, idsIn, P, ROLE_IDS, type DueTask } from './builtins.svelte';
 import { databases } from './databases.svelte';
-import { planner } from './planner.svelte';
-import { prefs, type RemindAssignments, type RemindEvents } from './prefs.svelte';
+import { events } from './events.svelte';
+import { prefs, type RemindTasks, type RemindEvents } from './prefs.svelte';
 import { store } from './store.svelte';
 import type { CalEvent, Reminder } from './types';
 import { t } from './i18n';
@@ -32,11 +32,11 @@ export interface ReminderTask extends DueTask {
   project?: string;
 }
 
-/** The reminders still to come for open tasks (by `opts.assignments`) and timed events. */
+/** The reminders still to come for open tasks (by `opts.tasks`) and timed events. */
 export function computeReminders(
   tasks: ReminderTask[],
   events: CalEvent[],
-  opts: { assignments: RemindAssignments; events: RemindEvents; today: string; now: number },
+  opts: { tasks: RemindTasks; events: RemindEvents; today: string; now: number },
 ): Reminder[] {
   const { today, now } = opts;
   const last = addDays(today, DAYS_AHEAD);
@@ -49,7 +49,7 @@ export function computeReminders(
     if (a.date < today || a.date > last) continue;
     const title = a.title || t('common.untitled');
     const time = a.time ? formatTime(a.time) : null;
-    if (opts.assignments === 'evening') {
+    if (opts.tasks === 'evening') {
       const day = addDays(a.date, -1);
       add({
         key: `a:${a.id}:evening:${a.date}`,
@@ -57,7 +57,7 @@ export function computeReminders(
         title,
         body: [time ? t('planner.reminders.dueTomorrowAt', { time }) : t('planner.reminders.dueTomorrow'), a.project].filter(Boolean).join(' · '),
       });
-    } else if (opts.assignments === 'morning') {
+    } else if (opts.tasks === 'morning') {
       add({
         key: `a:${a.id}:morning:${a.date}`,
         at: at(a.date, '09:00'),
@@ -66,7 +66,7 @@ export function computeReminders(
       });
     }
     // A due time gets a last call an hour before, whatever the setting.
-    if (opts.assignments !== 'off' && a.time) {
+    if (opts.tasks !== 'off' && a.time) {
       add({
         key: `a:${a.id}:hour:${a.date}T${a.time}`,
         at: at(a.date, a.time) - 60 * 60_000,
@@ -110,9 +110,9 @@ function reminderTasks(): ReminderTask[] {
 $effect.root(() => {
   $effect(() => {
     // Tasks, and the Projects they link to (which decide whether a task is archived), are read first.
-    if (!planner.loaded || !databases.ready(ROLE_IDS.tasks)) return;
-    const list = computeReminders(reminderTasks(), planner.events, {
-      assignments: prefs.remindAssignments,
+    if (!events.loaded || !databases.ready(ROLE_IDS.tasks)) return;
+    const list = computeReminders(reminderTasks(), events.all, {
+      tasks: prefs.remindTasks,
       events: prefs.remindEvents,
       today: clock.today,
       now: Date.now(),

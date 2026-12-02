@@ -1,7 +1,7 @@
 /** Calendar navigation, items per day, and drag-to-reschedule. */
 
 import { addDays, diffDays, minutes, occurrences, todayISO, fromMinutes, type Occurrence } from './dates';
-import { planner } from './planner.svelte';
+import { events } from './events.svelte';
 import { store } from './store.svelte';
 import { builtins, P, ROLE_IDS } from './builtins.svelte';
 import { databases } from './databases.svelte';
@@ -63,7 +63,7 @@ class CalendarState {
       if (d.prop) databases.shiftDate(d.id, d.prop, diffDays(d.from, day));
       return;
     }
-    const e = planner.eventById.get(d.id);
+    const e = events.byId.get(d.id);
     if (!e) return;
     const repeats = e.repeat !== 'none';
     if (repeats && !d.session) return;
@@ -71,7 +71,7 @@ class CalendarState {
     const startDate = repeats ? d.session! : e.startDate;
     const endDate = addDays(startDate, diffDays(e.startDate, e.endDate));
     const shift = diffDays(d.from, day);
-    const patch: Parameters<typeof planner.updateEvent>[1] = {
+    const patch: Parameters<typeof events.updateEvent>[1] = {
       startDate: addDays(startDate, shift),
       endDate: addDays(endDate, shift),
     };
@@ -85,8 +85,8 @@ class CalendarState {
       patch.endTime = fromMinutes(end % 1440);
     }
     if (shift === 0 && (!time || time === e.startTime)) return;
-    if (repeats) void planner.moveSession(e.id, startDate, patch);
-    else planner.updateEvent(d.id, patch, { immediate: true });
+    if (repeats) void events.moveSession(e.id, startDate, patch);
+    else events.updateEvent(d.id, patch, { immediate: true });
   }
 }
 
@@ -104,7 +104,7 @@ export function itemsByDay(from: string, to: string): Map<string, DayItems> {
     if (!items) map.set(day, (items = { allDay: [], timed: [], rows: [] }));
     return items;
   };
-  for (const e of planner.liveEvents) {
+  for (const e of events.live) {
     for (const occ of occurrences(e, from, to)) {
       const first = occ.start < from ? from : occ.start;
       const last = occ.end > to ? to : occ.end;

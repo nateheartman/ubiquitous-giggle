@@ -10,15 +10,15 @@ import type { PageMeta, PagePatch } from './types';
 
 const SAVE_DELAY = 400;
 
-/** What fills the main area: a page, a tag's items, a course, or an app view. */
-export type View = 'page' | 'tag' | 'course' | 'project' | 'area' | 'home' | 'assignments' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy' | 'archives';
-export type AppView = Exclude<View, 'page' | 'tag' | 'course' | 'project' | 'area'>;
-export const VIEWS: AppView[] = ['home', 'assignments', 'calendar', 'files', 'cards', 'friends', 'galaxy', 'archives'];
+/** What fills the main area: a page, a tag's items, a project, an Area, or an app view. */
+export type View = 'page' | 'tag' | 'project' | 'area' | 'home' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy' | 'archives';
+export type AppView = Exclude<View, 'page' | 'tag' | 'project' | 'area'>;
+export const VIEWS: AppView[] = ['home', 'calendar', 'files', 'cards', 'friends', 'galaxy', 'archives'];
 
 /** A place in the app (one step of back/forward history). */
 export interface Entry {
   view: View;
-  /** The page id, tag name or course id. */
+  /** The page id or tag name (a project's and an Area's are their pages' ids). */
   id: string | null;
 }
 
@@ -79,9 +79,7 @@ class Store {
   currentId = $state<string | null>(null);
   /** The tag whose items are showing (view "tag"). */
   tag = $state<string | null>(null);
-  /** The course whose hub is showing (view "course"). */
-  courseId = $state<string | null>(null);
-  /** The project whose view is showing (view "project"; Work mode). */
+  /** The project whose view is showing (view "project"). */
   projectId = $state<string | null>(null);
   /** The Area (a row of Areas) whose screen is showing (view "area"). */
   areaId = $state<string | null>(null);
@@ -406,7 +404,6 @@ class Store {
     if (this.view === 'page' && this.currentId === id) return;
     this.view = 'page';
     this.tag = null;
-    this.courseId = null;
     this.projectId = null;
     this.currentId = id;
     prefs.lastPageId = id;
@@ -416,13 +413,12 @@ class Store {
     if (push) this.#push({ view: 'page', id });
   }
 
-  /** Shows Home, Assignments, Calendar, Files, Flashcards, Archives… */
+  /** Shows Home, Calendar, Files, Flashcards, Archives… */
   go(view: AppView, { push = true }: { push?: boolean } = {}) {
     if (this.view === view) return;
     this.view = view;
     this.currentId = null;
     this.tag = null;
-    this.courseId = null;
     this.projectId = null;
     prefs.lastView = view;
     if (push) this.#push({ view, id: null });
@@ -433,30 +429,9 @@ class Store {
     if (this.view === 'tag' && this.tag === name) return;
     this.view = 'tag';
     this.tag = name;
-    this.courseId = null;
     this.projectId = null;
     this.currentId = null;
     if (push) this.#push({ view: 'tag', id: name });
-  }
-
-  /** Shows a course's hub: schedule, assignments, notes and details. */
-  openCourse(id: string, { push = true }: { push?: boolean } = {}) {
-    if (this.view === 'course' && this.courseId === id) return;
-    this.view = 'course';
-    this.courseId = id;
-    this.projectId = null;
-    this.tag = null;
-    this.currentId = null;
-    if (push) this.#push({ view: 'course', id });
-  }
-
-  /** Drops a deleted course from history (and leaves its hub). */
-  forgetCourse(id: string) {
-    const keep = this.#history.map((e, i) => ({ e, i })).filter(({ e }) => !(e.view === 'course' && e.id === id));
-    const before = keep.filter(({ i }) => i <= this.#historyIndex).length;
-    this.#history = keep.map(({ e }) => e);
-    this.#historyIndex = Math.max(0, before - 1);
-    if (this.view === 'course' && this.courseId === id) this.go('home');
   }
 
   /** Shows a project's view: outcome, deadline, tasks and notes. */
@@ -464,19 +439,9 @@ class Store {
     if (this.view === 'project' && this.projectId === id) return;
     this.view = 'project';
     this.projectId = id;
-    this.courseId = null;
     this.tag = null;
     this.currentId = null;
     if (push) this.#push({ view: 'project', id });
-  }
-
-  /** Drops a deleted or archived project from history (and leaves its view). */
-  forgetProject(id: string) {
-    const keep = this.#history.map((e, i) => ({ e, i })).filter(({ e }) => !(e.view === 'project' && e.id === id));
-    const before = keep.filter(({ i }) => i <= this.#historyIndex).length;
-    this.#history = keep.map(({ e }) => e);
-    this.#historyIndex = Math.max(0, before - 1);
-    if (this.view === 'project' && this.projectId === id) this.go('home');
   }
 
   /** Shows an Area's screen: its projects, tasks, notes and other pages. */
@@ -484,7 +449,6 @@ class Store {
     if (this.view === 'area' && this.areaId === id) return;
     this.view = 'area';
     this.areaId = id;
-    this.courseId = null;
     this.projectId = null;
     this.tag = null;
     this.currentId = null;
@@ -530,7 +494,6 @@ class Store {
   /** Shows a history entry without adding to history. */
   #show(entry: Entry) {
     if (entry.view === 'tag') this.openTag(entry.id ?? '', { push: false });
-    else if (entry.view === 'course') this.openCourse(entry.id ?? '', { push: false });
     else if (entry.view === 'project') this.openProject(entry.id ?? '', { push: false });
     else if (entry.view === 'area') this.openArea(entry.id ?? '', { push: false });
     // A page in history was opened as one, even an Area's.
@@ -540,7 +503,7 @@ class Store {
 
   /** The place showing now. */
   get place(): Entry {
-    return { view: this.view, id: this.view === 'page' ? this.currentId : this.view === 'tag' ? this.tag : this.view === 'course' ? this.courseId : this.view === 'project' ? this.projectId : this.view === 'area' ? this.areaId : null };
+    return { view: this.view, id: this.view === 'page' ? this.currentId : this.view === 'tag' ? this.tag : this.view === 'project' ? this.projectId : this.view === 'area' ? this.areaId : null };
   }
 
   /** The active tab's history, to keep while another tab is showing. */
@@ -586,7 +549,7 @@ class Store {
   ) {
     try {
       const meta = await api.createPage(parentId, opts.index ?? null, opts.title ?? '', opts.icon ?? '');
-      // Starter blocks (a flashcard deck, lecture notes…).
+      // Starter blocks (a flashcard deck, meeting notes…).
       if (opts.content?.length) await api.updatePage(meta.id, { content: JSON.stringify({ type: 'doc', content: opts.content }) });
       await this.refresh();
       if (parentId) prefs.expanded[parentId] = true;

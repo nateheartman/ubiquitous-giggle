@@ -1,5 +1,5 @@
 /**
- * Ways to start an empty page: lecture notes, a study guide, a flashcard
+ * Ways to start an empty page: meeting notes, a study guide, a flashcard
  * deck, a checklist. Each is editor JSON, plus a title and line icon for a page
  * that has none yet. The titles and the text are written into the page in
  * the interface's language of the day; after that they're the page's own.

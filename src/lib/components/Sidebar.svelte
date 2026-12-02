@@ -90,7 +90,7 @@
   type NavItem = { key: SidebarItem; label: string; icon: string; view?: AppView; page?: string; shortcut?: ShortcutId };
   const nav: NavItem[] = [
     { key: 'home', view: 'home', label: t('common.views.home'), icon: 'home', shortcut: 'goHome' },
-    { key: 'tasks', page: ROLE_IDS.tasks, label: t('shell.sidebar.tasks'), icon: 'check-square', shortcut: 'goAssignments' },
+    { key: 'tasks', page: ROLE_IDS.tasks, label: t('shell.sidebar.tasks'), icon: 'check-square', shortcut: 'goTasks' },
     { key: 'calendar', view: 'calendar', label: t('common.views.calendar'), icon: 'calendar', shortcut: 'goCalendar' },
     { key: 'files', view: 'files', label: t('common.views.files'), icon: 'files', shortcut: 'goFiles' },
     { key: 'cards', view: 'cards', label: t('common.views.flashcards'), icon: 'cards', shortcut: 'goCards' },

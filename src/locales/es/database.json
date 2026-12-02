@@ -490,7 +490,7 @@
         "fiction": "Ficción",
         "science": "Ciencia",
         "history": "Historia",
-        "forClass": "Para clase"
+        "forClass": "Para el trabajo"
       },
       "views": {
         "shelf": "Estantería",
@@ -563,7 +563,7 @@
     },
     "contacts": {
       "name": "Personas",
-      "description": "Compañeros, docentes y contactos en un solo lugar",
+      "description": "Colegas, clientes y contactos en un solo lugar",
       "props": {
         "email": "Correo electrónico",
         "phone": "Teléfono",

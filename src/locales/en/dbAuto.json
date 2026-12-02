@@ -1,6 +1,6 @@
 {
   "missingOption": "?",
-  "@missingOption": "shown in an automation's sentence in place of a choice (of a select or status property) or a course that has since been deleted",
+  "@missingOption": "shown in an automation's sentence in place of a choice (of a select or status property) or an Area that has since been deleted",
   "formula": {
     "group": {
       "logic": "Logic",

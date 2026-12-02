@@ -1,7 +1,7 @@
 /* =========================================================================
    Thought Desk design system
    A grayscale base with an optional accent colour, a label palette for
-   courses and events, a 4px spacing grid, continuous (squircle) corners,
+   areas and events, a 4px spacing grid, continuous (squircle) corners,
    Inter with optical sizing, frosted materials and spring motion.
    ========================================================================= */
 
@@ -121,7 +121,7 @@
   --raised: var(--bg-elevated);
   --knob: var(--bg-elevated);
 
-  /* Label palette (Apple system colours), for courses, events and accents. */
+  /* Label palette (Apple system colours), for areas, events and accents. */
   --c-red: #ff3b30;
   --c-orange: #ff9500;
   --c-yellow: #ffcc00;
@@ -685,7 +685,7 @@ kbd {
 }
 
 /* ------------------------------------------------------- sheets (modals)
-   Settings, Trash, assignment and event sheets and file previews all share
+   Settings, Trash, event sheets and file previews all share
    one header, one 24px gutter and one footer. */
 
 .modal-head {
@@ -930,7 +930,7 @@ input[type='time']::-webkit-calendar-picker-indicator {
   filter: invert(1);
 }
 
-/* A coloured dot for courses, events and palette swatches. */
+/* A coloured dot for areas, events and palette swatches. */
 .dot {
   flex: none;
   display: inline-block;
@@ -982,7 +982,7 @@ input[type='time']::-webkit-calendar-picker-indicator {
 }
 
 /* ------------------------------------------------------------ app views
-   Assignments, Calendar and Files share the page's gutters and a large
+   Home, Calendar and Files share the page's gutters and a large
    title, so moving between them and pages feels like one place. */
 
 .view {
