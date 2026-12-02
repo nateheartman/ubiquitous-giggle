@@ -1273,6 +1273,17 @@ class Databases {
     return out;
   }
 
+  /** The tags a new row needs to show up in a view: the ones its "Tags has any" rules name, from certain rules only. Tags live on the page, not in a cell. */
+  #tagDefaults(dbId: string, view?: DbView): string[] {
+    if (!view) return [];
+    const out: string[] = [];
+    for (const f of certainRules(viewTree(view.config))) {
+      if (f.op !== 'hasAny' || !Array.isArray(f.value) || this.prop(dbId, f.prop)?.type !== 'tags') continue;
+      for (const v of f.value) if (typeof v === 'string' && v) out.push(v);
+    }
+    return out;
+  }
+
   /** The template a new row starts from: the one asked for, or the view's default. */
   #templateFor(dbId: string, id: string | null | undefined): DbRow | undefined {
     const tpl = id ? this.rows[id] : undefined;
@@ -1319,7 +1330,7 @@ class Databases {
     const row = created[0] ?? null;
     if (row) {
       const groupTags = opts.group && this.prop(dbId, opts.group.prop)?.type === 'tags' && opts.group.key ? [opts.group.key] : [];
-      const newTags = [...(opts.tags ?? []), ...groupTags];
+      const newTags = [...(opts.tags ?? []), ...groupTags, ...this.#tagDefaults(dbId, opts.view)];
       if (newTags.length) void tags.set('pages', row.id, [...new Set([...(store.byId.get(row.id)?.tags ?? []), ...newTags])]);
       this.#linkNew([row]);
       this.#push({
