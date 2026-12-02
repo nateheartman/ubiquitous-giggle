@@ -678,24 +678,27 @@ class Store {
     }
   }
 
-  /** Archives a page (hiding what's under it too) or brings it back. */
-  async setArchived(id: string, archived: boolean) {
+  /** Archives a page (hiding what's under it too) or brings it back; false if that failed (and was said). */
+  async setArchived(id: string, archived: boolean): Promise<boolean> {
     try {
       const at = await api.setPageArchived(id, archived);
       this.editOne(id, { archivedAt: archived ? at : null });
+      return true;
     } catch (e) {
       ui.error(e);
+      return false;
     }
   }
 
-  /** Archives pages, saying so with a way to undo it. */
+  /** Archives pages, saying how many were with a way to undo it (those that failed say so themselves). */
   async archive(ids: string[]) {
-    if (!ids.length) return;
-    const title = this.byId.get(ids[0])?.title || t('common.untitled');
-    for (const id of ids) await this.setArchived(id, true);
-    ui.toast(t('app.archived', { count: ids.length, title }), {
+    const done: string[] = [];
+    for (const id of ids) if (await this.setArchived(id, true)) done.push(id);
+    if (!done.length) return;
+    const title = this.byId.get(done[0])?.title || t('common.untitled');
+    ui.toast(t('app.archived', { count: done.length, title }), {
       label: t('common.actions.undo'),
-      run: () => void Promise.all(ids.map((id) => this.setArchived(id, false))),
+      run: () => void Promise.all(done.map((id) => this.setArchived(id, false))),
     });
   }
 

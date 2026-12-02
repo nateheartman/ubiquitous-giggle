@@ -228,7 +228,9 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
     run: async (e, r) => {
       clear(e, r).run();
       const res = await ui.prompt({ title: t('planner.project.newTaskTitle'), placeholder: t('planner.project.taskName'), confirmLabel: t('common.actions.add'), icon: 'check-square' });
-      const id = res ? await addTask(res.value) : null;
+      // The page may have closed while the name was asked for.
+      if (!res || e.isDestroyed) return;
+      const id = await addTask(res.value);
       if (id) linkCreated(e, 'page')(id);
     },
   },
