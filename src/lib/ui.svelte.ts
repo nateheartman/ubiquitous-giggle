@@ -1,7 +1,7 @@
 /** Transient UI state: overlays, menus, dialogs and toasts. */
 
 import { t } from './i18n';
-import type { AssignmentPatch, EventPatch, FileMeta, TrashTable } from './types';
+import type { AssignmentPatch, EventPatch, FileMeta, FilterRule, TrashTable } from './types';
 import type { IcsItem } from './ics';
 import type { Card } from './types';
 
@@ -122,6 +122,12 @@ class UI {
   toasts = $state<Toast[]>([]);
   /** Page whose title should take focus once shown (new page, "Rename"). */
   focusTitle = $state<string | null>(null);
+  /**
+   * A filter a database opens with (a project's "Open as table"): its page
+   * shows only the rows that pass it, on top of the view's own filters, until
+   * it's cleared or the page is left. Never saved in a view.
+   */
+  dbScope = $state<{ dbId: string; rule: FilterRule; label: string } | null>(null);
   #toastId = 0;
 
   get anyModalOpen() {

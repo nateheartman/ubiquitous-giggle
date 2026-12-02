@@ -17,11 +17,18 @@
   import { EDITABLE, TYPES, TYPE_GROUPS, TYPE_GROUP_LABELS, typeInfo } from './schema';
   import type { Property, PropertyType } from '../types';
 
-  let { rowId }: { rowId: string } = $props();
+  let {
+    rowId,
+    only,
+  }: {
+    rowId: string;
+    /** Which properties to show (a project's screen leaves out the ones it shows in places of its own). */
+    only?: (p: Property) => boolean;
+  } = $props();
 
   const row = $derived(databases.rows[rowId]);
   const dbId = $derived(row?.dbId ?? '');
-  const rowProps = $derived(databases.visibleProps(dbId).filter((p) => p.type !== 'title'));
+  const rowProps = $derived(databases.visibleProps(dbId).filter((p) => p.type !== 'title' && (!only || only(p))));
   let editing = $state<{ prop: Property; el: Element } | null>(null);
   let menuFor = $state<{ prop: Property; el: Element } | null>(null);
   let adding = $state<Element | null>(null);

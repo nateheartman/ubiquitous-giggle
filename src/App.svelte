@@ -520,7 +520,10 @@
 {#if ui.filePicker}
   {#key ui.filePicker}<FilePicker picker={ui.filePicker} />{/key}
 {/if}
-{#if ui.confirmState}<ConfirmDialog dialog={ui.confirmState} />{/if}
+<!-- Keyed: a dialog asked for while the last one fades out is a new one, not the old one brought back. -->
+{#if ui.confirmState}
+  {#key ui.confirmState}<ConfirmDialog dialog={ui.confirmState} />{/key}
+{/if}
 <Toasts />
 <Tooltip />
 

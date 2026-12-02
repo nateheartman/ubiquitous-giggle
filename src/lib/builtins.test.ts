@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archiveRoot, archivedBy, effectiveAreaOf, type ArchiveDeps, type PageLike, type Role } from './builtin-rules';
+import { archiveRoot, archivedBy, effectiveAreaOf, firstInStage, type ArchiveDeps, type PageLike, type Role } from './builtin-rules';
 
 /** A small workspace: pages by id, rows by database, and each row's projects. */
 function workspace(pages: Record<string, Partial<PageLike>>, rows: Record<string, string> = {}, projects: Record<string, string[]> = {}): ArchiveDeps {
@@ -123,5 +123,28 @@ describe('archiveRoot', () => {
       { t: ['p'] },
     );
     expect(archiveRoot('t', ws)).toBe('t');
+  });
+});
+
+describe('firstInStage', () => {
+  const opts = [
+    { id: 'a', name: 'Backlog', color: 'gray', group: 'todo' as const },
+    { id: 'b', name: 'Next', color: 'gray', group: 'todo' as const },
+    { id: 'c', name: 'Working', color: 'blue', group: 'doing' as const },
+    { id: 'd', name: 'Shipped', color: 'green', group: 'done' as const },
+    { id: 'e', name: 'Dropped', color: 'red', group: 'done' as const },
+  ];
+
+  it("is the first option of the stage, whatever it's called", () => {
+    expect(firstInStage(opts, 'done')?.id).toBe('d');
+    expect(firstInStage(opts, 'todo')?.id).toBe('a');
+  });
+
+  it('an option without a stage counts as to do', () => {
+    expect(firstInStage([{ id: 'x', name: 'X', color: 'gray' }], 'todo')?.id).toBe('x');
+  });
+
+  it('nothing when no option is in the stage', () => {
+    expect(firstInStage(opts.slice(0, 2), 'done')).toBeUndefined();
   });
 });

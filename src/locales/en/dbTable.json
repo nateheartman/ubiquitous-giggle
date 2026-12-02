@@ -159,6 +159,12 @@
     "other": "{shown} of {count}"
   },
   "@shownOfTotal": "beside the filter chips above a database: how many rows the filters and search leave, out of all of them; {shown} is the rows left, {count} is the database's total rows (it picks the form)",
+  "pinned": {
+    "label": "Only rows for {name}",
+    "@label": "bar above a database opened from a project's \"Open as table\": the table shows just that project's rows, for now (nothing is saved in the view); {name} is the project's name",
+    "clear": "Show all",
+    "@clear": "button at the end of that bar: shows every row again"
+  },
   "clearFilters": "Clear",
   "@clearFilters": "button at the end of the row of filter and sort chips above a database: removes every filter and sort and empties the search (a verb)",
   "loadingRows": "Loading rows…",

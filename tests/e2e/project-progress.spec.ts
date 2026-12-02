@@ -1,84 +1,113 @@
-// Work mode: a project shows how far along it is (tasks done out of all of
-// them) in its own view, as a ring and tooltip in the sidebar, and in its
-// area's list of projects. Deleted tasks don't count.
-import { test, expect, open, MOD } from './fixtures';
+// A project's screen reads the built-in databases: the project is a row of
+// Projects, its tasks and notes rows of Tasks and Notes that link to it. It
+// shows how far along the project is, the properties people added to
+// Projects, and opens its tasks as a table without changing Tasks' views.
 import type { Page } from '@playwright/test';
+import { test, expect, open } from './fixtures';
 
 const sidebar = (page: Page) => page.locator('.sidebar');
-const navRow = (page: Page, name: string | RegExp) => sidebar(page).locator('.nav-row', { hasText: name });
+const projectRow = (page: Page, name: string) => page.getByTestId('projects-section').locator('.nav-row', { hasText: name });
+const view = (page: Page) => page.getByTestId('project-view');
+const title = (page: Page) => page.locator('.scroller h1.title');
+const rowOf = (page: Page, name: string) => page.locator('.tr', { hasText: name });
+const colOf = async (page: Page, name: string) => (await page.locator('.head .th').allTextContents()).findIndex((t) => t.trim().startsWith(name));
+const cellOf = async (page: Page, row: string, col: string) => rowOf(page, row).locator(`.td[data-c="${await colOf(page, col)}"]`);
 
-async function switchToWork(page: Page) {
-  await page.keyboard.press(`${MOD}+Comma`);
-  await page.locator('#settings-tab-general').click();
-  await Promise.all([page.waitForEvent('load'), page.getByRole('radio', { name: 'Work', exact: true }).click()]);
-  await page.locator('.sidebar').waitFor();
-  await page.keyboard.press('Escape');
-}
-
+/** Adds a project from the sidebar's Projects +; its screen opens. */
 async function addProject(page: Page, name: string) {
-  await page.getByTestId('projects-section').locator('.section-add').click();
+  await page.getByTestId('projects-section').getByRole('button', { name: 'New project' }).click();
   await page.getByPlaceholder('Project name').fill(name);
-  await page.getByRole('button', { name: 'Add Project' }).click();
-  await expect(page.getByTestId('project-view')).toBeVisible();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(view(page).locator('h1')).toHaveText(name);
 }
 
-async function addTask(page: Page, title: string) {
-  await page.locator('.view-head').getByRole('button', { name: 'Task' }).click();
-  await page.getByPlaceholder('New task').fill(title);
-  await page.getByRole('button', { name: 'Add Task' }).click();
-  await expect(page.locator('.modal')).toHaveCount(0);
+/** Adds a task on the open project's screen. */
+async function addTask(page: Page, name: string) {
+  await view(page).locator('.view-head').getByRole('button', { name: 'Task' }).click();
+  await page.getByPlaceholder('Task name').fill(name);
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(view(page).locator('.task-row', { hasText: name })).toHaveCount(1);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
 }
 
-test('a project shows its progress in its view, the sidebar and its area, and it recalculates', async ({ page }) => {
+test('a project screen shows its tasks, progress, own properties and notes from the databases', async ({ page }) => {
   await open(page);
-  await switchToWork(page);
   const progress = page.getByTestId('project-progress');
 
-  await test.step('a project with no tasks says so and has no bar', async () => {
+  await test.step('a new project from the sidebar has no tasks yet', async () => {
     await addProject(page, 'Launch website');
     await expect(progress).toHaveText('No tasks yet');
     await expect(progress.getByRole('progressbar')).toHaveCount(0);
-    await expect(navRow(page, 'Launch website').locator('.nav-main')).not.toHaveAttribute('data-tip', /.+/);
-    await expect(navRow(page, 'Launch website').locator('.dot.ring')).toHaveCount(0);
   });
 
-  await test.step('put it in an area and add three tasks', async () => {
-    await page.getByRole('button', { name: /None/ }).click();
-    await page.getByRole('menuitem', { name: 'Biology' }).click();
-    for (const title of ['Draft home page', 'Pick a host', 'Write copy']) await addTask(page, title);
+  await test.step('three tasks, one ticked off: 33%', async () => {
+    for (const name of ['Draft home page', 'Pick a host', 'Write copy']) await addTask(page, name);
     await expect(progress).toContainText('0 of 3 tasks done · 0%');
+    await view(page).locator('.task-row', { hasText: 'Pick a host' }).getByRole('checkbox', { name: 'Mark as done' }).click();
+    await expect(progress).toContainText('1 of 3 tasks done · 33%');
+    await expect(progress.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
   });
 
-  await test.step('two done is 67% in the view, the sidebar tooltip and the area view', async () => {
-    const check = page.getByRole('checkbox', { name: 'Mark as done' });
-    await check.first().click();
-    await check.first().click();
-    await expect(progress).toContainText('2 of 3 tasks done · 67%');
-    await expect(progress.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67');
-    await expect(navRow(page, 'Launch website').locator('.nav-main')).toHaveAttribute('data-tip', '67% done (2 of 3)');
-    await expect(navRow(page, 'Launch website').locator('.dot.ring')).toHaveCount(1);
-
-    await navRow(page, 'Biology').locator('.nav-main').click();
-    const row = page.getByTestId('area-projects').locator('.link-row', { hasText: 'Launch website' });
-    await expect(row).toContainText('67%');
-    await row.click();
-    await expect(page.getByTestId('project-view')).toBeVisible();
+  await test.step('unticking puts it back', async () => {
+    const check = view(page).locator('.task-row', { hasText: 'Pick a host' }).getByRole('checkbox');
+    await expect(check).toHaveAttribute('aria-checked', 'true');
+    await check.click();
+    await expect(progress).toContainText('0 of 3 tasks done · 0%');
+    await check.click();
+    await expect(progress).toContainText('1 of 3 tasks done · 33%');
   });
 
-  await test.step('deleting the open task recalculates: 2 of 2', async () => {
-    await page.locator('.a-row', { hasText: 'Write copy' }).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Move to Trash' }).click();
-    await expect(progress).toContainText('2 of 2 tasks done · 100%');
-    await expect(navRow(page, 'Launch website').locator('.nav-main')).toHaveAttribute('data-tip', '100% done (2 of 2)');
+  await test.step('Open as table shows only its tasks, and Tasks keeps its own views', async () => {
+    await view(page).getByRole('button', { name: 'Open as table' }).click();
+    await expect(title(page)).toHaveText('Tasks');
+    await expect(page.locator('.tr')).toHaveCount(3);
+    await expect(page.getByTestId('db-scope')).toContainText('Launch website');
+    await page.getByTestId('db-scope').getByRole('button', { name: 'Show all' }).click();
+    await expect(page.getByTestId('db-scope')).toHaveCount(0);
+    // "Unsorted" still has its own filter (tasks in no project): none of these.
+    await expect(page.locator('.tab', { hasText: 'Unsorted' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.tr')).toHaveCount(0);
+    await page.locator('.sidebar .db-row', { hasText: 'Notes' }).click();
+    await page.locator('.sidebar .db-row', { hasText: 'Tasks' }).click();
+    await expect(page.getByTestId('db-scope')).toHaveCount(0);
   });
 
-  await test.step('a finished project keeps its bar, and one task reads "1 of 1 task done"', async () => {
-    await page.getByRole('button', { name: 'Mark Done' }).click();
-    await expect(progress.getByRole('progressbar')).toBeVisible();
-    await addProject(page, 'Tiny');
-    await addTask(page, 'Only task');
-    await expect(progress).toContainText('0 of 1 task done · 0%');
-    await page.getByRole('checkbox', { name: 'Mark as done' }).click();
-    await expect(progress).toContainText('1 of 1 task done · 100%');
+  await test.step('a Budget property added to Projects shows on the screen', async () => {
+    await sidebar(page).getByRole('button', { name: 'Open Projects as a table' }).click();
+    await expect(title(page)).toHaveText('Projects');
+    await page.click('.th.add');
+    await page.click('.db-pop .pop-item:has-text("Number")');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('Budget');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.head .th', { hasText: 'Budget' })).toBeVisible();
+
+    await projectRow(page, 'Launch website').locator('.nav-main').click();
+    const props = view(page).getByTestId('project-props');
+    await expect(props.locator('.prop .name', { hasText: 'Budget' })).toBeVisible();
+    // The built-in ones have their own places on the screen.
+    await expect(props.locator('.prop .name', { hasText: /^(Status|Deadline|Outcome|Progress|Tasks)$/ })).toHaveCount(0);
   });
+
+  await test.step('a note added on the screen is in Notes with its Project set', async () => {
+    await view(page).locator('.view-head').getByRole('button', { name: 'Note' }).click();
+    await page.waitForTimeout(300);
+    await page.keyboard.type('Kickoff notes');
+    await expect(title(page)).toHaveText('Kickoff notes');
+    await page.locator('.sidebar .db-row', { hasText: 'Notes' }).click();
+    await expect(title(page)).toHaveText('Notes');
+    await expect(await cellOf(page, 'Kickoff notes', 'Project')).toContainText('Launch website');
+
+    await projectRow(page, 'Launch website').locator('.nav-main').click();
+    await expect(view(page).getByTestId('project-notes')).toContainText('Kickoff notes');
+  });
+});
+
+test('a project id that is gone shows an empty state', async ({ page }) => {
+  await open(page);
+  await addProject(page, 'Short-lived');
+  await projectRow(page, 'Short-lived').locator('.nav-main').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move to Trash' }).click();
+  await expect(page.getByTestId('project-gone')).toBeVisible();
 });

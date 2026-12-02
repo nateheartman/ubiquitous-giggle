@@ -7,12 +7,12 @@
 import { untrack } from 'svelte';
 import { databases } from './databases.svelte';
 import { colorVar } from './colors';
-import { option } from './db/schema';
+import { option, options } from './db/schema';
 import { store } from './store.svelte';
-import { CORE, P, ROLE_IDS, archiveRoot, archivedBy, effectiveAreaOf, idsIn, type ArchiveDeps, type Role } from './builtin-rules';
+import { CORE, P, ROLE_IDS, archiveRoot, archivedBy, effectiveAreaOf, firstInStage, idsIn, type ArchiveDeps, type Role } from './builtin-rules';
 import type { PageMeta } from './types';
 
-export { P, ROLE_IDS, archiveRoot, archivedBy, effectiveAreaOf, type Role } from './builtin-rules';
+export { P, ROLE_IDS, archiveRoot, archivedBy, effectiveAreaOf, idsIn, type Role } from './builtin-rules';
 
 class Builtins {
   /**
@@ -165,6 +165,17 @@ class Builtins {
     const row = databases.rows[rowId];
     if (!p || p.type !== 'status' || !row || row.dbId !== dbId) return null;
     return option(p, databases.cell(row, p.id))?.group ?? null;
+  }
+
+  /**
+   * Moves a row's status to the first option of a stage (ticking a task off
+   * is "done", unticking "todo"), whatever the options are called.
+   */
+  setStatusGroup(rowId: string, group: 'todo' | 'doing' | 'done') {
+    const row = databases.rows[rowId];
+    const p = row ? databases.prop(row.dbId, P.tasks.status) : undefined;
+    const first = p?.type === 'status' ? firstInStage(options(p), group) : undefined;
+    if (row && p && first) databases.setOne(row, p, first.id);
   }
 }
 

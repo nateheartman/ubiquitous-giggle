@@ -444,12 +444,6 @@
     "@openTasks": "under a project's name; {count} is how many of its tasks are not done yet",
     "renameTitle": "Rename Project",
     "@renameTitle": "title of the box that asks for a project's new name",
-    "openFolder": "Open Notes Folder",
-    "@openFolder": "menu command that opens the page holding the project's notes",
-    "createFolder": "Create Notes Folder",
-    "@createFolder": "menu command that makes the page holding the project's notes",
-    "delete": "Delete Project",
-    "@delete": "menu command that deletes a project (its tasks stay)",
     "options": "Project options",
     "@options": "tooltip of the button that opens the project's menu",
     "reopen": "Reopen",
@@ -462,6 +456,12 @@
     "@newNote": "button with a note icon that adds a new note page to the project (one word)",
     "tasks": "Tasks",
     "@tasks": "heading over a project's list of tasks",
+    "newTaskTitle": "New Task",
+    "@newTaskTitle": "title of the box that asks for a new task's name on a project's screen",
+    "taskName": "Task name",
+    "@taskName": "placeholder in the box that asks for a new task's name",
+    "openTable": "Open as table",
+    "@openTable": "button on a project's screen that opens the Tasks database showing just this project's tasks",
     "progress": {
       "one": "{done} of {count} task done · {percent}",
       "other": "{done} of {count} tasks done · {percent}"
@@ -497,8 +497,6 @@
   },
   "archive": {
     "course": "Archive Course",
-    "@course": "menu command that archives a course: it leaves the sidebar and the pickers, nothing is deleted",
-    "project": "Archive Project",
-    "@project": "menu command that archives a project: it leaves the sidebar and the pickers, nothing is deleted"
+    "@course": "menu command that archives a course: it leaves the sidebar and the pickers, nothing is deleted"
   }
 }

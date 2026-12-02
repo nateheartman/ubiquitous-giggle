@@ -66,7 +66,11 @@ class Tabs {
       const area = place.id ? store.byId.get(place.id) : undefined;
       return { title: (area && !area.deletedAt && area.title) || t('common.area'), icon: 'layers', pageIcon: '' };
     }
-    if (place.view === 'project') return { title: planner.projectById.get(place.id ?? '')?.name || t('planner.project.singular'), icon: 'flag', pageIcon: '' };
+    if (place.view === 'project') {
+      // A project is a row of Projects: its name is its page's title.
+      const project = place.id ? store.byId.get(place.id) : undefined;
+      return { title: (project && !project.deletedAt && project.title) || t('planner.project.singular'), icon: 'flag', pageIcon: project?.icon ?? '' };
+    }
     const view = VIEW_LABELS[place.view];
     return { title: t(view.title), icon: view.icon, pageIcon: '' };
   }

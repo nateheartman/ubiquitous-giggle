@@ -6,7 +6,7 @@
    * and the view choice belongs to the block).
    */
   import PageIcon from '../components/PageIcon.svelte';
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import Popover from './Popover.svelte';
   import TableView from './TableView.svelte';
@@ -31,7 +31,7 @@
   import { randomIcon } from '../page-icon';
   import { ViewScope, provideViewScope } from './view-scope.svelte';
   import { OPS, THIS_PAGE, ruleActive, ruleText } from './query';
-  import { isGroup, rulesOf, toTree, viewTree } from './filter-tree';
+  import { isGroup, rulesOf, toTree, viewTree, withFilter } from './filter-tree';
   import { option } from './schema';
   import type { DbView, FilterRule, Property, ViewType } from '../types';
   import { t, type TextKey } from '../i18n';
@@ -84,8 +84,22 @@
   const view = $derived(views.find((v) => v.id === chosen) ?? views[0]);
   let search = $state('');
   let searching = $state(false);
-  // The view as it runs here, with "This page" filters turned into the host page. Its settings and filters are edited on the stored one.
-  const shown = $derived((view ? databases.resolveView(id, view, host) : view) as DbView);
+  /**
+   * The filter this page was opened with (a project's "Open as table"), if
+   * any. While it's on it stands in for the view's own filters (Tasks'
+   * "Unsorted" would leave a project's tasks out); the view's layout, sorts
+   * and groups stay. It's never saved.
+   */
+  const pinned = $derived(!embedded && ui.dbScope?.dbId === id ? ui.dbScope : null);
+  onDestroy(() => {
+    if (!embedded && ui.dbScope?.dbId === id) ui.dbScope = null;
+  });
+  // The view as it runs here, with "This page" filters turned into the host page (or the pinned filter instead of its own). Its settings and filters are edited on the stored one.
+  const shown = $derived.by(() => {
+    const v = view ? databases.resolveView(id, view, host) : view;
+    if (!v || !pinned) return v as DbView;
+    return { ...v, config: withFilter(v.config, { id: 'pinned', match: 'and', items: [pinned.rule] }) };
+  });
   const result = $derived(view ? databases.query(id, shown, search) : { rows: [], groups: null });
   const total = $derived(databases.rowCount(id));
   // Its rows are read the first time it's shown.
@@ -460,7 +474,16 @@
       </div>
     </div>
 
-    {#if activeFilters.length || sorts.length || search}
+    {#if pinned}
+      <div class="pinned" data-testid="db-scope">
+        <Icon name="filter" size={13} />
+        <span class="grow">{t('dbTable.pinned.label', { name: pinned.label })}</span>
+        <span class="count">{t('dbTable.shownOfTotal', { shown: result.rows.length, count: total })}</span>
+        <button class="clear" onclick={() => (ui.dbScope = null)}>{t('dbTable.pinned.clear')}</button>
+      </div>
+    {/if}
+
+    {#if (!pinned && activeFilters.length) || sorts.length || search}
       <div class="chips">
         {#each sorts as s (s.prop)}
           <button class="chip small" onclick={(e) => (panel = { kind: 'sort', anchor: e.currentTarget as Element })}>
@@ -468,14 +491,16 @@
             {databases.filterProp(id, s.prop)?.name}
           </button>
         {/each}
-        {#if simpleFilter}
+        {#if pinned}
+          <!-- The view's own filters are set aside while the pinned one is on. -->
+        {:else if simpleFilter}
           {#each activeFilters as r (r.id)}
             <button class="chip small" onclick={(e) => (panel = { kind: 'filter', anchor: e.currentTarget as Element })}><Icon name="filter" size={12} /> {describe(r)}</button>
           {/each}
         {:else if activeFilters.length}
           <button class="chip small" onclick={(e) => (panel = { kind: 'filter', anchor: e.currentTarget as Element })}><Icon name="filter" size={12} /> {t('database.filter.advanced', { count: activeFilters.length })}</button>
         {/if}
-        {#if activeFilters.length || search}<span class="count">{t('dbTable.shownOfTotal', { shown: result.rows.length, count: total })}</span>{/if}
+        {#if (!pinned && activeFilters.length) || search}<span class="count">{t('dbTable.shownOfTotal', { shown: result.rows.length, count: total })}</span>{/if}
         <button
           class="clear"
           onclick={() => {
@@ -743,6 +768,24 @@
   }
   .embedded .chips {
     padding: 8px 0 0;
+  }
+  .pinned {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px var(--page-pad) 0;
+    padding: 6px 10px;
+    border-radius: var(--r-sm);
+    background: var(--fill);
+    font-size: var(--fs-footnote);
+    color: var(--text-2);
+  }
+  .pinned .grow {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .chip.small {
     height: 24px;

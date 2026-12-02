@@ -7,7 +7,7 @@
  * src-tauri/src/builtins.rs is the source of truth for the ids.
  */
 
-import type { CellValue } from './types';
+import type { CellValue, SelectOption } from './types';
 
 export type Role = 'areas' | 'projects' | 'tasks' | 'notes';
 
@@ -133,4 +133,9 @@ export function effectiveAreaOf(
     if (area) return area;
   }
   return null;
+}
+
+/** The first status option in a stage (an option without one is "to do"). */
+export function firstInStage(opts: SelectOption[], stage: 'todo' | 'doing' | 'done'): SelectOption | undefined {
+  return opts.find((o) => (o.group ?? 'todo') === stage);
 }
