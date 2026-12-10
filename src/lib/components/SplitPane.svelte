@@ -13,7 +13,7 @@
   import PageIcon from './PageIcon.svelte';
   import PageView from './PageView.svelte';
   import DatabaseView from '../db/DatabaseView.svelte';
-  import { api } from '../api';
+  import { createPageLoader } from '../page-loader.svelte';
   import { builtins } from '../builtins.svelte';
   import { databases } from '../databases.svelte';
   import { split } from '../split.svelte';
@@ -21,9 +21,8 @@
   import { relativeTime } from '../time';
   import { ui } from '../ui.svelte';
   import { searchText, t } from '../i18n';
-  import type { Page, PageMeta } from '../types';
+  import type { PageMeta } from '../types';
 
-  let page = $state<Page | null>(null);
   let scroller = $state<HTMLDivElement>();
   let query = $state('');
   let searchEl = $state<HTMLInputElement>();
@@ -37,28 +36,10 @@
   const showingRoom = $derived(showing?.sharedRoom ?? null);
 
   // Load the page (with its body) whenever what the pane shows changes.
+  const loader = createPageLoader(() => showingId, () => showingKind, () => showingRoom);
+  const page = $derived(loader.page);
   $effect(() => {
-    const id = showingId;
-    void showingRoom;
-    if (!id || showingKind === 'database') {
-      page = null;
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        await store.flush();
-        const full = await api.getPage(id);
-        if (cancelled) return;
-        page = full;
-        if (scroller) scroller.scrollTop = 0;
-      } catch (e) {
-        if (!cancelled) ui.error(e);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    if (page && scroller) scroller.scrollTop = 0;
   });
 
   // An empty pane is ready for typing a page's name.

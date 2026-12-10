@@ -84,6 +84,8 @@ interface Stored {
   splitOpen: boolean;
   splitPageId: string | null;
   splitRatio: number;
+  /** How wide the side peek is, in px (see peek-rules.ts for its bounds). */
+  peekWidth: number;
   remindTasks: RemindTasks;
   remindEvents: RemindEvents;
   /** The user's own shortcuts; null turns one off. Missing: the default. */
@@ -148,6 +150,7 @@ const defaults: Stored = {
   splitOpen: false,
   splitPageId: null,
   splitRatio: 0.5,
+  peekWidth: 560,
   remindTasks: 'evening',
   remindEvents: 10,
   shortcuts: {},
@@ -249,6 +252,7 @@ class Prefs {
   splitOpen = $state(this.#initial.splitOpen);
   splitPageId = $state<string | null>(this.#initial.splitPageId);
   splitRatio = $state(this.#initial.splitRatio);
+  peekWidth = $state(this.#initial.peekWidth);
   remindTasks = $state<RemindTasks>(this.#initial.remindTasks);
   remindEvents = $state<RemindEvents>(this.#initial.remindEvents);
   shortcuts = $state<Partial<Record<ShortcutId, string | null>>>(this.#initial.shortcuts);
@@ -295,6 +299,7 @@ class Prefs {
       splitOpen: this.splitOpen,
       splitPageId: this.splitPageId,
       splitRatio: this.splitRatio,
+      peekWidth: this.peekWidth,
       remindTasks: this.remindTasks,
       remindEvents: this.remindEvents,
       shortcuts: $state.snapshot(this.shortcuts),
