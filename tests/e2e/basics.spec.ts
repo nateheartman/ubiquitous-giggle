@@ -91,11 +91,17 @@ test('Home, capture, tags and backlinks', async ({ page }) => {
 
   await test.step('backlinks on a task', async () => {
     await page.click('.sidebar >> text=Design review');
-    await wait(600);
+    // Type only once Design review's own editor is up (on a slow start the last page's is still there).
+    await expect(page.locator('h1.title')).toHaveText('Design review');
+    await expect(page.locator('[aria-label="Page content"]', { hasText: 'quiet place' })).toBeVisible();
     await page.evaluate(() => (window as any).__editor.chain().focus('end').run());
+    // The sidebar row keeps the keyboard until the editor really has it, and the tree
+    // jumps between rows as letters are typed, so wait for the focus to move.
+    await expect(page.locator('[aria-label="Page content"]')).toBeFocused();
     await page.keyboard.type('@email the');
-    await wait(400);
+    await expect(page.locator('.suggest', { hasText: 'Email the TA about lab' })).toBeVisible();
     await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => JSON.stringify((window as any).__editor.getJSON()).includes('"type":"mention"'))).toBe(true);
     await wait(600);
     await page.keyboard.press('Control+k');
     await page.keyboard.type('Email the TA');
