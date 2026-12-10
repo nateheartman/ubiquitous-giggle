@@ -211,3 +211,48 @@ test('new cards and linked views peek too', async ({ page }) => {
     await expect(page.locator('.titlebar .crumb.current')).toContainText('Getting started');
   });
 });
+
+test('review fixes: fresh body, split while peeking, live order, archiving', async ({ page }) => {
+  await open(page);
+  await homework(page);
+  const title = () => peekEl(page).locator('h1.title');
+
+  await test.step('C1: reopening a row shows what was typed in it', async () => {
+    await clickOpen(page, 0);
+    await peekEl(page).locator('.ProseMirror').click();
+    await page.keyboard.type('FRESH-EDIT');
+    await page.waitForTimeout(1200);
+    await page.keyboard.press('Escape');
+    await expect(peekEl(page)).toHaveCount(0);
+    await clickOpen(page, 0);
+    await expect(peekEl(page).locator('.ProseMirror')).toContainText('FRESH-EDIT');
+  });
+
+  await test.step('I1: Alt+click while peeking closes the peek and opens split', async () => {
+    await clickOpen(page, 1, ['Alt']);
+    await expect(peekEl(page)).toHaveCount(0);
+    await expect(page.locator('.side .pane-head .name')).toHaveText('Lab report');
+    await page.click('.side button[aria-label="Close split view"]');
+  });
+
+  await page.click('.tab:has-text("Board")');
+  const card = (name: string) => page.locator('.card', { hasText: name }).first();
+
+  await test.step('I2: stepping follows the rows the view shows now', async () => {
+    await card('Essay').click();
+    await expect(title()).toHaveText('Essay');
+    // The peek stays open on Essay while another row is archived.
+    await card('Lab report').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Archive', exact: true }).last().click();
+    await expect(page.locator('.card', { hasText: 'Lab report' })).toHaveCount(0);
+    await expect(title()).toHaveText('Essay');
+    await page.click('.peek-head .next');
+    await expect(title()).toHaveText('Reading');
+  });
+
+  await test.step('I3: archiving the peeked row closes the peek', async () => {
+    await card('Reading').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Archive', exact: true }).last().click();
+    await expect(peekEl(page)).toHaveCount(0);
+  });
+});

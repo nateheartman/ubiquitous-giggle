@@ -39,11 +39,13 @@ export function provideRowOpener(get: { view: () => DbView | undefined; result: 
       const view = get.view();
       const mods = { shift: !!e?.shiftKey, mod: !!(e?.metaKey || e?.ctrlKey), alt: !!e?.altKey };
       const action = rowAction(mods, view?.config.openIn);
+      // Elsewhere: a peek left open would cover split view or outlive its row.
+      if (action === 'tab' || action === 'split') peek.close();
       if (action === 'tab') tabs.openPage(id, { focus: false });
       else if (action === 'split') split.show(id);
       // An Area opens its own screen, which a peek can't show.
       else if (action === 'page' || store.opensAsArea(id)) store.open(id);
-      else peek.show(id, opts?.alone ? [id] : rowOrder(get.result(), view?.config.collapsed));
+      else peek.show(id, opts?.alone ? () => [id] : () => rowOrder(get.result(), get.view()?.config.collapsed));
     },
   };
   setContext(KEY, opener);

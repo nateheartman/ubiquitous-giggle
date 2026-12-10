@@ -15,8 +15,11 @@ const samePlace = (a: Entry, b: Entry) => a.view === b.view && a.id === b.id;
 
 class Peek {
   #id = $state<string | null>(null);
-  /** The rows in the order the view that opened the peek shows them. */
-  order = $state<string[]>([]);
+  #order = $state<() => string[]>(() => []);
+  /** The rows in the order the view that opened the peek shows them now. */
+  get order(): string[] {
+    return this.#order();
+  }
   /**
    * Close without sliding out: the main side is taking over (the page itself,
    * or somewhere new), and while a panel slides out its contents stay as
@@ -28,11 +31,20 @@ class Peek {
   /** Where the main side and the tabs were when the peek opened. */
   #from: { place: Entry; tab: string } | null = null;
 
-  /** The page peeked at, if it still exists. */
+  /** Whether the page was already archived when it was peeked at (an archive view's row). */
+  #wasArchived = false;
+
+  /** The page peeked at, if it still exists and wasn't archived since. */
   get pageId(): string | null {
     const id = this.#id;
     const page = id ? store.byId.get(id) : undefined;
-    return page && !page.deletedAt ? page.id : null;
+    if (!page || page.deletedAt || (page.archivedAt && !this.#wasArchived)) return null;
+    return page.id;
+  }
+
+  #look(id: string) {
+    this.#wasArchived = !!store.byId.get(id)?.archivedAt;
+    this.#id = id;
   }
 
   /** Whether the page is already open on the main side or in split view (no second editor). */
@@ -53,15 +65,16 @@ class Peek {
     return clampPeekWidth(prefs.peekWidth, areaWidth);
   }
 
-  show(id: string, order: string[]) {
+  /** Peeks at `id`; `order` gives the opening view's rows as it shows them, kept up to date. */
+  show(id: string, order: () => string[]) {
     if (!this.#id) {
       const active = document.activeElement;
       this.returnFocus = active instanceof HTMLElement ? active : null;
       this.#from = { place: store.place, tab: tabs.activeId };
     }
     this.quiet = false;
-    this.order = order;
-    this.#id = id;
+    this.#order = order;
+    this.#look(id);
   }
 
   close() {
@@ -83,7 +96,7 @@ class Peek {
   #step(dir: -1 | 1) {
     const id = this.pageId;
     const to = id ? stepIn(this.order, id, dir) : null;
-    if (to) this.#id = to;
+    if (to) this.#look(to);
   }
 
   /** Opens the peeked page as the main page. */

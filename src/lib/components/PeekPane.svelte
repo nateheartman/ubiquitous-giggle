@@ -34,15 +34,17 @@
   const showingRoom = $derived(showing?.sharedRoom ?? null);
 
   const loader = createPageLoader(() => showingId, () => showingKind, () => showingRoom);
-  // The last page loaded stays while the panel closes: the editor saves it
-  // as it goes, and the loader has already let go of it by then.
-  let page = $state<Page | null>(null);
+  // While the panel closes, the last page loaded stays: the editor saves it
+  // as it goes, and the loader has already let go of it by then. Open, it's
+  // always the loader's (a page kept from before would be an old copy).
+  let kept = $state<Page | null>(null);
   $effect(() => {
     const loaded = loader.page;
     if (!loaded) return;
-    page = loaded;
+    kept = loaded;
     if (scroller) scroller.scrollTop = 0;
   });
+  const page = $derived(peek.pageId ? loader.page : kept);
 
   const width = $derived(peek.width(areaWidth));
 
