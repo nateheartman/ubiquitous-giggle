@@ -515,6 +515,8 @@ export interface SortRule {
 }
 
 export interface ViewConfig {
+  /** Where a plain click on a row opens its page (unset: the side peek). */
+  openIn?: 'peek' | 'page';
   /** The filter tree; wins over the legacy fields below. */
   filter?: FilterGroup;
   /** Legacy (read only): flat rules, converted with `toTree`. */

@@ -1,0 +1,49 @@
+/**
+ * How a database view opens its rows. A plain click follows the view's
+ * "Open pages in" setting (the side peek unless it says Full page); Shift
+ * or Cmd/Ctrl opens a background tab and Alt opens split view, as in the
+ * sidebar. DatabaseView provides one per view; outside one, a row just
+ * opens as the page.
+ */
+import { getContext, setContext } from 'svelte';
+import { peek } from '../peek.svelte';
+import { rowAction, rowOrder } from '../peek-rules';
+import { split } from '../split.svelte';
+import { store } from '../store.svelte';
+import { tabs } from '../tabs.svelte';
+import type { DbRow, DbView } from '../types';
+import type { Group } from './query';
+
+export interface RowOpener {
+  /** Opens row `id` the way this view and the event's modifiers say. */
+  open(id: string, e?: MouseEvent | KeyboardEvent): void;
+  /** Where a plain click opens a row in this view. */
+  openIn(): 'peek' | 'page';
+}
+
+const KEY = Symbol('row-opener');
+
+const FALLBACK: RowOpener = {
+  open: (id) => store.open(id),
+  openIn: () => 'page',
+};
+
+export function provideRowOpener(get: { view: () => DbView | undefined; result: () => { rows: DbRow[]; groups: Group[] | null } }) {
+  const opener: RowOpener = {
+    openIn: () => (get.view()?.config.openIn === 'page' ? 'page' : 'peek'),
+    open(id, e) {
+      const view = get.view();
+      const mods = { shift: !!e?.shiftKey, mod: !!(e?.metaKey || e?.ctrlKey), alt: !!e?.altKey };
+      const action = rowAction(mods, view?.config.openIn);
+      if (action === 'tab') tabs.openPage(id, { focus: false });
+      else if (action === 'split') split.show(id);
+      else if (action === 'page') store.open(id);
+      else peek.show(id, rowOrder(get.result(), view?.config.collapsed));
+    },
+  };
+  setContext(KEY, opener);
+}
+
+export function useRowOpener(): RowOpener {
+  return getContext<RowOpener | undefined>(KEY) ?? FALLBACK;
+}

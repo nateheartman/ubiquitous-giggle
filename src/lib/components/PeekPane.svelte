@@ -19,6 +19,7 @@
   import { prefs } from '../prefs.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
+  import type { Page } from '../types';
 
   let { areaWidth }: { areaWidth: number } = $props();
 
@@ -33,9 +34,14 @@
   const showingRoom = $derived(showing?.sharedRoom ?? null);
 
   const loader = createPageLoader(() => showingId, () => showingKind, () => showingRoom);
-  const page = $derived(loader.page);
+  // The last page loaded stays while the panel closes: the editor saves it
+  // as it goes, and the loader has already let go of it by then.
+  let page = $state<Page | null>(null);
   $effect(() => {
-    if (page && scroller) scroller.scrollTop = 0;
+    const loaded = loader.page;
+    if (!loaded) return;
+    page = loaded;
+    if (scroller) scroller.scrollTop = 0;
   });
 
   const width = $derived(peek.width(areaWidth));
@@ -48,10 +54,20 @@
     });
   });
 
+  /**
+   * Esc closes the peek, unless something smaller is open and takes it
+   * first: a menu, a pop-over, the slash menu, a dialog, or a field being
+   * typed in. This listens before anything else (capture), because the
+   * editor marks every Esc as handled, so "already handled" can't tell.
+   */
   function onkeydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented || !peek.pageId) return;
-    if (ui.searchOpen || ui.settingsOpen) return;
+    if (e.key !== 'Escape' || !peek.pageId) return;
+    if (ui.searchOpen || ui.settingsOpen || ui.menu) return;
+    const target = e.target as Element | null;
+    if (target?.closest?.('input, textarea, select, .popover')) return;
+    if (document.querySelector('.suggest, .db-pop, [aria-modal="true"]')) return;
     e.preventDefault();
+    e.stopPropagation();
     peek.close();
   }
 
@@ -91,7 +107,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window onkeydowncapture={onkeydown} />
 <svelte:document onpointerdowncapture={onpointerdown} />
 
 {#if peek.pageId}

@@ -28,6 +28,7 @@
   import { CALC_LABELS, CALC_SHORT, EDITABLE, TYPES, TYPE_GROUPS, TYPE_GROUP_LABELS, calcsFor, checkboxText, typeInfo } from './schema';
   import { GUTTER, freezeEligibility, planFreeze } from './freeze';
   import { comboLabel } from '../shortcuts.svelte';
+  import { useRowOpener } from './row-opener';
   import { t } from '../i18n';
   import { fmt } from '../i18n/format';
   import Rich from '../i18n/Rich.svelte';
@@ -49,6 +50,7 @@
     embedded?: boolean;
   } = $props();
   const scope = useViewScope();
+  const opener = useRowOpener();
 
   const WIDTH: Partial<Record<PropertyType, number>> = {
     title: 280, text: 220, number: 120, select: 150, status: 150, multiSelect: 200, date: 160, checkbox: 90, url: 190,
@@ -506,7 +508,7 @@
       move(e.shiftKey ? 'left' : 'right');
     } else if (k === 'Enter' && mod) {
       e.preventDefault();
-      if (flat[sel.r]) store.open(flat[sel.r].id);
+      if (flat[sel.r]) opener.open(flat[sel.r].id);
     } else if (k === 'Enter' || k === 'F2') {
       e.preventDefault();
       startEdit(sel);
@@ -860,7 +862,7 @@
                 <Icon name="corner-down-right" size={12} />
               </button>
             {/if}
-            <button class="open" tabindex="-1" onclick={() => store.open(row.id)} data-tip={t('dbTable.row.openAsPage')} data-tip-key={comboLabel('Mod+Enter')}>
+            <button class="open" tabindex="-1" data-row-open onclick={(e) => opener.open(row.id, e)} data-tip={opener.openIn() === 'peek' ? t('dbTable.row.openInPeek') : t('dbTable.row.openAsPage')} data-tip-key={comboLabel('Mod+Enter')}>
               <Icon name="expand" size={12} /> {t('common.actions.open')}
             </button>
           </span>

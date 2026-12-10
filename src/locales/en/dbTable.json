@@ -53,6 +53,8 @@
     "addSubItem": "Add a sub-item",
     "@addSubItem": "button on a row's title cell that adds a row nested under it",
     "openAsPage": "Open as a page",
+    "openInPeek": "Open in side peek",
+    "@openInPeek": "tooltip of the Open button on a row's title cell when the view opens rows in the side peek (a panel over the right of the window)",
     "@openAsPage": "tooltip of the Open button on a row's title cell: every row is also a page"
   },
   "selection": {

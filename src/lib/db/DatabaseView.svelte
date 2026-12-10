@@ -30,6 +30,7 @@
   import { ui } from '../ui.svelte';
   import { randomIcon } from '../page-icon';
   import { ViewScope, provideViewScope } from './view-scope.svelte';
+  import { provideRowOpener } from './row-opener';
   import { OPS, THIS_PAGE, ruleActive, ruleText } from './query';
   import { isGroup, rulesOf, toTree, viewTree, withFilter } from './filter-tree';
   import { option } from './schema';
@@ -101,6 +102,7 @@
     return { ...v, config: withFilter(v.config, { id: 'pinned', match: 'and', items: [pinned.rule] }) };
   });
   const result = $derived(view ? databases.query(id, shown, search) : { rows: [], groups: null });
+  provideRowOpener({ view: () => shown, result: () => result });
   const total = $derived(databases.rowCount(id));
   // Its rows are read the first time it's shown.
   const ready = $derived(databases.ready(id));
