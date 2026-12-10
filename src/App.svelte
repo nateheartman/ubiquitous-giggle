@@ -37,6 +37,8 @@
   import { CLOUD_FEATURES } from './lib/features';
   import { initSync } from './lib/sync/entry.svelte';
   import SplitPane from './lib/components/SplitPane.svelte';
+  import PeekPane from './lib/components/PeekPane.svelte';
+  import { peek } from './lib/peek.svelte';
   import { split } from './lib/split.svelte';
   import { zoomIn, zoomOut, zoomReset } from './lib/zoom.svelte';
   import { changeLook } from './lib/look-transition';
@@ -126,6 +128,8 @@
     settings: () => (ui.settingsOpen = true),
     help: () => (ui.shortcutsHelp = !ui.shortcutsHelp),
     split: () => split.toggle(),
+    peekPrev: () => peek.prev(),
+    peekNext: () => peek.next(),
     back: () => store.back(),
     forward: () => store.forward(),
     newTab: () => tabs.newTab(),
@@ -463,6 +467,7 @@
       </div>
     {/if}
     <SplitDrop tiled={showSplit} narrow={panesWidth < 720} />
+    <PeekPane areaWidth={panesWidth} />
     </div>
   </main>
 </div>

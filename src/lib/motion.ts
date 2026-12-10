@@ -75,3 +75,21 @@ export function swap(_node: Element, { duration = 200, scale = 0.6 } = {}) {
     css: (t: number, u: number) => `opacity: ${t}; transform: scale(${1 - u * (1 - scale)});`,
   };
 }
+
+/** The side peek arrives from the right edge. */
+export function slideIn(_node: Element, { duration = 220 } = {}) {
+  return {
+    duration: reduced() ? 0 : duration,
+    easing: expoOut,
+    css: (_t: number, u: number) => `transform: translateX(${u * 100}%);`,
+  };
+}
+
+/** …and leaves the same way, a little quicker. */
+export function slideOut(_node: Element, { duration = 160 } = {}) {
+  return {
+    duration: reduced() ? 0 : duration,
+    easing: cubicOut,
+    css: (_t: number, u: number) => `transform: translateX(${u * 100}%);`,
+  };
+}

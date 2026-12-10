@@ -26,6 +26,8 @@ export type ShortcutId =
   | 'settings'
   | 'help'
   | 'split'
+  | 'peekPrev'
+  | 'peekNext'
   | 'back'
   | 'forward'
   | 'newTab'
@@ -67,6 +69,8 @@ const ALL_SHORTCUTS: ShortcutDef[] = [
   // Mac: ⌃⌘S like Finder and Notes; ⌘\ stays as a second key (1Password claims it system-wide).
   { id: 'sidebar', label: t('settings.commands.sidebar'), group: 'general', defaults: isMac ? ['Mod+Ctrl+KeyS', 'Mod+Backslash'] : ['Mod+Backslash'] },
   { id: 'split', label: t('settings.commands.split'), group: 'general', defaults: ['Mod+Shift+Backslash'] },
+  { id: 'peekPrev', label: t('settings.commands.peekPrev'), group: 'general', defaults: ['Mod+Shift+KeyK'] },
+  { id: 'peekNext', label: t('settings.commands.peekNext'), group: 'general', defaults: ['Mod+Shift+KeyJ'] },
   { id: 'theme', label: t('settings.commands.theme'), group: 'general', defaults: ['Mod+Shift+KeyL'] },
   { id: 'settings', label: t('common.views.settings'), group: 'general', defaults: ['Mod+Comma'] },
   { id: 'help', label: t('settings.commands.help'), group: 'general', defaults: ['Mod+Slash'] },

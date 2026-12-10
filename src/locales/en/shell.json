@@ -199,6 +199,21 @@
     "addInside": "Add a page inside",
     "@addInside": "tooltip of the + button on a sidebar page: makes a new page inside it"
   },
+  "peek": {
+    "expand": "Open as full page",
+    "@expand": "side peek header button: opens the peeked database row as the main page",
+    "prev": "Previous row",
+    "@prev": "side peek header button: shows the row above in the database view",
+    "next": "Next row",
+    "@next": "side peek header button: shows the row below in the database view",
+    "close": "Close",
+    "@close": "side peek header button that closes the panel",
+    "duplicate": "This page is already open beside you",
+    "@duplicate": "shown in the side peek instead of the page when it's already open in the main view or split view",
+    "resize": "Resize peek",
+    "@resize": "screen-reader name of the side peek's left edge, dragged to change its width"
+  },
+  "@peek": "the side peek: a database row's page in a panel sliding over the right of the window",
   "splitPane": {
     "label": "Side page",
     "@label": "screen-reader name of the second page shown beside the main one in split view",

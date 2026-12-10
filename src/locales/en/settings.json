@@ -564,6 +564,10 @@
     "@calendar": "heading over the shortcuts that work in the calendar"
   },
   "commands": {
+    "peekPrev": "Peek: previous row",
+    "@peekPrev": "shortcut name: the side peek shows the row above",
+    "peekNext": "Peek: next row",
+    "@peekNext": "shortcut name: the side peek shows the row below",
     "search": "Search everything",
     "newPage": "New page",
     "capture": "Quick Capture",
