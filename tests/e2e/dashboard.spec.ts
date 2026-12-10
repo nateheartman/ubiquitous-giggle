@@ -58,15 +58,16 @@ async function filterBlock(page: Page, match: 'And' | 'Or', rules: [string, stri
   await page.keyboard.press('Escape');
 }
 
-/** Makes a task from the linked block's New button: it opens as a page, whose Project and Priority are read, and then the dashboard is shown again. */
+/** Makes a task from the linked block's New button: it opens in the side peek, whose Project and Priority are read, and then the peek is closed. */
 async function newTask(page: Page, title: string) {
   await page.locator('.database-block button.new').click();
-  await expect(page.locator('h1.title')).toBeVisible();
+  await expect(page.locator('.peek h1.title')).toBeVisible();
   await page.keyboard.type(title);
   await page.waitForTimeout(300);
-  const field = (name: string) => page.locator('.props .prop', { has: page.locator('.name', { hasText: name }) }).locator('.value');
+  const field = (name: string) => page.locator('.peek .props .prop', { has: page.locator('.name', { hasText: name }) }).locator('.value');
   const got = { project: (await field('Project').innerText()).trim(), priority: (await field('Priority').innerText()).trim() };
-  await page.locator('.icon-btn[data-tip="Back"]').click();
+  await page.locator('.peek-head .close').click();
+  await expect(page.locator('.peek')).toHaveCount(0);
   await expect(page.locator('.database-block')).toBeVisible();
   return got;
 }
@@ -121,7 +122,8 @@ test('a Tasks view filtered "Area is Health" files new tasks under that area', a
   await linkView(page, 'Tasks', 'Board');
   await filterBlock(page, 'And', [['Area', 'Health']]);
   await page.locator('.database-block button.new').click();
-  await expect(page.locator('h1.title')).toBeVisible();
+  // The new task opens in the side peek, its title ready to type in.
+  await expect(page.locator('.peek h1.title')).toBeFocused();
   await page.keyboard.type('Run');
   await page.waitForTimeout(400);
   await expect.poll(() => pageOf(page, 'Run')).toEqual({ tags: [], area: 'Health' });

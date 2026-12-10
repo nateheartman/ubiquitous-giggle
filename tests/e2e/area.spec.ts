@@ -45,7 +45,9 @@ async function setProjectCell(page: Page, row: string, project: string) {
 /** Opens a row of the open table as a page. */
 async function openRow(page: Page, name: string) {
   await rowOf(page, name).hover();
-  await rowOf(page, name).locator('.open[data-tip="Open as a page"]').click();
+  await rowOf(page, name).locator('.open[data-tip="Open in side peek"]').click();
+  // Rows open in the side peek; its button opens the full page.
+  await page.click('.peek-head .expand');
   await expect(title(page)).toHaveText(name);
 }
 

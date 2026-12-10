@@ -84,7 +84,9 @@ async function setUp(page: Page) {
 async function archiveLaunch(page: Page) {
   await openDatabase(page, 'Projects');
   await rowOf(page, 'Launch').hover();
-  await rowOf(page, 'Launch').locator('.open[data-tip="Open as a page"]').click();
+  await rowOf(page, 'Launch').locator('.open[data-tip="Open in side peek"]').click();
+  // Rows open in the side peek; its button opens the full page.
+  await page.click('.peek-head .expand');
   await expect(title(page)).toHaveText('Launch');
   await page.locator('.titlebar .icon-btn[data-tip="More"]').click();
   await page.getByRole('menuitem', { name: 'Archive' }).click();

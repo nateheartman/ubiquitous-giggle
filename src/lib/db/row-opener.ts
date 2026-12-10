@@ -31,6 +31,7 @@ const FALLBACK: RowOpener = {
   openIn: () => 'page',
 };
 
+
 export function provideRowOpener(get: { view: () => DbView | undefined; result: () => { rows: DbRow[]; groups: Group[] | null } }): RowOpener {
   const opener: RowOpener = {
     openIn: () => (get.view()?.config.openIn === 'page' ? 'page' : 'peek'),
@@ -40,7 +41,8 @@ export function provideRowOpener(get: { view: () => DbView | undefined; result: 
       const action = rowAction(mods, view?.config.openIn);
       if (action === 'tab') tabs.openPage(id, { focus: false });
       else if (action === 'split') split.show(id);
-      else if (action === 'page') store.open(id);
+      // An Area opens its own screen, which a peek can't show.
+      else if (action === 'page' || store.opensAsArea(id)) store.open(id);
       else peek.show(id, opts?.alone ? [id] : rowOrder(get.result(), view?.config.collapsed));
     },
   };
