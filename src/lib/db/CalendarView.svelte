@@ -10,6 +10,7 @@
   import { colorVar } from '../colors';
   import { prefs } from '../prefs.svelte';
   import { store } from '../store.svelte';
+  import { useRowOpener } from './row-opener';
   import { t } from '../i18n';
   import { fmt } from '../i18n/format';
   import { addDaysIso } from './query';
@@ -17,6 +18,7 @@
   import type { DateValue, DbRow, DbView, Property } from '../types';
 
   let { dbId, view, rows, onsettings }: { dbId: string; view: DbView; rows: DbRow[]; onsettings: () => void } = $props();
+  const opener = useRowOpener();
 
   const prop = $derived(databases.prop(dbId, view.config.dateProp));
   const editable = $derived(prop?.type === 'date');
@@ -154,7 +156,8 @@
                   drag = null;
                   over = null;
                 }}
-                onclick={() => store.open(item.row.id)}
+                data-row-open
+                onclick={(e) => opener.open(item.row.id, e)}
               >
                 {#if item.time}<span class="time">{timeFmt(item.time)}</span>{/if}
                 {#if page?.icon}<span><PageIcon icon={page.icon} /></span>{/if}

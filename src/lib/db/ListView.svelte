@@ -7,6 +7,7 @@
   import { archiveItems } from '../page-actions';
   import { databases } from '../databases.svelte';
   import { store } from '../store.svelte';
+  import { useRowOpener } from './row-opener';
   import { ui } from '../ui.svelte';
   import { t } from '../i18n';
   import { fmt } from '../i18n/format';
@@ -15,6 +16,7 @@
   import type { DbRow, DbView, Property } from '../types';
 
   let { dbId, view, rows, groups }: { dbId: string; view: DbView; rows: DbRow[]; groups: Group[] | null } = $props();
+  const opener = useRowOpener();
 
   const c = $derived(view.config);
   const AUTO_SKIP = new Set(['title', 'created', 'edited', 'text', 'id']);
@@ -79,7 +81,7 @@
       x: e.clientX,
       y: e.clientY,
       items: [
-        { label: t('common.actions.open'), icon: 'expand', action: () => store.open(row.id) },
+        { label: t('common.actions.open'), icon: 'expand', action: () => opener.open(row.id) },
         ...(databases.subItems(dbId) ? [{ label: t('dbViews.list.addSubItem'), icon: 'corner-down-right', action: () => void add(null, row) }] : []),
         { label: t('common.actions.duplicate'), icon: 'copy', action: () => void databases.duplicateRows([row.id]) },
         { label: t('dbViews.list.saveAsTemplate'), icon: 'template', action: () => void databases.newTemplate(dbId, row) },
@@ -127,7 +129,7 @@
               data-tip={t('dbViews.list.subItems', { count: k })}><Icon name="chevron-right" size={12} stroke={2.4} /></button
             >
           {/if}
-        <button class="line" class:nested onclick={() => store.open(row.id)} oncontextmenu={(e) => menu(e, row)}>
+        <button class="line" class:nested data-row-open onclick={(e) => opener.open(row.id, e)} oncontextmenu={(e) => menu(e, row)}>
           <span class="lead">{#if page?.icon}<PageIcon icon={page.icon} />{:else}<Icon name="page" size={15} />{/if}</span>
           <span class="title" class:untitled={!page?.title}>{page?.title || t('common.untitled')}</span>
           <span class="allProps">

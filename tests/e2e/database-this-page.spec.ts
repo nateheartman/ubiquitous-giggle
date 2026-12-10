@@ -33,6 +33,8 @@ async function openRow(page: Page, title: string) {
   const c = page.locator('.td[data-c="0"]', { hasText: title }).first();
   await c.hover();
   await c.locator('.open').click({ force: true });
+  // Rows open in the side peek; its button opens the full page.
+  await page.click('.peek-head .expand');
   await expect(page.locator('h1.title')).toHaveText(title);
 }
 

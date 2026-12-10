@@ -9,6 +9,7 @@
   import { fileUrl, normalizeFileUrl } from '../api';
   import { library } from '../library.svelte';
   import { store } from '../store.svelte';
+  import { useRowOpener } from './row-opener';
   import { ui } from '../ui.svelte';
   import { t } from '../i18n';
   import type { DbRow, DbView, Property } from '../types';
@@ -30,6 +31,7 @@
     editTitle?: boolean;
     ondone?: () => void;
   } = $props();
+  const opener = useRowOpener();
 
   const page = $derived(store.byId.get(row.id));
   const AUTO_SKIP = new Set(['title', 'created', 'edited', 'id', 'text']);
@@ -82,7 +84,7 @@
       x: e.clientX,
       y: e.clientY,
       items: [
-        { label: t('common.actions.open'), icon: 'expand', action: () => store.open(row.id) },
+        { label: t('common.actions.open'), icon: 'expand', action: () => opener.open(row.id) },
         { label: t('common.actions.duplicate'), icon: 'copy', action: () => void databases.duplicateRows([row.id]) },
         { separator: true },
         ...archiveItems(row.id),
@@ -93,7 +95,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="card" role="button" tabindex="0" onclick={() => !editTitle && store.open(row.id)} onkeydown={(e) => e.key === 'Enter' && !editTitle && store.open(row.id)} oncontextmenu={menu}>
+<div class="card" role="button" tabindex="0" data-row-open onclick={(e) => !editTitle && opener.open(row.id, e)} onkeydown={(e) => e.key === 'Enter' && !editTitle && opener.open(row.id, e)} oncontextmenu={menu}>
   {#if picture}
     <div class="cover"><img src={picture} alt="" loading="lazy" draggable="false" /></div>
   {/if}

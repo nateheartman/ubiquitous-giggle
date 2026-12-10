@@ -39,6 +39,9 @@
   const dates = $derived(allProps.filter((p) => p.type === 'date' || p.type === 'created' || p.type === 'edited'));
   const numbers = $derived(allProps.filter((p) => p.type === 'number' || ((p.type === 'formula' || p.type === 'rollup') && databases.kind(dbId, p) === 'number')));
 
+  /** Views whose rows open as pages (a form adds rows, a chart has none). */
+  const OPENS_ROWS = new Set<ViewType>(['table', 'board', 'list', 'gallery', 'calendar', 'timeline']);
+
   function set(patch: Partial<DbView['config']>) {
     scope.updateView(dbId, view.id, patch);
   }
@@ -205,6 +208,20 @@
         <option value="page">{t('dbTable.view.firstImage')}</option>
         {#each allProps.filter((p) => p.type === 'files') as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
       </select>
+    </div>
+  {/if}
+  {#if OPENS_ROWS.has(view.type)}
+    <div class="pop-row">
+      <span class="label">{t('dbTable.view.openIn')}</span>
+      <Segmented
+        label={t('dbTable.view.openIn')}
+        value={c.openIn ?? 'peek'}
+        options={[
+          { value: 'peek', label: t('dbTable.view.openInPeek') },
+          { value: 'page', label: t('dbTable.view.openInPage') },
+        ]}
+        onchange={(v) => set({ openIn: v as 'peek' | 'page' })}
+      />
     </div>
   {/if}
   {#if view.type === 'table'}

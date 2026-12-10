@@ -183,6 +183,8 @@ test('board, numbers, sums, formulas, pasting and undo', async ({ page }) => {
   await test.step('a row opens as a page and Back returns', async () => {
     await page.locator('.tr').first().hover();
     await page.locator('.tr').first().locator('.open').click();
+    // Rows open in the side peek; its button opens the full page.
+    await page.click('.peek-head .expand');
     await expect(page.locator('h1.title')).not.toHaveText('Homework');
     await page.keyboard.press('Alt+ArrowLeft');
     await expect(page.locator('h1.title')).toHaveText('Homework');

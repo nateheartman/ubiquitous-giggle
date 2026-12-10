@@ -51,7 +51,7 @@ test('table rows open in the side peek', async ({ page }) => {
     await page.click('.peek-head .expand');
     await expect(peekEl(page)).toHaveCount(0);
     await expect(crumb).toContainText('Essay');
-    await page.click('.sidebar .db-row:has-text("Homework"), [role=tree] .row:has-text("Homework")');
+    await page.locator('.sidebar .db-row', { hasText: 'Homework' }).first().click();
     await expect(crumb).toContainText('Homework');
   });
 
@@ -124,5 +124,90 @@ test('table rows open in the side peek', async ({ page }) => {
     await page.locator('.td[data-r="2"][data-c="0"]').click({ modifiers: ['Shift'] });
     await expect(page.locator('.td.in-range').first()).toBeVisible();
     await expect(tabsEl(page)).toHaveCount(before);
+  });
+});
+
+test('board cards peek, step, and follow the view setting', async ({ page }) => {
+  await open(page);
+  await homework(page);
+  await page.click('.tab:has-text("Board")');
+  const card = (name: string) => page.locator('.card', { hasText: name }).first();
+  const crumb = page.locator('.titlebar .crumb.current');
+
+  await test.step('board peeks', async () => {
+    await card('Essay').click();
+    await expect(peekEl(page).locator('h1.title')).toHaveText('Essay');
+    await expect(crumb).toContainText('Homework');
+  });
+
+  await test.step('switch rows', async () => {
+    await page.evaluate(() => {
+      const el = document.querySelector('.peek');
+      (window as any).__peekEl = el;
+    });
+    await card('Reading').click();
+    await expect(peekEl(page).locator('h1.title')).toHaveText('Reading');
+    expect(await page.evaluate(() => (window as any).__peekEl === document.querySelector('.peek'))).toBe(true);
+  });
+
+  await test.step('step', async () => {
+    await card('Essay').click();
+    await expect(page.locator('.peek-head .prev')).toBeDisabled();
+    await page.click('.peek-head .next');
+    await expect(peekEl(page).locator('h1.title')).toHaveText('Lab report');
+    await page.keyboard.press('ControlOrMeta+Shift+KeyJ');
+    await expect(peekEl(page).locator('h1.title')).toHaveText('Reading');
+    await expect(page.locator('.peek-head .next')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(peekEl(page)).toHaveCount(0);
+  });
+
+  await test.step('setting', async () => {
+    await page.click('.tools .icon-btn[aria-label="View settings"]');
+    await page.locator('.db-pop').last().getByRole('radio', { name: 'Full page' }).click();
+    await page.keyboard.press('Escape');
+    // A view's settings are saved 400 ms after the last change.
+    await page.waitForTimeout(600);
+    await card('Essay').click();
+    await expect(crumb).toContainText('Essay');
+    await expect(peekEl(page)).toHaveCount(0);
+    await page.reload();
+    await page.waitForTimeout(800);
+    await page.locator('.sidebar .db-row', { hasText: 'Homework' }).first().click();
+    await page.click('.tab:has-text("Board")');
+    await card('Reading').click();
+    await expect(crumb).toContainText('Reading');
+    await expect(peekEl(page)).toHaveCount(0);
+  });
+});
+
+test('new cards and linked views peek too', async ({ page }) => {
+  await open(page);
+  await homework(page);
+
+  await test.step('new card peeks', async () => {
+    await page.click('.tab:has-text("Board")');
+    await page.click('button.new');
+    await expect(peekEl(page)).toBeVisible();
+    await expect(peekEl(page).locator('h1.title')).toBeFocused();
+    await page.keyboard.type('Quiz');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.card', { hasText: 'Quiz' })).toHaveCount(1);
+  });
+
+  await test.step('linked view peeks', async () => {
+    await page.locator('[role=tree] .row', { hasText: 'Getting started' }).first().click();
+    await page.click('.ProseMirror');
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/linked');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Enter');
+    await page.click('.menu .item:has-text("Homework")');
+    await page.locator('.database-block .tab:has-text("All tasks")').click();
+    await page.locator('.database-block .td[data-r="0"]').first().hover();
+    await page.locator('.database-block .td[data-r="0"] button.open:has-text("Open")').click();
+    await expect(peekEl(page)).toBeVisible();
+    await expect(page.locator('.titlebar .crumb.current')).toContainText('Getting started');
   });
 });

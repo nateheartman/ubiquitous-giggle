@@ -12,6 +12,7 @@
   import { library } from '../library.svelte';
   import { builtins } from '../builtins.svelte';
   import { store } from '../store.svelte';
+  import { useRowOpener } from './row-opener';
   import { tags } from '../tags.svelte';
   import { ui } from '../ui.svelte';
   import { t } from '../i18n';
@@ -37,6 +38,7 @@
     /** A checkbox was clicked (the caller decides whether it's editable here). */
     oncheck?: () => void;
   } = $props();
+  const opener = useRowOpener();
 
   const v = $derived(databases.get(row, prop));
   const page = $derived(store.byId.get(row.id));
@@ -184,9 +186,10 @@
       <button
         class="chip-link"
         tabindex="-1"
+        data-row-open
         onclick={(e) => {
           e.stopPropagation();
-          store.open(id);
+          opener.open(id, e, { alone: true });
         }}
       >
         {#if p?.icon}<span class="emoji small"><PageIcon icon={p.icon} /></span>{:else}<Icon name="page" size={12} />{/if}<span>{p?.title || t('common.untitled')}</span>

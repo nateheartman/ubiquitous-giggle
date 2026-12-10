@@ -17,6 +17,12 @@ class Peek {
   #id = $state<string | null>(null);
   /** The rows in the order the view that opened the peek shows them. */
   order = $state<string[]>([]);
+  /**
+   * Close without sliding out: the main side is taking over (the page itself,
+   * or somewhere new), and while a panel slides out its contents stay as
+   * they were, which would leave the page open in two editors for a moment.
+   */
+  quiet = $state(false);
   /** What had the keyboard before the peek opened, to give it back. */
   returnFocus: HTMLElement | null = null;
   /** Where the main side and the tabs were when the peek opened. */
@@ -53,6 +59,7 @@ class Peek {
       this.returnFocus = active instanceof HTMLElement ? active : null;
       this.#from = { place: store.place, tab: tabs.activeId };
     }
+    this.quiet = false;
     this.order = order;
     this.#id = id;
   }
@@ -83,6 +90,7 @@ class Peek {
   expand() {
     const id = this.pageId;
     this.returnFocus = null;
+    this.quiet = true;
     this.close();
     if (id) store.open(id);
   }
@@ -93,6 +101,7 @@ class Peek {
     const from = this.#from;
     if (!this.pageId || (from && (!samePlace(from.place, store.place) || from.tab !== tabs.activeId))) {
       this.returnFocus = null;
+      this.quiet = true;
       this.close();
     }
   }

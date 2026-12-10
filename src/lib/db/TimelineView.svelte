@@ -14,6 +14,7 @@
   import { colorVar } from '../colors';
   import { prefs } from '../prefs.svelte';
   import { store } from '../store.svelte';
+  import { useRowOpener } from './row-opener';
   import { ui } from '../ui.svelte';
   import { t, type MessageKey } from '../i18n';
   import { fmt } from '../i18n/format';
@@ -23,6 +24,7 @@
   import type { DateValue, DbRow, DbView, ViewConfig } from '../types';
 
   let { dbId, view, rows, onsettings }: { dbId: string; view: DbView; rows: DbRow[]; onsettings: () => void } = $props();
+  const opener = useRowOpener();
   const scope = useViewScope();
 
   type Scale = NonNullable<ViewConfig['scale']>;
@@ -208,7 +210,7 @@
     if (e.button !== 0) return;
     e.stopPropagation();
     if (!editable) {
-      if (mode === 'move') store.open(row.id);
+      if (mode === 'move') opener.open(row.id, e);
       return;
     }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -227,7 +229,7 @@
     drag = null;
     if (!d) return;
     if (!d.moved) {
-      if (d.mode === 'move') store.open(row.id);
+      if (d.mode === 'move') opener.open(row.id);
       return;
     }
     if (!d.delta || !prop) return;
@@ -289,7 +291,7 @@
   async function add() {
     if (!prop || !editable) {
       const row = await databases.addRow(dbId, { view });
-      if (row) store.open(row.id);
+      if (row) opener.open(row.id);
       return;
     }
     const cells = endProp ? { [prop.id]: { start: clock.today }, [endProp.id]: { start: addDaysIso(clock.today, 2) } } : { [prop.id]: { start: clock.today, end: addDaysIso(clock.today, 2) } };
@@ -392,7 +394,7 @@
                       aria-label={t('dbViews.titleField')}
                     />
                   {:else}
-                    <button class="title" onclick={() => store.open(row.id)} ondblclick={() => (naming = row.id)}>
+                    <button class="title" data-row-open onclick={(e) => opener.open(row.id, e)} ondblclick={() => (naming = row.id)}>
                       {#if page?.icon}<span class="emoji"><PageIcon icon={page.icon} /></span>{:else}<Icon name="page" size={14} />{/if}
                       <span class="t" class:untitled={!page?.title}>{page?.title || t('common.untitled')}</span>
                     </button>
@@ -427,7 +429,8 @@
                     onpointermove={onBarMove}
                     onpointerup={() => onBarUp(row)}
                     onpointercancel={() => (drag = null)}
-                    onkeydown={(e) => e.key === 'Enter' && store.open(row.id)}
+                    data-row-open
+                    onkeydown={(e) => e.key === 'Enter' && opener.open(row.id, e)}
                   >
                     {#if editable}
                       <span class="grip left" onpointerdown={(e) => onBarDown(e, row, 'start')} onpointermove={onBarMove} onpointerup={() => onBarUp(row)}></span>

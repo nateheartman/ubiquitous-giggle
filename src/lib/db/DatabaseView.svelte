@@ -102,7 +102,7 @@
     return { ...v, config: withFilter(v.config, { id: 'pinned', match: 'and', items: [pinned.rule] }) };
   });
   const result = $derived(view ? databases.query(id, shown, search) : { rows: [], groups: null });
-  provideRowOpener({ view: () => shown, result: () => result });
+  const opener = provideRowOpener({ view: () => shown, result: () => result });
   const total = $derived(databases.rowCount(id));
   // Its rows are read the first time it's shown.
   const ready = $derived(databases.ready(id));
@@ -306,7 +306,7 @@
     }
     const row = await databases.addRow(id, { view: shown, template });
     if (row) {
-      store.open(row.id);
+      opener.open(row.id);
       ui.focusTitle = row.id;
     }
   }

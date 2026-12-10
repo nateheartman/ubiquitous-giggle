@@ -152,7 +152,9 @@ test('Quick Capture: a to-do lands in Tasks › Unsorted, a note in Notes › In
     await openDatabase(page, 'Notes', 'Inbox');
     await expect(rowOf(page, 'Venue ideas')).toHaveCount(1);
     await rowOf(page, 'Venue ideas').hover();
-    await rowOf(page, 'Venue ideas').locator('.open[data-tip="Open as a page"]').click();
+    await rowOf(page, 'Venue ideas').locator('.open[data-tip="Open in side peek"]').click();
+    // Rows open in the side peek; its button opens the full page.
+    await page.click('.peek-head .expand');
     await expect(title(page)).toHaveText('Venue ideas');
     await expect(page.locator('.prose')).toContainText('The old library has a hall');
   });

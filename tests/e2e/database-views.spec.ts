@@ -61,6 +61,8 @@ test('duplicating a database copies its rows and views', async ({ page }) => {
     const cell = page.locator('.td[data-r="0"][data-c="0"]');
     await cell.hover();
     await cell.locator('.open').click({ force: true });
+    // Rows open in the side peek; its button opens the full page.
+    await page.click('.peek-head .expand');
     await expect(page.locator('h1.title')).toHaveText('The Left Hand of Darkness');
   });
 });

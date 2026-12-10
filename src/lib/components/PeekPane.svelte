@@ -121,7 +121,7 @@
     tabindex="-1"
     style:width="{width}px"
     in:slideIn
-    out:slideOut
+    out:slideOut={{ duration: peek.quiet ? 0 : 160 }}
   >
     <!-- A focusable separator is a resize control (arrow keys move it). -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
