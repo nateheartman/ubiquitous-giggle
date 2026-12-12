@@ -71,6 +71,8 @@ window.addEventListener(
 $effect.root(() => {
   $effect(() => {
     const z = prefs.zoom;
+    // The traffic lights don't zoom: the room kept for them (app.css) undoes it.
+    document.documentElement.style.setProperty('--zoom', String(z));
     if (NATIVE) void getCurrentWebview().setZoom(z).catch(() => {});
     else document.documentElement.style.zoom = z === 1 ? '' : String(z);
   });

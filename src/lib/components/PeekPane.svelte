@@ -48,11 +48,13 @@
 
   const width = $derived(peek.width(areaWidth));
 
-  // Opening it gives it the keyboard (unless a new row's title is about to take it).
+  // Opening it gives it the keyboard (unless a new row's title is about to take it),
+  // without scrolling: it's still off to the right as it slides in, and a plain
+  // focus() would scroll the whole page area sideways to reach it.
   $effect(() => {
     if (!root) return;
     void tick().then(() => {
-      if (root && !root.contains(document.activeElement) && ui.focusTitle !== peek.pageId) root.focus();
+      if (root && !root.contains(document.activeElement) && ui.focusTitle !== peek.pageId) root.focus({ preventScroll: true });
     });
   });
 

@@ -256,3 +256,19 @@ test('review fixes: fresh body, split while peeking, live order, archiving', asy
     await expect(peekEl(page)).toHaveCount(0);
   });
 });
+
+test('opening the peek never scrolls the app sideways', async ({ page }) => {
+  await open(page);
+  await homework(page);
+  await page.evaluate(() => {
+    (window as any).__sx = 0;
+    document.addEventListener('scroll', (e) => {
+      const el = e.target as Element;
+      (window as any).__sx = Math.max((window as any).__sx, Math.abs(el.scrollLeft ?? 0));
+    }, true);
+  });
+  await clickOpen(page, 0);
+  await expect(peekEl(page)).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => (window as any).__sx)).toBe(0);
+});

@@ -53,6 +53,7 @@
   --titlebar-h: 48px;
   /* Room for the window buttons macOS draws at the top left (none elsewhere). */
   --traffic-lights: 0px;
+  --traffic-lights-room: 0px;
   --page-width: 708px;
   --page-pad: clamp(48px, 9vw, 112px);
 
@@ -2214,6 +2215,9 @@ select.pop-input {
    (tauri.macos.conf.json places them in the middle of the title bar). */
 :root.mac {
   --traffic-lights: 72px;
+  /* The same room in page pixels: the buttons don't zoom with the page
+     (zoom.svelte.ts sets --zoom), so the room kept for them undoes it. */
+  --traffic-lights-room: calc(var(--traffic-lights) / var(--zoom, 1));
   /* macOS draws rounder, continuous window corners. */
   --r-window: var(--r-xl);
   --window-corner: var(--corner);

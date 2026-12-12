@@ -27,3 +27,17 @@ test('with the sidebar hidden the title bar keeps clear of them', async ({ page,
   const pad = await page.locator('.titlebar').evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
   expect(pad).toBeGreaterThanOrEqual(72);
 });
+
+test('zoomed out, the room for the traffic lights stays their size on screen', async ({ page, mod }) => {
+  await open(page);
+  await page.keyboard.press(`${mod}+Minus`);
+  await page.keyboard.press(`${mod}+Minus`);
+  await page.keyboard.press(`${mod}+Minus`);
+  // On screen: the header's left padding (page px) times the zoom.
+  const onScreen = await page.locator('.sidebar .head').evaluate((el) => {
+    const zoom = Number(document.documentElement.style.zoom || 1);
+    return { zoom, px: parseFloat(getComputedStyle(el).paddingLeft) * zoom };
+  });
+  expect(onScreen.zoom).toBeLessThan(1);
+  expect(onScreen.px).toBeGreaterThanOrEqual(72);
+});

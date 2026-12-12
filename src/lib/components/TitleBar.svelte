@@ -258,7 +258,7 @@
 <style>
   /* With the sidebar hidden, the title bar holds the corner macOS draws its window buttons in. */
   .titlebar.bare {
-    padding-left: var(--traffic-lights);
+    padding-left: var(--traffic-lights-room);
   }
   .titlebar {
     position: relative;
