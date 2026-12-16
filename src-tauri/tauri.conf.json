@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ThoughtNotes",
+  "productName": "ThoughtCraft",
   "version": "0.3.0",
   "identifier": "com.nateheartman.thoughtnotes",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "ThoughtNotes",
+        "title": "ThoughtCraft",
         "width": 1280,
         "height": 820,
         "minWidth": 720,

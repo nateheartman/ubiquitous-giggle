@@ -338,7 +338,7 @@ mod tests {
         let tauri = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let read = |name: &str| std::fs::read_to_string(tauri.join(name)).unwrap();
 
-        // The scheme the installers register is the only one. ThoughtNotes names
+        // The scheme the installers register is the only one. ThoughtCraft names
         // it thoughtnotes (Thought Desk's thoughtdesk:// would claim its links),
         // and nothing listens for it: the sign-in page it served is never shown.
         let conf: serde_json::Value = serde_json::from_str(&read("tauri.conf.json")).unwrap();

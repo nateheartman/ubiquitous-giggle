@@ -480,7 +480,7 @@
             <div class="group">
               <div class="group-row">
                 <div class="row-label">{t('settings.about.version', { version: info?.version ?? '' })}</div>
-                <!-- No update check: ThoughtNotes has no feed of its own yet, and Thought Desk's would replace it. -->
+                <!-- No update check: ThoughtCraft has no feed of its own yet, and Thought Desk's would replace it. -->
                 {#if CLOUD_FEATURES}
                   {#if updates.progress !== null}
                     <span class="value"

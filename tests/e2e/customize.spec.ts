@@ -147,7 +147,7 @@ test('a chosen folder that is missing at start-up is pointed out', async ({ page
   await expect(page.getByText('Chosen folder not found')).toBeVisible();
 });
 
-test('Home has no sponsor goal: ThoughtNotes hides the upstream author\'s online features', async ({ page }) => {
+test('Home has no sponsor goal: ThoughtCraft hides the upstream author\'s online features', async ({ page }) => {
   await open(page);
   await sidebar(page).getByRole('button', { name: 'Home' }).click();
   await expect(page.locator('.home .view-title')).toBeVisible();

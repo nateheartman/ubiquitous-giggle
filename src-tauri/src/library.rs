@@ -259,7 +259,7 @@ impl Db {
         };
         let path = self.files_dir.join(stored);
         if !path.exists() {
-            return fail("The file is missing from the ThoughtNotes folder");
+            return fail("The file is missing from the ThoughtCraft folder");
         }
         Ok((path, name))
     }

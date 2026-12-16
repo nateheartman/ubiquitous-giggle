@@ -256,7 +256,7 @@
         // Pages decide where to start, so events and files load alongside.
         await Promise.all([events.load(), library.load(), tags.load(), databases.load(), store.load()]);
         tabs.init();
-        // Thought Desk's online features start here; ThoughtNotes never signs in (features.ts).
+        // Thought Desk's online features start here; ThoughtCraft never signs in (features.ts).
         if (CLOUD_FEATURES) {
           void account.init();
           friends.init();

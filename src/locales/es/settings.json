@@ -85,7 +85,7 @@
       "syncing": "Sincronizando…",
       "offline": "Sin conexión, se pondrá al día",
       "clock": "El reloj de tu equipo no está en hora",
-      "update": "Actualiza ThoughtNotes para seguir sincronizando",
+      "update": "Actualiza ThoughtCraft para seguir sincronizando",
       "full": "El almacenamiento de sincronización está lleno",
       "gone": "La copia sincronizada se eliminó. Tus notas aquí están a salvo. Desactiva y vuelve a activar la sincronización para empezar una nueva.",
       "error": "La sincronización tuvo un problema y lo intentará de nuevo",
@@ -104,13 +104,13 @@
     "deleteCopy": "Eliminar copia sincronizada",
     "deleteConfirm": {
       "title": "¿Eliminar la copia sincronizada?",
-      "message": "Esto borra de la nube todo lo que ThoughtNotes sincronizó y no se puede deshacer: no se podrá recuperar nada del servidor. Tus otros equipos dejarán de sincronizar. Las notas en tus equipos se quedan.",
+      "message": "Esto borra de la nube todo lo que ThoughtCraft sincronizó y no se puede deshacer: no se podrá recuperar nada del servidor. Tus otros equipos dejarán de sincronizar. Las notas en tus equipos se quedan.",
       "confirm": "Eliminar copia sincronizada"
     },
     "errors": {
       "offline": "No se puede conectar con el servidor de sincronización. Revisa tu conexión e inténtalo de nuevo.",
       "clock": "El reloj de este equipo se desvía más de diez minutos. Corrige la hora e inténtalo de nuevo.",
-      "update": "Actualiza ThoughtNotes para usar la sincronización.",
+      "update": "Actualiza ThoughtCraft para usar la sincronización.",
       "taken": "La sincronización se acaba de configurar en otro equipo. Escribe su clave de recuperación.",
       "generic": "No se pudo iniciar la sincronización. Inténtalo de nuevo en un momento.",
       "gone": "La copia sincronizada de este equipo ya se eliminó o se reemplazó, así que no se borró nada.",
@@ -126,7 +126,7 @@
       "delete": "Eliminar copia de seguridad",
       "deleteConfirm": {
         "title": "¿Eliminar la copia de seguridad?",
-        "message": "Esto elimina la copia de tus notas hecha antes de activar la sincronización. No se puede deshacer, y tus notas en ThoughtNotes no se tocan.",
+        "message": "Esto elimina la copia de tus notas hecha antes de activar la sincronización. No se puede deshacer, y tus notas en ThoughtCraft no se tocan.",
         "confirm": "Eliminar copia de seguridad"
       }
     }
@@ -234,9 +234,9 @@
     "title": "Captura rápida",
     "@title": "Configuración → General: encabezado del grupo sobre Captura rápida, la pequeña ventana para anotar una nota o tarea (un nombre de función)",
     "anywhere": "Capturar desde cualquier lugar",
-    "anywhereHint": "{shortcut} abre Captura rápida incluso cuando ThoughtNotes está en segundo plano",
+    "anywhereHint": "{shortcut} abre Captura rápida incluso cuando ThoughtCraft está en segundo plano",
     "@anywhereHint": "Configuración → Captura rápida; {shortcut} son las teclas que lo abren, como Ctrl+Shift+Espacio",
-    "anywhereHintNoShortcut": "Su atajo abre Captura rápida incluso cuando ThoughtNotes está en segundo plano"
+    "anywhereHintNoShortcut": "Su atajo abre Captura rápida incluso cuando ThoughtCraft está en segundo plano"
   },
   "calendar": {
     "title": "Calendario",
@@ -298,10 +298,10 @@
     "change": "Cambiar…",
     "@change": "Configuración → Almacenamiento → Ubicación: botón que elige otra carpeta para guardar las notas",
     "missing": "Carpeta elegida no encontrada",
-    "missingHint": "{path} no estaba cuando empezó ThoughtNotes, así que estas son las notas de su propia carpeta. Conecta la unidad y reinicia, o sigue usando esta carpeta.",
+    "missingHint": "{path} no estaba cuando empezó ThoughtCraft, así que estas son las notas de su propia carpeta. Conecta la unidad y reinicia, o sigue usando esta carpeta.",
     "@missingHint": "Configuración → Almacenamiento, cuando la carpeta elegida para las notas no se encuentra (una unidad desconectada); {path} es la ruta de esa carpeta",
     "useThisFolder": "Usar esta carpeta",
-    "ownFolder": "La propia carpeta de ThoughtNotes",
+    "ownFolder": "La propia carpeta de ThoughtCraft",
     "useDefault": "Usar predeterminada",
     "export": "Exportar todas las notas",
     "exportHint": "Cada página como un archivo Markdown, en carpetas como la barra lateral, con bases de datos como CSV y los archivos que utilizan.",
@@ -313,7 +313,7 @@
   "about": {
     "title": "Acerca de",
     "@title": "Configuración → General: encabezado del grupo con la versión de la aplicación, las actualizaciones y la pantalla de bienvenida",
-    "version": "ThoughtNotes {version}",
+    "version": "ThoughtCraft {version}",
     "@version": "Configuración → General → Acerca de: el nombre y la versión de la aplicación; {version} es el número de versión, como 0.8.0",
     "updating": "Actualizando…",
     "@updating": "Configuración → General → Acerca de: se muestra mientras se descarga una actualización",

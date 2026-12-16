@@ -4,6 +4,6 @@
 <dict>
 	<!-- /meet: shown in the system's microphone prompt. -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>ThoughtNotes uses the microphone only while you record a meeting. The audio is turned into text on this Mac and never leaves it.</string>
+	<string>ThoughtCraft uses the microphone only while you record a meeting. The audio is turned into text on this Mac and never leaves it.</string>
 </dict>
 </plist>

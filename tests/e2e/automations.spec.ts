@@ -266,7 +266,7 @@ test('a scheduled rule notifies people with the pages a filter finds (Run now), 
 
   const ed = await newRule(page, 'Morning list');
   await ed.locator('.trigger select').first().selectOption('schedule');
-  await expect(ed.locator('.trigger')).toContainText('only while ThoughtNotes is open');
+  await expect(ed.locator('.trigger')).toContainText('only while ThoughtCraft is open');
   // A schedule can't edit the trigger page.
   await expect(ed.locator('select.add-action option[value="set"]')).toBeDisabled();
   const vars = await addAction(page, 'vars');
