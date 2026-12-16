@@ -7,6 +7,7 @@
    * recent pages and a search to pick one.
    */
   import { paneSize } from '../pane-size';
+  import { scrollMemory } from '../scroll-memory';
   import { dragLater, endDrag, pageDragImage } from './TreeItem.svelte';
   import { tick } from 'svelte';
   import Icon from './Icon.svelte';
@@ -35,11 +36,21 @@
   const showingKind = $derived(showing?.kind);
   const showingRoom = $derived(showing?.sharedRoom ?? null);
 
+  /** Where each note was scrolled to, so it reopens there. */
+  const place = scrollMemory(() => scroller);
+
   // Load the page (with its body) whenever what the pane shows changes.
   const loader = createPageLoader(() => showingId, () => showingKind, () => showingRoom);
   const page = $derived(loader.page);
+  // Leaving a note stops its place being updated while the next one loads;
+  // once the next is loaded, it opens where it was last scrolled to.
   $effect(() => {
-    if (page && scroller) scroller.scrollTop = 0;
+    void showingId;
+    void showingRoom;
+    place.leave();
+  });
+  $effect(() => {
+    if (page && scroller) void place.show(page.id);
   });
 
   // An empty pane is ready for typing a page's name.
@@ -99,7 +110,7 @@
     </div>
   </header>
 
-  <div class="pane-scroller" bind:this={scroller} use:paneSize>
+  <div class="pane-scroller" bind:this={scroller} use:paneSize onscroll={place.scrolled}>
     {#if showing?.kind === 'database'}
       {#if databases.loaded}
         {#key showing.id}<DatabaseView id={showing.id} />{/key}
