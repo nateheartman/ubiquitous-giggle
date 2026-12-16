@@ -75,13 +75,13 @@ pub fn install<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
     };
 
     let about = AboutMetadataBuilder::new()
-        .name(Some("ThoughtNotes"))
+        .name(Some("ThoughtCraft"))
         .version(Some(env!("CARGO_PKG_VERSION")))
         .comments(Some("A fast, local-first notes workspace. Based on Thought Desk by Kusule."))
         .license(Some("AGPL-3.0-or-later"))
         .build();
 
-    let app_menu = SubmenuBuilder::new(handle, "ThoughtNotes")
+    let app_menu = SubmenuBuilder::new(handle, "ThoughtCraft")
         .about(Some(about))
         .separator()
         .item(&item("settings", "Settings…", Some("Cmd+,"))?)
@@ -92,7 +92,7 @@ pub fn install<R: Runtime>(app: &tauri::App<R>) -> tauri::Result<()> {
         .hide_others()
         .show_all()
         .separator()
-        .item(&item("quit", "Quit ThoughtNotes", Some("Cmd+Q"))?)
+        .item(&item("quit", "Quit ThoughtCraft", Some("Cmd+Q"))?)
         .build()?;
 
     let file = SubmenuBuilder::new(handle, "File")

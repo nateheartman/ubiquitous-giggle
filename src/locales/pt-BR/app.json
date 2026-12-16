@@ -23,22 +23,22 @@
   },
   "updates": {
     "browserOnly": "As atualizações são verificadas no app instalado.",
-    "ready": "Thought Desk {version} está pronto para instalar",
+    "ready": "ThoughtCraft {version} está pronto para instalar",
     "install": "Atualizar",
-    "upToDate": "Thought Desk está atualizado."
+    "upToDate": "ThoughtCraft está atualizado."
   },
   "dataFolder": {
     "moving": "Movendo suas notas…",
     "chooseTitle": "Escolha uma pasta para suas notas",
     "openExisting": {
       "title": "Abrir as notas dessa pasta?",
-      "message": "{folder} já tem notas do Thought Desk. O Thought Desk vai reiniciar com elas no lugar das notas abertas agora, que ficam onde estão. Para mover as notas abertas agora, escolha uma pasta vazia.",
-      "messageChanged": "{folder} já tem notas do Thought Desk, alteradas pela última vez em {date}. O Thought Desk vai reiniciar com elas no lugar das notas abertas agora, que ficam onde estão. Para mover as notas abertas agora, escolha uma pasta vazia.",
+      "message": "{folder} já tem notas do ThoughtCraft. O ThoughtCraft vai reiniciar com elas no lugar das notas abertas agora, que ficam onde estão. Para mover as notas abertas agora, escolha uma pasta vazia.",
+      "messageChanged": "{folder} já tem notas do ThoughtCraft, alteradas pela última vez em {date}. O ThoughtCraft vai reiniciar com elas no lugar das notas abertas agora, que ficam onde estão. Para mover as notas abertas agora, escolha uma pasta vazia.",
       "confirm": "Abrir essas notas"
     },
     "move": {
       "title": "Guardar suas notas nesta pasta?",
-      "message": "Suas notas e arquivos são copiados para {folder}, e o Thought Desk reinicia usando essa cópia. A pasta onde estão agora mantém a cópia dela como backup. Não abra a mesma pasta em dois computadores ao mesmo tempo.",
+      "message": "Suas notas e arquivos são copiados para {folder}, e o ThoughtCraft reinicia usando essa cópia. A pasta onde estão agora mantém a cópia dela como backup. Não abra a mesma pasta em dois computadores ao mesmo tempo.",
       "confirm": "Mover notas"
     },
     "cloud": {
@@ -48,15 +48,15 @@
     },
     "keepDefault": {
       "title": "Continuar usando esta pasta?",
-      "message": "O Thought Desk para de procurar a pasta que você escolheu e continua usando as notas da pasta dele, as que estão abertas agora. Nada na pasta que você escolheu é alterado.",
+      "message": "O ThoughtCraft para de procurar a pasta que você escolheu e continua usando as notas da pasta dele, as que estão abertas agora. Nada na pasta que você escolheu é alterado.",
       "confirm": "Usar esta pasta"
     },
     "moveBack": {
-      "title": "Voltar para a pasta do próprio Thought Desk?",
-      "message": "Suas notas e arquivos são copiados de volta para a pasta do próprio Thought Desk, e ele reinicia usando essa cópia. A pasta que você escolheu mantém a cópia dela, e notas mais antigas na pasta do Thought Desk são guardadas numa pasta “{replaced}”, não excluídas.",
+      "title": "Voltar para a pasta do próprio ThoughtCraft?",
+      "message": "Suas notas e arquivos são copiados de volta para a pasta do próprio ThoughtCraft, e ele reinicia usando essa cópia. A pasta que você escolheu mantém a cópia dela, e notas mais antigas na pasta do ThoughtCraft são guardadas numa pasta “{replaced}”, não excluídas.",
       "confirm": "Mover notas de volta"
     },
-    "missing": "Sua pasta de notas ({folder}) não está lá, então o Thought Desk abriu a pasta dele. Conecte o disco e reinicie.",
+    "missing": "Sua pasta de notas ({folder}) não está lá, então o ThoughtCraft abriu a pasta dele. Conecte o disco e reinicie.",
     "restart": "Reiniciar"
   },
   "backups": {

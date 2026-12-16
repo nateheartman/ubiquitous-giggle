@@ -7,8 +7,8 @@ import { test, expect, open, MOD } from './fixtures';
 import { EMAIL_CODE, FakeCloud } from './fake-cloud';
 import { CLOUD_FEATURES } from '../../src/lib/features';
 
-// Thought Desk's online features are hidden in ThoughtNotes (src/lib/features.ts).
-test.skip(!CLOUD_FEATURES, 'ThoughtNotes hides cloud features');
+// Thought Desk's online features are hidden in ThoughtCraft (src/lib/features.ts).
+test.skip(!CLOUD_FEATURES, 'ThoughtCraft hides cloud features');
 
 const GB = 1024 ** 3;
 /** What the stand-in's recovery key is, as the stand-in wraps it. */

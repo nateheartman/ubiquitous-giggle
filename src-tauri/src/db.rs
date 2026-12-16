@@ -575,7 +575,7 @@ ALTER TABLE databases ADD COLUMN role TEXT NOT NULL DEFAULT '';
 CREATE UNIQUE INDEX databases_role ON databases(role) WHERE role <> '';
 ";
 
-const WELCOME_HTML: &str = r#"<p>ThoughtNotes is a quiet place to write. Everything stays on this computer, in a single local database.</p>
+const WELCOME_HTML: &str = r#"<p>ThoughtCraft is a quiet place to write. Everything stays on this computer, in a single local database.</p>
 <h2>The basics</h2>
 <ul data-type="taskList">
 <li data-type="taskItem" data-checked="true"><p>Open this page</p></li>

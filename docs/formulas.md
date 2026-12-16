@@ -1,6 +1,6 @@
 # Formulas
 
-A formula property works out a value from the other properties of a row. ThoughtNotes formulas follow Notion's Formulas 2.0 closely, so most formulas copied from Notion guides work as they are. Everything that worked in earlier versions still works and still gives the same result.
+A formula property works out a value from the other properties of a row. ThoughtCraft formulas follow Notion's Formulas 2.0 closely, so most formulas copied from Notion guides work as they are. Everything that worked in earlier versions still works and still gives the same result.
 
 ```
 {Price} * {Quantity}

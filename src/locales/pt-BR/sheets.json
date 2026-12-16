@@ -57,7 +57,7 @@
     "selectAll": "Selecionar tudo",
     "include": "Incluir {title}",
     "firstOnly": "Só o primeiro",
-    "firstOnlyTip": "Esta repetição é mais do que o Thought Desk consegue mostrar; só a primeira ocorrência é importada",
+    "firstOnlyTip": "Esta repetição é mais do que o ThoughtCraft consegue mostrar; só a primeira ocorrência é importada",
     "update": "Atualizar",
     "updateTip": "Importado antes; será atualizado",
     "importAs": "Importar como",
@@ -229,7 +229,7 @@
   },
   "importIntro": {
     "title": "Traga suas notas com você",
-    "body": "O Thought Desk agora importa do Obsidian, do Notion ou de qualquer pasta de Markdown. Nada do que você tem aqui muda.",
+    "body": "O ThoughtCraft agora importa do Obsidian, do Notion ou de qualquer pasta de Markdown. Nada do que você tem aqui muda.",
     "import": "Importar notas…",
     "notNow": "Agora não"
   }

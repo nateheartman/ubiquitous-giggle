@@ -1,6 +1,6 @@
 {
-  "welcome": "Welcome to ThoughtNotes",
-  "@welcome": "heading of the first screen a new install shows, also that screen's name for screen readers. ThoughtNotes is the app's name: keep it as it is",
+  "welcome": "Welcome to ThoughtCraft",
+  "@welcome": "heading of the first screen a new install shows, also that screen's name for screen readers. ThoughtCraft is the app's name: keep it as it is",
   "lead": "Your notes, areas and deadlines in one quiet place. Everything stays on this computer.",
   "@lead": "line under the welcome heading",
   "nameLabel": "What should we call you?",
@@ -77,8 +77,8 @@
   "@skip": "button on the first welcome step while no name is typed: goes on without one",
   "continue": "Continue",
   "@continue": "button that goes on to the next welcome step",
-  "start": "Start using ThoughtNotes",
-  "@start": "button on the last welcome step that closes it and opens Home. ThoughtNotes is the app's name: keep it as it is",
+  "start": "Start using ThoughtCraft",
+  "@start": "button on the last welcome step that closes it and opens Home. ThoughtCraft is the app's name: keep it as it is",
   "stepOf": "Step {step} of {total}",
   "@stepOf": "screen-reader name of the dots that show progress through the welcome; {step} is the current step's number, {total} how many steps there are",
   "search": {

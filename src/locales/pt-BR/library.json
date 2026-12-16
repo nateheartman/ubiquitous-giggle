@@ -72,7 +72,7 @@
   "preview": {
     "label": "Pré-visualização do arquivo",
     "unreadable": "Não foi possível ler este arquivo.",
-    "missing": "Este arquivo não está mais na pasta do Thought Desk.",
+    "missing": "Este arquivo não está mais na pasta do ThoughtCraft.",
     "noPreview": "Sem pré-visualização para este tipo de arquivo.",
     "openInDefaultApp": "Abrir no app padrão",
     "details": "Detalhes",

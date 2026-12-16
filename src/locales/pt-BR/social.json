@@ -198,7 +198,7 @@
     "tooManyCodes": "Códigos errados demais. Peça um novo.",
     "tooManyTries": "Tentativas demais por enquanto. Espere um minuto e tente de novo.",
     "notEmail": "Isso não parece um endereço de e-mail.",
-    "notSetUp": "O login ainda não está configurado nesta cópia do Thought Desk.",
+    "notSetUp": "O login ainda não está configurado nesta cópia do ThoughtCraft.",
     "signInOffline": "Não foi possível acessar o serviço de login. Verifique sua conexão com a internet.",
     "usernameTaken": "Esse nome de usuário já está em uso.",
     "usernameRule": "Use de 3 a 20 letras minúsculas, dígitos ou _.",

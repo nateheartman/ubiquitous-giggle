@@ -30,7 +30,7 @@ test('known sites: the official embed form, from the site’s own address', () =
       {
         provider: 'figma',
         url: 'https://www.figma.com/design/abcDEF1234567890/Roadmap?node-id=1-2',
-        src: `https://www.figma.com/embed?embed_host=thoughtdesk&url=${encodeURIComponent('https://www.figma.com/design/abcDEF1234567890/Roadmap?node-id=1-2')}`,
+        src: `https://www.figma.com/embed?embed_host=thoughtcraft&url=${encodeURIComponent('https://www.figma.com/design/abcDEF1234567890/Roadmap?node-id=1-2')}`,
       },
     ],
     // Google's documents: the preview, or a published one's embedded form.

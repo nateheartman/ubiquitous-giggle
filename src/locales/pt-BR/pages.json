@@ -82,7 +82,7 @@
       "one": "{count} página exportada para {folder}",
       "other": "{count} páginas exportadas para {folder}"
     },
-    "folderName": "Exportação do Thought Desk {date}",
+    "folderName": "Exportação do ThoughtCraft {date}",
     "attachmentsFolder": "anexos",
     "databasesFolder": "Bancos de dados",
     "reservedName": "{name} (página)",

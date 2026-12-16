@@ -1,5 +1,5 @@
 {
-  "welcome": "Boas-vindas ao Thought Desk",
+  "welcome": "Boas-vindas ao ThoughtCraft",
   "lead": "Suas notas, aulas e prazos em um lugar tranquilo. Tudo fica neste computador.",
   "nameLabel": "Como devemos chamar você?",
   "namePlaceholder": "Seu nome",
@@ -44,7 +44,7 @@
   "back": "Voltar",
   "skip": "Pular",
   "continue": "Continuar",
-  "start": "Começar a usar o Thought Desk",
+  "start": "Começar a usar o ThoughtCraft",
   "stepOf": "Etapa {step} de {total}",
   "search": {
     "placeholder": "Buscar páginas, atividades, eventos e arquivos",

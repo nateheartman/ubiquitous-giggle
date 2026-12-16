@@ -273,7 +273,7 @@ pub fn download(dir: &Path, list: &[&Model], cancel: &AtomicBool, on_progress: &
 
 fn fetch_one(dir: &Path, m: &Model, cancel: &AtomicBool, tick: &mut dyn FnMut(u64, &'static str)) -> Result<(), String> {
     if !HOSTS.iter().any(|h| m.url.starts_with(h)) {
-        return Err("That model isn't hosted where ThoughtNotes expects.".into());
+        return Err("That model isn't hosted where ThoughtCraft expects.".into());
     }
     let part = dir.join(format!("{}.part", m.file));
     let mut have = fs::metadata(&part).map(|md| md.len()).unwrap_or(0);
@@ -286,7 +286,7 @@ fn fetch_one(dir: &Path, m: &Model, cancel: &AtomicBool, tick: &mut dyn FnMut(u6
             .timeout_connect(Some(Duration::from_secs(30)))
             .timeout_per_read(Some(Duration::from_secs(60)))
             .http_status_as_error(false)
-            .user_agent("ThoughtNotes model download")
+            .user_agent("ThoughtCraft model download")
             .build()
             .into();
         let mut req = agent.get(m.url);

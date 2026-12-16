@@ -13,7 +13,7 @@ Open a database and click **⚡ Automations** in its toolbar. A rule reads as a 
 - Several triggers: **Any of these occur**, or **All of these occur** (within about 3 seconds, on the same page).
 - **Only if the page matches…**: conditions, the same filters as views, checked on the trigger page after the change.
 - A schedule stands alone (no other triggers), and can't use **Edit property**: there's no trigger page.
-- **Scheduled rules run only while ThoughtNotes is open.** It's a desktop app with no background service; a time missed while it was closed isn't made up.
+- **Scheduled rules run only while ThoughtCraft is open.** It's a desktop app with no background service; a time missed while it was closed isn't made up.
 
 ## Then (actions)
 

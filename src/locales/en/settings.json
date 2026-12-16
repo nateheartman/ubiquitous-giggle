@@ -164,7 +164,7 @@
       "@offline": "Settings → Account: this computer can't reach the sync server and will try again by itself",
       "clock": "Your computer's clock is off",
       "@clock": "Settings → Account: sync is paused because this computer's time is far from the real time",
-      "update": "Update ThoughtNotes to keep syncing",
+      "update": "Update ThoughtCraft to keep syncing",
       "@update": "Settings → Account: a newer version of the app wrote notes this version can't read",
       "full": "Sync storage is full",
       "@full": "Settings → Account: short status when no more can be uploaded",
@@ -197,14 +197,14 @@
     "deleteConfirm": {
       "title": "Delete the Synced Copy?",
       "@title": "title of the question asked before the cloud copy is deleted",
-      "message": "This removes everything ThoughtNotes synced from the cloud, and it can't be undone: nothing on the server can be got back. Your other computers stop syncing. The notes on your computers stay.",
+      "message": "This removes everything ThoughtCraft synced from the cloud, and it can't be undone: nothing on the server can be got back. Your other computers stop syncing. The notes on your computers stay.",
       "confirm": "Delete Synced Copy",
       "@confirm": "button that confirms deleting the synced copy; it cannot be undone"
     },
     "errors": {
       "offline": "Can't reach the sync server. Check your connection and try again.",
       "clock": "This computer's clock is more than ten minutes off. Fix the time, then try again.",
-      "update": "Update ThoughtNotes to use sync.",
+      "update": "Update ThoughtCraft to use sync.",
       "taken": "Sync was just set up on another computer. Enter its recovery key.",
       "generic": "Sync couldn't start. Try again in a moment.",
       "gone": "This computer's synced copy was already deleted or replaced, so nothing was deleted.",
@@ -226,7 +226,7 @@
       "delete": "Delete Backup",
       "deleteConfirm": {
         "title": "Delete the Backup?",
-        "message": "This deletes the copy of your notes made before sync was turned on. It can't be undone, and your notes in ThoughtNotes are not touched.",
+        "message": "This deletes the copy of your notes made before sync was turned on. It can't be undone, and your notes in ThoughtCraft are not touched.",
         "confirm": "Delete Backup",
         "@title": "title of the question asked before the backup from before sync is deleted",
         "@confirm": "button that confirms deleting the backup"
@@ -342,9 +342,9 @@
     "title": "Quick Capture",
     "@title": "Settings → General: heading of the group about Quick Capture, the small window for jotting down a note or to-do (a feature name)",
     "anywhere": "Capture from anywhere",
-    "anywhereHint": "{shortcut} opens Quick Capture even when ThoughtNotes is in the background",
+    "anywhereHint": "{shortcut} opens Quick Capture even when ThoughtCraft is in the background",
     "@anywhereHint": "Settings → Quick Capture; {shortcut} is the keys that open it, like Ctrl+Shift+Space",
-    "anywhereHintNoShortcut": "Its shortcut opens Quick Capture even when ThoughtNotes is in the background"
+    "anywhereHintNoShortcut": "Its shortcut opens Quick Capture even when ThoughtCraft is in the background"
   },
   "calendar": {
     "title": "Calendar",
@@ -508,10 +508,10 @@
     "change": "Change…",
     "@change": "Settings → Storage → Location: button that picks another folder to keep the notes in",
     "missing": "Chosen folder not found",
-    "missingHint": "{path} wasn't there when ThoughtNotes started, so these are the notes in its own folder. Connect the drive and restart, or keep using this folder.",
+    "missingHint": "{path} wasn't there when ThoughtCraft started, so these are the notes in its own folder. Connect the drive and restart, or keep using this folder.",
     "@missingHint": "Settings → Storage, when the folder chosen for the notes is missing (an unplugged drive); {path} is that folder's path",
     "useThisFolder": "Use This Folder",
-    "ownFolder": "ThoughtNotes' own folder",
+    "ownFolder": "ThoughtCraft' own folder",
     "useDefault": "Use Default",
     "cloud": "This folder is in {service}",
     "@cloud": "Settings → Storage, under Location, when the notes folder is inside a cloud drive's folder; {service} is the drive's name (OneDrive, Dropbox, iCloud Drive or Google Drive)",
@@ -551,7 +551,7 @@
   "about": {
     "title": "About",
     "@title": "Settings → General: heading of the group with the app's version, updates and the welcome screen",
-    "version": "ThoughtNotes {version}",
+    "version": "ThoughtCraft {version}",
     "@version": "Settings → General → About: the app's name and version; {version} is the version number, like 0.8.0",
     "updating": "Updating…",
     "@updating": "Settings → General → About: shown while an update is downloading",
@@ -818,7 +818,7 @@
       "@hint": "explains the Slack webhook field",
       "test": "Send a test",
       "@test": "button that posts a test message to the Slack webhook",
-      "testMessage": "ThoughtNotes automations can post here.",
+      "testMessage": "ThoughtCraft automations can post here.",
       "@testMessage": "the test message posted to Slack",
       "testOk": "Slack accepted the test message.",
       "@testOk": "toast after the Slack test worked",
@@ -828,7 +828,7 @@
     "schedule": {
       "label": "Scheduled automations",
       "@label": "Settings › Automations: a heading about recurring automations",
-      "hint": "They run while ThoughtNotes is open. A desktop app has no background service, so a time missed while it was closed isn't made up.",
+      "hint": "They run while ThoughtCraft is open. A desktop app has no background service, so a time missed while it was closed isn't made up.",
       "@hint": "honest note: scheduled automations need the app open"
     },
     "privacy": {

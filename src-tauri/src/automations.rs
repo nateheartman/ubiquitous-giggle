@@ -176,7 +176,7 @@ pub fn post_json(url: &str, body: &str) -> Result<PostReply> {
     let mut resp = agent
         .post(url.trim())
         .header("Content-Type", "application/json")
-        .header("User-Agent", "ThoughtNotes-Automations")
+        .header("User-Agent", "ThoughtCraft-Automations")
         .send(body)
         .map_err(|e| crate::db::Error(format!("Couldn't reach {}: {e}", url.trim())))?;
     let status = resp.status().as_u16();

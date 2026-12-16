@@ -392,7 +392,7 @@ fn main() {
             meet::meeting_summary_cancel,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building ThoughtNotes")
+        .expect("error while building ThoughtCraft")
         .run(|app, event| match event {
             // macOS: Cmd+Q from the Dock menu or the system. Save first, then
             // quit (`quit_app`, or after a short grace period).

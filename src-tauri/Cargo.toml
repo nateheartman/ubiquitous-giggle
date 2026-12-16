@@ -1,7 +1,7 @@
 [package]
 name = "thought-desk"
-version = "0.3.0"
-description = "ThoughtNotes - a fast, local-first notes workspace (macOS fork of Thought Desk)"
+version = "0.4.0"
+description = "ThoughtCraft - a fast, local-first notes workspace (macOS fork of Thought Desk)"
 authors = ["Kusule", "Nate Heartman"]
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/nateheartman/ubiquitous-giggle"

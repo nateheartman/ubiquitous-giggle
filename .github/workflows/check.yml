@@ -101,7 +101,7 @@ jobs:
       - run: npm ci
 
       # The relay in server/ belongs to Thought Desk's online features, which
-      # ThoughtNotes hides (src/lib/features.ts), so it isn't built or tested.
+      # ThoughtCraft hides (src/lib/features.ts), so it isn't built or tested.
 
       - name: Get Chromium
         run: npx playwright install --with-deps chromium

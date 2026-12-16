@@ -224,7 +224,7 @@ const PROVIDERS: readonly Provider[] = [
       if (parts.length < 2 || !['file', 'design', 'proto', 'board', 'slides', 'deck'].includes(parts[0]) || !/^[A-Za-z0-9]{10,128}$/.test(parts[1])) return null;
       const url = new URL(secure(u));
       url.hostname = 'www.figma.com';
-      return { url: url.href, src: `https://www.figma.com/embed?embed_host=thoughtdesk&url=${encodeURIComponent(url.href)}` };
+      return { url: url.href, src: `https://www.figma.com/embed?embed_host=thoughtcraft&url=${encodeURIComponent(url.href)}` };
     },
     width: 640,
     height: 450,

@@ -142,8 +142,8 @@
       "other": "Exported {count} pages to {folder}"
     },
     "@done": "message after every note was exported; {count} counts the pages and databases written, {folder} is the new folder's name in Downloads",
-    "folderName": "ThoughtNotes export {date}",
-    "@folderName": "name of the folder an export of all notes makes in Downloads; {date} is the day, written 2026-10-27. Keep ThoughtNotes (the app's name). Avoid / \\ : * ? \" < > |",
+    "folderName": "ThoughtCraft export {date}",
+    "@folderName": "name of the folder an export of all notes makes in Downloads; {date} is the day, written 2026-10-27. Keep ThoughtCraft (the app's name). Avoid / \\ : * ? \" < > |",
     "attachmentsFolder": "attachments",
     "@attachmentsFolder": "name of the folder in an export of all notes that holds the pictures and files the pages use; lowercase, as note apps like Obsidian name it. Avoid / \\ : * ? \" < > |",
     "databasesFolder": "Databases",

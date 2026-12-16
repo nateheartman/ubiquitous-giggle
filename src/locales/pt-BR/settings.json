@@ -23,20 +23,20 @@
     "signedOutHint": "Entre para adicionar amigos e escrever juntos. Suas notas continuam neste computador.",
     "signIn": "Entrar…",
     "delete": {
-      "heading": "Saindo do Thought Desk",
+      "heading": "Saindo do ThoughtCraft",
       "label": "Excluir conta",
       "hint": "Exclui de vez seu login, perfil, amigos e cópia sincronizada. As notas neste computador continuam.",
       "button": "Excluir conta…",
       "title": "Excluir sua conta?",
       "titleFor": "Excluir a conta {who}?",
-      "message": "Isso exclui seu login, seu perfil e amigos, sua cópia sincronizada e o que o assistente contabilizou, e cancela o Thought Desk Pro. Não é possível desfazer. As notas neste computador continuam.",
+      "message": "Isso exclui seu login, seu perfil e amigos, sua cópia sincronizada e o que o assistente contabilizou, e cancela o ThoughtCraft Pro. Não é possível desfazer. As notas neste computador continuam.",
       "confirm": "Excluir conta",
       "codeTitle": "Digite o código que enviamos",
       "codeMessage": "Para confirmar que é você, enviamos um código de 6 dígitos para {email}.",
       "codePlaceholder": "Código de 6 dígitos",
       "done": "Sua conta foi excluída.",
       "signedOut": "Entre primeiro.",
-      "offline": "Não foi possível acessar o servidor do Thought Desk, então nada foi excluído. Verifique sua conexão e tente de novo.",
+      "offline": "Não foi possível acessar o servidor do ThoughtCraft, então nada foi excluído. Verifique sua conexão e tente de novo.",
       "unproved": "Seu login precisa ser confirmado de novo. Nada foi excluído. Tente mais uma vez.",
       "failed": "Não foi possível excluir a conta agora. Nada foi excluído. Tente de novo daqui a pouco, ou escreva para support@thoughtdesk.org.",
       "unavailable": "A conta não pode ser excluída por aqui agora. Escreva para support@thoughtdesk.org e nós a excluímos para você."
@@ -101,7 +101,7 @@
       "syncing": "Sincronizando…",
       "offline": "Offline, vai se atualizar depois",
       "clock": "O relógio do seu computador está errado",
-      "update": "Atualize o Thought Desk para continuar sincronizando",
+      "update": "Atualize o ThoughtCraft para continuar sincronizando",
       "full": "O armazenamento de sincronização está cheio",
       "gone": "A cópia sincronizada foi excluída. Suas notas aqui estão seguras. Desative e ative a sincronização de novo para começar uma nova.",
       "error": "A sincronização encontrou um problema e vai tentar de novo",
@@ -120,13 +120,13 @@
     "deleteCopy": "Excluir cópia sincronizada",
     "deleteConfirm": {
       "title": "Excluir a cópia sincronizada?",
-      "message": "Isso remove da nuvem tudo o que o Thought Desk sincronizou, e não é possível desfazer: nada no servidor pode ser recuperado. Seus outros computadores param de sincronizar. As notas nos seus computadores continuam.",
+      "message": "Isso remove da nuvem tudo o que o ThoughtCraft sincronizou, e não é possível desfazer: nada no servidor pode ser recuperado. Seus outros computadores param de sincronizar. As notas nos seus computadores continuam.",
       "confirm": "Excluir cópia sincronizada"
     },
     "errors": {
       "offline": "Não foi possível acessar o servidor de sincronização. Verifique sua conexão e tente de novo.",
       "clock": "O relógio deste computador está errado em mais de dez minutos. Acerte a hora e tente de novo.",
-      "update": "Atualize o Thought Desk para usar a sincronização.",
+      "update": "Atualize o ThoughtCraft para usar a sincronização.",
       "taken": "A sincronização acabou de ser configurada em outro computador. Digite a chave de recuperação dele.",
       "generic": "Não foi possível iniciar a sincronização. Tente de novo daqui a pouco.",
       "gone": "A cópia sincronizada deste computador já tinha sido excluída ou substituída, então nada foi excluído.",
@@ -143,7 +143,7 @@
       "delete": "Excluir backup",
       "deleteConfirm": {
         "title": "Excluir o backup?",
-        "message": "Isso exclui a cópia das suas notas feita antes de ativar a sincronização. Não é possível desfazer, e suas notas no Thought Desk não são alteradas.",
+        "message": "Isso exclui a cópia das suas notas feita antes de ativar a sincronização. Não é possível desfazer, e suas notas no ThoughtCraft não são alteradas.",
         "confirm": "Excluir backup"
       }
     }
@@ -218,8 +218,8 @@
   "capture": {
     "title": "Captura rápida",
     "anywhere": "Capturar de qualquer lugar",
-    "anywhereHint": "{shortcut} abre a Captura rápida mesmo com o Thought Desk em segundo plano",
-    "anywhereHintNoShortcut": "O atalho dela abre a Captura rápida mesmo com o Thought Desk em segundo plano"
+    "anywhereHint": "{shortcut} abre a Captura rápida mesmo com o ThoughtCraft em segundo plano",
+    "anywhereHintNoShortcut": "O atalho dela abre a Captura rápida mesmo com o ThoughtCraft em segundo plano"
   },
   "calendar": {
     "title": "Calendário",
@@ -262,25 +262,25 @@
     "pathCopied": "Caminho da pasta copiado",
     "change": "Alterar…",
     "missing": "Pasta escolhida não encontrada",
-    "missingHint": "{path} não estava lá quando o Thought Desk iniciou, então estas são as notas da pasta dele. Conecte o disco e reinicie, ou continue usando esta pasta.",
+    "missingHint": "{path} não estava lá quando o ThoughtCraft iniciou, então estas são as notas da pasta dele. Conecte o disco e reinicie, ou continue usando esta pasta.",
     "useThisFolder": "Usar esta pasta",
-    "ownFolder": "Pasta do próprio Thought Desk",
+    "ownFolder": "Pasta do próprio ThoughtCraft",
     "useDefault": "Usar padrão",
     "cloud": "Esta pasta está no {service}",
     "cloudHint": "Tudo bem usar em um computador. Nunca abra estas notas em dois computadores ao mesmo tempo, ou o banco de dados pode ser danificado. Os backups ficam separados, neste computador.",
     "backups": "Backups",
     "backupLast": "Último backup em {date}",
-    "backupNone": "Nenhum backup ainda. O primeiro é feito um minuto depois que o Thought Desk inicia.",
+    "backupNone": "Nenhum backup ainda. O primeiro é feito um minuto depois que o ThoughtCraft inicia.",
     "backupDamaged": "O banco de dados não passou na verificação, então nenhum backup novo foi feito. Os que você já tem foram mantidos.",
-    "backupFailed": "Não foi possível fazer o último backup. O Thought Desk tenta de novo a cada hora.",
+    "backupFailed": "Não foi possível fazer o último backup. O ThoughtCraft tenta de novo a cada hora.",
     "openBackups": "Abrir pasta",
     "restore": "Restaurar…",
     "restoreThis": "Restaurar",
     "restoreFrom": "Restaurar o backup de {date}",
     "restoreConfirm": {
       "title": "Restaurar este backup?",
-      "message": "O Thought Desk reinicia com suas notas como estavam em {date}. As notas que você tem agora são guardadas numa pasta “{replaced}” dentro da sua pasta de notas, não excluídas. Os arquivos que você adicionou continuam como estão.",
-      "messageSync": "O Thought Desk reinicia com suas notas como estavam em {date}. As notas que você tem agora são guardadas numa pasta “{replaced}” dentro da sua pasta de notas, não excluídas. Os arquivos que você adicionou continuam como estão. A sincronização está ativada, então as alterações que sua cópia sincronizada já tem voltam depois.",
+      "message": "O ThoughtCraft reinicia com suas notas como estavam em {date}. As notas que você tem agora são guardadas numa pasta “{replaced}” dentro da sua pasta de notas, não excluídas. Os arquivos que você adicionou continuam como estão.",
+      "messageSync": "O ThoughtCraft reinicia com suas notas como estavam em {date}. As notas que você tem agora são guardadas numa pasta “{replaced}” dentro da sua pasta de notas, não excluídas. Os arquivos que você adicionou continuam como estão. A sincronização está ativada, então as alterações que sua cópia sincronizada já tem voltam depois.",
       "confirm": "Restaurar backup"
     },
     "export": "Exportar todas as notas",
@@ -289,11 +289,11 @@
     "import": "Importar notas",
     "importHint": "Do Obsidian, do Notion ou de uma pasta Markdown. Elas chegam dentro de uma nova página.",
     "importButton": "Importar…",
-    "noteBackups": "Tudo fica guardado em um arquivo SQLite mais uma pasta de arquivos, na pasta acima. Cerca de uma vez por dia o Thought Desk copia o banco de dados para a pasta de backups, e mantém os últimos sete dias e mais quatro semanas anteriores. Os arquivos que você adicionou não entram nos backups."
+    "noteBackups": "Tudo fica guardado em um arquivo SQLite mais uma pasta de arquivos, na pasta acima. Cerca de uma vez por dia o ThoughtCraft copia o banco de dados para a pasta de backups, e mantém os últimos sete dias e mais quatro semanas anteriores. Os arquivos que você adicionou não entram nos backups."
   },
   "about": {
     "title": "Sobre",
-    "version": "Thought Desk {version}",
+    "version": "ThoughtCraft {version}",
     "updating": "Atualizando…",
     "updatingPercent": "Atualizando {percent}…",
     "install": "Instalar {version}",

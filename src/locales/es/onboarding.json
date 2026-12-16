@@ -1,5 +1,5 @@
 {
-  "welcome": "Te damos la bienvenida a ThoughtNotes",
+  "welcome": "Te damos la bienvenida a ThoughtCraft",
   "lead": "Tus notas, áreas y plazos en un lugar tranquilo. Todo se queda en este equipo.",
   "nameLabel": "¿Cómo quieres que te llamemos?",
   "namePlaceholder": "Tu nombre",
@@ -44,7 +44,7 @@
   "back": "Atrás",
   "skip": "Omitir",
   "continue": "Continuar",
-  "start": "Empezar a usar ThoughtNotes",
+  "start": "Empezar a usar ThoughtCraft",
   "stepOf": "Paso {step} de {total}",
   "search": {
     "placeholder": "Busca páginas, tareas, eventos y archivos",

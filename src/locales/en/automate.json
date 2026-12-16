@@ -275,7 +275,7 @@
     "@from": "label before a schedule’s optional start date",
     "until": "Until",
     "@until": "label before a schedule’s optional end date",
-    "whileOpen": "Scheduled automations run only while ThoughtNotes is open. A time missed while it was closed isn’t made up.",
+    "whileOpen": "Scheduled automations run only while ThoughtCraft is open. A time missed while it was closed isn’t made up.",
     "@whileOpen": "honest note under a schedule trigger: this is a desktop app with no background service",
     "addTrigger": "Add a trigger",
     "@addTrigger": "button that adds another trigger to an automation",
