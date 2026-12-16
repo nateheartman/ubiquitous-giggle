@@ -14,9 +14,9 @@ permissions:
 env:
   # Released builds have the assistant (src/lib/assistant/flag.ts). A build made any other way leaves it out
   # unless it sets this too; the server decides who may use it either way.
-  VITE_ASSISTANT: '1'
+  VITE_ASSISTANT: '0'  # ThoughtCraft: off, it uses upstream's server
   # Released builds have sync too (src/lib/sync/flag.ts); the relay's SYNC_ACCESS decides who may use it.
-  VITE_SYNC: '1'
+  VITE_SYNC: '0'  # ThoughtCraft: off, it uses upstream's relay
   # Released builds have Canvas (src/lib/canvas-flag.ts), which stays hidden in a build without this.
   VITE_CANVAS: '1'
 
