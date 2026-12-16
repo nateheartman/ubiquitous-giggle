@@ -6,7 +6,7 @@ import { test, expect, open } from './fixtures';
 test.use({ viewport: { width: 1360, height: 820 } });
 
 const peekEl = (page: Page) => page.locator('.peek');
-const tabsEl = (page: Page) => page.locator('.titlebar [role=tab]');
+const tabsEl = (page: Page) => page.locator('.main-pane .strip [role=tab]');
 const openBtn = (page: Page, r: number) => page.locator(`.td[data-r="${r}"] button.open:has-text("Open")`);
 
 /** Makes a Tasks-template database with three rows, shown as a table. */
@@ -38,7 +38,7 @@ async function clickOpen(page: Page, r: number, modifiers: ('Shift' | 'Alt' | 'C
 test('table rows open in the side peek', async ({ page }) => {
   await open(page);
   await homework(page);
-  const crumb = page.locator('.titlebar .crumb.current');
+  const crumb = page.locator('.main-pane .strip [role=tab][aria-selected=true]');
 
   await test.step('click opens peek', async () => {
     await clickOpen(page, 0);
@@ -81,7 +81,7 @@ test('table rows open in the side peek', async ({ page }) => {
   await test.step('click outside closes', async () => {
     await clickOpen(page, 1);
     await expect(peekEl(page).locator('h1.title')).toHaveText('Lab report');
-    await page.locator('.titlebar').click({ position: { x: 600, y: 10 } });
+    await page.mouse.click(600, 10);
     await expect(peekEl(page)).toHaveCount(0);
   });
 
@@ -101,12 +101,12 @@ test('table rows open in the side peek', async ({ page }) => {
     await clickOpen(page, 0, ['Shift']);
     await expect(tabsEl(page)).toHaveCount(before + 1);
     await expect(peekEl(page)).toHaveCount(0);
-    await expect(page.locator('.titlebar [role=tab][aria-selected=true]')).toContainText('Homework');
+    await expect(page.locator('.main-pane .strip [role=tab][aria-selected=true]')).toContainText('Homework');
   });
 
   await test.step('alt opens split', async () => {
     await clickOpen(page, 1, ['Alt']);
-    await expect(page.locator('.side .pane-head .name')).toHaveText('Lab report');
+    await expect(page.locator('.side .strip [role=tab][aria-selected=true]')).toHaveText('Lab report');
     await expect(peekEl(page)).toHaveCount(0);
   });
 
@@ -132,7 +132,7 @@ test('board cards peek, step, and follow the view setting', async ({ page }) => 
   await homework(page);
   await page.click('.tab:has-text("Board")');
   const card = (name: string) => page.locator('.card', { hasText: name }).first();
-  const crumb = page.locator('.titlebar .crumb.current');
+  const crumb = page.locator('.main-pane .strip [role=tab][aria-selected=true]');
 
   await test.step('board peeks', async () => {
     await card('Essay').click();
@@ -208,7 +208,7 @@ test('new cards and linked views peek too', async ({ page }) => {
     await page.locator('.database-block .td[data-r="0"]').first().hover();
     await page.locator('.database-block .td[data-r="0"] button.open:has-text("Open")').click();
     await expect(peekEl(page)).toBeVisible();
-    await expect(page.locator('.titlebar .crumb.current')).toContainText('Getting started');
+    await expect(page.locator('.main-pane .strip [role=tab][aria-selected=true]')).toContainText('Getting started');
   });
 });
 
@@ -231,7 +231,7 @@ test('review fixes: fresh body, split while peeking, live order, archiving', asy
   await test.step('I1: Alt+click while peeking closes the peek and opens split', async () => {
     await clickOpen(page, 1, ['Alt']);
     await expect(peekEl(page)).toHaveCount(0);
-    await expect(page.locator('.side .pane-head .name')).toHaveText('Lab report');
+    await expect(page.locator('.side .strip [role=tab][aria-selected=true]')).toHaveText('Lab report');
     await page.click('.side button[aria-label="Close split view"]');
   });
 

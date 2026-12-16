@@ -85,8 +85,8 @@ test.describe('clicks', () => {
     await open(page);
     await tree(page, 'Getting started').click();
     await tree(page, 'Project notes').click({ modifiers: ['Alt'] });
-    await expect(page.locator('.side .pane-head .name')).toHaveText('Project notes');
-    await expect(page.locator('.titlebar')).toContainText('Getting started');
+    await expect(page.locator('.side .strip [role=tab][aria-selected=true]')).toHaveText('Project notes');
+    await expect(page.locator('.main-pane .strip [role=tab][aria-selected=true]')).toContainText('Getting started');
   });
 
   test('Control+click in the sidebar is not ⌘-click or ⌥-click', async ({ page }) => {

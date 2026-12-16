@@ -145,7 +145,7 @@ test.describe('Control does not fire them on a Mac', () => {
   test('Control+<key> does nothing for any default', async ({ page }) => {
     await open(page);
     await page.locator('[role=tree][aria-label=Pages] .row', { hasText: 'Getting started' }).first().click();
-    const before = { theme: await theme(page), rows: await page.locator('.sidebar .row').count(), title: await page.locator('.titlebar').innerText() };
+    const before = { theme: await theme(page), rows: await page.locator('.sidebar .row').count(), title: await page.locator('.main-pane .strip').innerText() };
     for (const key of ['k', 'p', 'n', 'Backslash', 'Shift+Backslash', 'Shift+KeyL', 'Comma', 'Slash', 'BracketLeft', 'BracketRight', '1', '2', '3', '4', '5', 'Shift+Space']) {
       await page.keyboard.press(`Control+${key}`);
     }
@@ -158,7 +158,7 @@ test.describe('Control does not fire them on a Mac', () => {
     await expect(sidebar(page)).toHaveCount(1);
     expect(await theme(page)).toBe(before.theme);
     expect(await page.locator('.sidebar .row').count()).toBe(before.rows);
-    expect(await page.locator('.titlebar').innerText()).toBe(before.title);
+    expect(await page.locator('.main-pane .strip').innerText()).toBe(before.title);
   });
 
   test('Alt+ArrowLeft/Right does not go back or forward', async ({ page, mod }) => {

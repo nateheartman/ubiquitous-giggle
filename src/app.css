@@ -438,6 +438,37 @@
   --separator-strong: oklch(0.35 calc(0.036 * var(--tc)) var(--th));
 }
 
+/* Tabs (TabStrip.svelte). Each pane's tabs stand on a recessed strip: the
+   sidebar's colour taken one step further toward the theme's own ink, so
+   darker than the sidebar in light themes and lighter in dark ones, the way
+   window chrome sits against content in each. The active tab is the page's
+   own colour rising into the strip, flat, with no line where it meets the
+   page; the strip's colour alone sets it apart, and a faint, wide shadow
+   cast only onto the strip lifts it a little. Everything derives from the
+   theme's colours, so every palette and the colour wheel get their own.
+   Default light: strip 1.24:1 against the page, inactive text 6.0:1 on the
+   strip, active text 15.5:1. Default dark: strip 1.33:1, inactive text
+   5.4:1, active text 15.6:1. Every palette keeps the strip at 1.2:1 and
+   inactive text at 4.5:1 or more (tabs.spec.ts checks them all). */
+:root {
+  --tab-strip-bg: color-mix(in srgb, var(--bg-sidebar) 92%, var(--text));
+  --tab-active-bg: var(--bg);
+  /* The short lines between inactive tabs. */
+  --tab-divider: color-mix(in srgb, var(--tab-strip-bg) 86%, var(--text));
+  /* A hovered tab rises halfway to the page. */
+  --tab-hover: color-mix(in srgb, var(--tab-strip-bg) 50%, var(--tab-active-bg));
+  /* Inactive tabs' text: --text-2 with a touch more ink, for 4.5:1 on the darker strip in every palette. */
+  --tab-text: color-mix(in srgb, var(--text-2) 85%, var(--text));
+  /* The lift: soft and even all round, cast onto the strip only (the tab is cut off at the strip's foot). */
+  --tab-shadow: drop-shadow(0 0 7px rgb(0 0 0 / 0.1));
+}
+:root[data-theme='dark'] {
+  --tab-strip-bg: color-mix(in srgb, var(--bg-sidebar) 93%, var(--text));
+  --tab-divider: color-mix(in srgb, var(--tab-strip-bg) 88%, var(--text));
+  --tab-text: var(--text-2);
+  --tab-shadow: drop-shadow(0 0 7px rgb(0 0 0 / 0.3));
+}
+
 /* Accent colours. Graphite (no attribute) is the original black and white;
    every other accent tints controls, selection, focus rings and icons. The
    palette colours already switch with the theme, so one rule each is enough. */
@@ -466,6 +497,128 @@
   --check: var(--check-black);
 }
 
+/* Canvas (lib/canvas, docs/canvas.md). Light: the board is recessed so white
+   cards rise; dark: the page colour, cards lift to the elevated gray. Dots are
+   decoration and stay quiet. --sel-ink draws selection, guides and the
+   canvas's focus ring: the accent, except light accents that would miss 3:1
+   on the light board, which fall back to the text colour. */
+:root {
+  --canvas-bg: var(--bg-grouped);
+  --canvas-dot: color-mix(in srgb, var(--text) 26%, transparent);
+  --shadow-card: 0 0 0 0.5px var(--hairline), 0 1px 2px rgba(0, 0, 0, 0.06), 0 4px 14px -3px rgba(0, 0, 0, 0.09);
+  --sel-ink: var(--accent);
+  /* Sticky notes: six muted colours, one lightness and chroma across hues
+     (OKLCH). A note stores the colour's name, so it re-tints with the theme. */
+  --st-l: 0.915;
+  --st-c: 0.036;
+  --st-text-l: 0.26;
+  --st-text-c: 0.03;
+}
+:root[data-theme='dark'] {
+  --canvas-bg: var(--bg);
+  --canvas-dot: color-mix(in srgb, var(--text) 22%, transparent);
+  --shadow-card: 0 0 0 0.5px var(--hairline), 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px -4px rgba(0, 0, 0, 0.5);
+  --st-l: 0.34;
+  --st-c: 0.028;
+  --st-text-l: 0.945;
+  --st-text-c: 0.012;
+}
+:root:not([data-theme='dark'])[data-accent='orange'],
+:root:not([data-theme='dark'])[data-accent='yellow'],
+:root:not([data-theme='dark'])[data-accent='green'],
+:root:not([data-theme='dark'])[data-accent='teal'] {
+  --sel-ink: var(--text);
+}
+
+/* Plan (views/PlanView.svelte, docs/plan.md; values from the design spec).
+   Columns are wells: the grouped gray in light, recessed below the page in
+   dark (on --bg-grouped dark cards would sit only 1.08:1 from it), a step
+   toward the text under a card being dragged. Cards rise like the canvas's.
+   --shadow-lift is a card picked up. --danger-text is the red for words (an
+   overdue date): 5.66:1 light, 4.97:1 dark on a card, where --danger, made
+   for fills, misses 4.5:1 in light mode. */
+:root {
+  --plan-well: var(--bg-grouped);
+  --plan-well-over: color-mix(in srgb, var(--plan-well) 90%, var(--text));
+  --shadow-lift: 0 0 0 0.5px var(--hairline), 0 2px 4px rgba(0, 0, 0, 0.08), 0 16px 32px -8px rgba(0, 0, 0, 0.24);
+  --danger-text: color-mix(in srgb, var(--danger) 85%, black);
+}
+:root[data-theme='dark'] {
+  --plan-well: color-mix(in srgb, var(--bg) 70%, #000);
+  --plan-well-over: color-mix(in srgb, var(--plan-well) 88%, var(--text));
+  --shadow-lift: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 36px -8px rgba(0, 0, 0, 0.7);
+  --danger-text: color-mix(in srgb, var(--danger) 80%, white);
+}
+/* A card or column picked up (plan-drag.svelte.ts): a holder that follows the
+   pointer (moved with transform only, nothing laid out again; no transition
+   while it follows) around a copy of it, lifted. Letting go, the holder flies
+   to the real one's place over --dur-slow on the spring (set there, with the
+   copy's lift and its unwinding: the copy's own scoped rules would outrank
+   any here, so those go on it directly). */
+.plan-ghost {
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  pointer-events: none;
+  cursor: grabbing;
+  transform: translate3d(0, 0, 0);
+  transition: none;
+  will-change: transform;
+}
+/* Plan's square checkboxes (choosing assignments, a card's checklist), drawn like a note's to-dos. */
+.plan-check {
+  appearance: none;
+  flex: none;
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: var(--r-2xs);
+  box-shadow: inset 0 0 0 1.5px var(--text-3);
+  background: transparent;
+  transition:
+    background-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+.plan-check:hover {
+  box-shadow: inset 0 0 0 1.5px var(--text-2);
+}
+.plan-check:active {
+  transform: scale(0.9);
+}
+.plan-check:checked {
+  background: var(--accent) var(--check) center / 14px no-repeat;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.plan-check:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1.5px var(--text-2),
+    0 0 0 2px var(--focus);
+}
+:root.plan-dragging,
+:root.plan-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+/* A note's colour: set on the note (or a swatch), the fill and text follow. */
+[data-sticky] {
+  --st-h: 92;
+  --st-fill: oklch(var(--st-l) var(--st-c) var(--st-h));
+  --st-text: oklch(var(--st-text-l) var(--st-text-c) var(--st-h));
+  --shadow-sticky: 0 0 0 0.5px color-mix(in srgb, var(--st-text) 10%, transparent), 0 1px 2px rgba(0, 0, 0, 0.08), 0 5px 14px -4px rgba(0, 0, 0, 0.14);
+}
+:root[data-theme='dark'] [data-sticky] {
+  --shadow-sticky: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px -4px rgba(0, 0, 0, 0.5);
+}
+[data-sticky='sand'] { --st-h: 92; }
+[data-sticky='sage'] { --st-h: 152; }
+[data-sticky='sky'] { --st-h: 235; }
+[data-sticky='lilac'] { --st-h: 300; }
+[data-sticky='blush'] { --st-h: 12; }
+[data-sticky='stone'] { --st-h: 270; --st-c: 0.005; --st-text-c: 0.005; }
+
 :root[data-font='serif'] {
   --font-page: var(--font-serif);
 }
@@ -487,6 +640,24 @@
 }
 :root[data-look-change='reveal']::view-transition-new(root) {
   z-index: 1;
+}
+/* The same without View Transitions, on Linux where they can close the app
+   (look-transition.ts: plainChange). A light/dark switch opens out of a
+   cover in the old background: a ring whose border reaches past every
+   corner, and whose round hole grows. Other changes blend the accent. */
+.look-cover {
+  --corner-shape: round;
+  position: fixed;
+  z-index: 2147483647;
+  box-sizing: content-box;
+  border-style: solid;
+  border-radius: 50%;
+  pointer-events: none;
+}
+:root[data-look-change='blend'] {
+  transition:
+    --accent 280ms var(--ease),
+    --on-accent 280ms var(--ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1761,6 +1932,16 @@ html.printing .prose > :is(ul, ol) > li {
   text-overflow: ellipsis;
   box-shadow: 0 0 0 1px var(--hairline);
 }
+/* The same pill following a tab dragged off its row (tab-drag.svelte.ts), lifted a little off the window. */
+.drag-chip.following {
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 6px 18px -6px rgb(0 0 0 / 0.22);
+}
 .drag-chip-icon {
   display: grid;
   place-items: center;
@@ -2050,21 +2231,25 @@ html.printing .prose > :is(ul, ol) > li {
     overflow: visible !important;
     background: #fff !important;
   }
-  /* The page alone: the main pane of split view, without the side pane. */
+  /* The page alone: the main pane of split view, without the side pane, its tabs or its nav row. */
   html.printing .app,
   html.printing .main,
   html.printing .work,
   html.printing .panes,
+  html.printing .main-pane,
   html.printing .scroller {
     display: block !important;
     height: auto !important;
     overflow: visible !important;
     background: none !important;
   }
+  html.printing .work::before,
+  html.printing .main-pane::before,
   html.printing .app > :not(.main),
   html.printing .main > :not(.work),
   html.printing .work > :not(.panes),
-  html.printing .panes > :not(.scroller),
+  html.printing .panes > :not(.main-pane),
+  html.printing .main-pane > :not(.scroller),
   html.printing .toasts,
   html.printing .tip,
   html.printing .popover,

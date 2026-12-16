@@ -3,6 +3,7 @@
 // The search palette still finds it, as a quiet way back.
 import type { Page } from '@playwright/test';
 import { test, expect, open } from './fixtures';
+import { CLOUD_FEATURES } from '../../src/lib/features';
 
 const flag = (page: Page) => page.addInitScript(() => ((window as unknown as { __assistantBeta: boolean }).__assistantBeta = true));
 const button = (page: Page) => page.locator('.assistant-btn');
@@ -32,6 +33,7 @@ test.describe('hiding the assistant', () => {
   });
 
   test('the switch hides the icon, the sidebar entry and the open panel; it lasts; the palette is still a way back', async ({ page }) => {
+    test.skip(!CLOUD_FEATURES, 'ThoughtCraft hides cloud features');
     await flag(page);
     await open(page);
     await expect(button(page)).toBeVisible();

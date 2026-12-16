@@ -43,11 +43,6 @@
       "other": "{count} files"
     },
     "@fileCount": "tooltip of the number beside Files; {count} is how many files are in the library",
-    "cardsToStudy": {
-      "one": "{count} card to study today",
-      "other": "{count} cards to study today"
-    },
-    "@cardsToStudy": "tooltip of the number beside Flashcards; {count} is how many flashcards are due today",
     "waiting": {
       "one": "{count} waiting for you",
       "other": "{count} waiting for you"
@@ -74,6 +69,8 @@
     "builtIn": "Built in: it can be changed, not deleted",
     "@builtIn": "tooltip of the lock beside a built-in database (Tasks, Notes) in the sidebar",
     "newDatabase": "New database",
+    "create": "Create",
+    "@create": "screen-reader name of the sidebar's New canvas and New database buttons, under its list of places",
     "addPage": "Add a page",
     "@addPage": "button shown under Pages (in Resources) when there are none yet",
     "hideItem": "Hide from Sidebar",
@@ -88,8 +85,6 @@
       "files": "Files is hidden. Settings → Sidebar shows it again.",
       "flashcards": "Flashcards is hidden. Settings → Sidebar shows it again.",
       "friends": "Cowork is hidden. Settings → Sidebar shows it again.",
-      "galaxy": "Galaxy is hidden. Settings → Sidebar shows it again.",
-      "@galaxy": "message after Galaxy was hidden from the sidebar, worded like the others in this group",
       "favorites": "Favorites is hidden. Settings → Sidebar shows it again.",
       "projects": "Projects is hidden. Settings → Sidebar shows it again.",
       "areas": "Areas is hidden. Settings → Sidebar shows it again.",
@@ -105,8 +100,6 @@
     "@back": "tooltip of the button that goes back to the previous page or view",
     "forward": "Forward",
     "@forward": "tooltip of the button that goes forward again after going back",
-    "breadcrumb": "Breadcrumb",
-    "@breadcrumb": "screen-reader name of the path to the open page shown in the title bar (Parent › Page)",
     "live": {
       "offline": "Offline",
       "@offline": "the writing-together chip in the title bar: the connection is lost",
@@ -185,11 +178,23 @@
   },
   "tabs": {
     "label": "Tabs",
-    "@label": "screen-reader name of the row of tabs in the title bar",
+    "@label": "screen-reader name of the row of tabs above the main page",
+    "sideLabel": "Side page tabs",
+    "@sideLabel": "screen-reader name of the row of tabs above the second page shown beside the main one in split view",
     "liveSession": "Live session",
     "@liveSession": "screen-reader name of the green dot on a tab whose page is being written together right now",
     "close": "Close tab",
-    "@close": "button on a tab that closes it"
+    "@close": "button on a tab that closes it",
+    "moved": "Moved {title} to position {position} of {total}",
+    "@moved": "read out by screen readers after a tab is moved along the row of tabs (dragged, or with the keyboard); {title} is the tab's name, {position} its new place counting from the left, {total} how many tabs there are"
+  },
+  "syncStatus": {
+    "synced": "Synced",
+    "@synced": "short status in the row under the tabs, beside the Back and Forward buttons: sync is up to date (clicking it opens the sync settings)",
+    "settingUp": "Setting up sync…",
+    "@settingUp": "short status in the row under the tabs while sync is being turned on, before it says what it is doing",
+    "gone": "The synced copy was deleted",
+    "@gone": "short status in the row under the tabs: another computer deleted the synced copy this computer belongs to, so it stopped syncing (its tooltip says what to do)"
   },
   "tree": {
     "collapse": "Collapse",
@@ -217,8 +222,6 @@
   "splitPane": {
     "label": "Side page",
     "@label": "screen-reader name of the second page shown beside the main one in split view",
-    "dragHint": "Drag to the left, or click, to open in the main view",
-    "@dragHint": "tooltip of the side page's title, at the right of the window",
     "swapSides": "Swap sides",
     "@swapSides": "button that switches the main page and the side page",
     "openInMain": "Open in the main view",

@@ -5,7 +5,7 @@
 
 import { emit } from '@tauri-apps/api/event';
 import { mockConvertFileSrc, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import type { CalEvent, CardReview, CellValue, ChatMeta, DatabaseSchema, DbRow, FileMeta, OccurrencePage, PageMeta, Tag } from './lib/types';
+import type { CalEvent, CardReview, CellValue, ChatMeta, DatabaseSchema, DbRow, FileMeta, OccurrencePage, PageMeta, PlanBoard, PlanCard, PlanChanges, PlanColumn, Tag } from './lib/types';
 import { TEMPLATES } from './lib/db/templates';
 import { prefs } from './lib/prefs.svelte';
 import { fromB64, toB64 } from './lib/sync/bytes';
@@ -346,46 +346,6 @@ function itemText(item: any, titles: boolean): string {
   return item.content?.[0] ? run(item.content[0]).split(/\s+/).filter(Boolean).join(' ') : '';
 }
 
-const WORD_CHAR = /[\p{Alphabetic}\p{N}]/u;
-// CJK ideographs, Hiragana and Katakana are written without spaces, so each
-// character counts as a word.
-const SPACELESS = /[一-鿿㐀-䶿\u{20000}-\u{2A6DF}豈-﫿぀-ゟ゠-ヿ]/u;
-
-// Thai, Lao, Myanmar and Khmer are written without spaces too, but only a
-// dictionary can find their words, so a run of them is an estimate.
-const UNSPACED = /[฀-໿က-႟ក-៿]/u;
-// Combining marks (accents, vowel signs, vowel points) belong to the letter before them.
-const MARK = /\p{M}/u;
-
-/** Words in a text, counted as the backend does: runs of letters and digits,
- *  except that each character in a script without spaces is a word, and a
- *  run of Thai, Lao, Myanmar or Khmer is one word per 4 letters, rounded up.
- *  Marks never start or end a word. */
-function countWords(text: string): number {
-  let count = 0;
-  let inWord = false;
-  let run = 0;
-  for (const c of text) {
-    if (MARK.test(c)) continue;
-    const letter = WORD_CHAR.test(c);
-    if (letter && UNSPACED.test(c)) {
-      if (run++ % 4 === 0) count++;
-      inWord = false;
-      continue;
-    }
-    run = 0;
-    if (!letter) inWord = false;
-    else if (SPACELESS.test(c)) {
-      count++;
-      inWord = false;
-    } else if (!inWord) {
-      count++;
-      inWord = true;
-    }
-  }
-  return count;
-}
-
 /** A page's text without its markup, for the sample pages, which were never
  *  saved from the editor and so have no `text`. Content is editor JSON or HTML. */
 /** The cloud drive a folder is inside, by its path, as location.rs tells it. */
@@ -476,7 +436,117 @@ function autoStand(): { runs: any[]; inbox: any[] } {
 }
 const saveAutoStand = (st: { runs: any[]; inbox: any[] }) => localStorage.setItem(AUTO_KEY, JSON.stringify(st));
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
-const mockRow = (id: string, known?: Row): DbRow => {
+
+// ------------------------------------------------------------------ Plan
+// Boards, columns and cards, kept with a deleted flag like the database's rows
+// (src-tauri/src/plan.rs): a board's next card number counts deleted cards too.
+type Gone = { deleted: boolean };
+interface MockPlan {
+  boards: (Omit<PlanBoard, 'nextNumber'> & Gone)[];
+  columns: (PlanColumn & Gone)[];
+  cards: (PlanCard & Gone)[];
+}
+const PLAN_KEY = 'thoughtdesk.devmock.plan.v1';
+const PLAN_BOARD = 'plan-board-default';
+const PLAN_COLUMNS: [string, PlanColumn['kind'], string][] = [
+  ['plan-col-todo', 'todo', 'a0'],
+  ['plan-col-doing', 'doing', 'a1'],
+  ['plan-col-review', 'doing', 'a2'],
+  ['plan-col-done', 'done', 'a3'],
+];
+const planData: MockPlan = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(PLAN_KEY) ?? '') as MockPlan;
+  } catch {
+    return { boards: [], columns: [], cards: [] };
+  }
+})();
+const persistPlan = () => localStorage.setItem(PLAN_KEY, JSON.stringify(planData));
+const nextNumber = (boardId: string) => 1 + Math.max(0, ...planData.cards.filter((c) => c.boardId === boardId).map((c) => c.number));
+
+function planLoad() {
+  if (!planData.boards.some((b) => b.id === PLAN_BOARD)) {
+    planData.boards.push({ id: PLAN_BOARD, name: '', sortKey: 'a0', createdAt: 0, updatedAt: 0, deleted: false });
+  }
+  for (const [id, kind, sortKey] of PLAN_COLUMNS) {
+    if (!planData.columns.some((c) => c.id === id)) {
+      planData.columns.push({ id, boardId: PLAN_BOARD, name: '', kind, sortKey, collapsed: false, createdAt: 0, updatedAt: 0, deleted: false });
+    }
+  }
+  if (!planData.boards.some((b) => !b.deleted)) {
+    const latest = [...planData.boards].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    latest.deleted = false;
+    latest.updatedAt = Date.now();
+  }
+  const order = <T extends { sortKey: string; id: string }>(a: T, b: T) =>
+    a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  const live = new Set(planData.boards.filter((b) => !b.deleted).map((b) => b.id));
+  const strip = <T extends Gone>({ deleted: _, ...rest }: T) => clone(rest);
+  return {
+    boards: planData.boards.filter((b) => !b.deleted).sort(order).map((b) => ({ ...strip(b), nextNumber: nextNumber(b.id) })),
+    columns: planData.columns.filter((c) => !c.deleted && live.has(c.boardId)).sort(order).map(strip),
+    cards: planData.cards.filter((c) => !c.deleted && live.has(c.boardId)).sort(order).map(strip),
+  };
+}
+
+function planSave(changes: PlanChanges) {
+  const now = Date.now();
+  const apply = <T extends Gone & { id: string; createdAt: number; updatedAt: number }>(
+    list: T[],
+    patch: Record<string, unknown> & { id: string },
+    make: () => T | null,
+  ) => {
+    let row = list.find((r) => r.id === patch.id);
+    if (!row) {
+      const made = make();
+      if (!made) throw new Error(`plan: ${patch.id} is new and has no place`);
+      list.push((row = made));
+    }
+    for (const [k, v] of Object.entries(patch)) if (k !== 'id' && v !== undefined) (row as Record<string, unknown>)[k] = v;
+    row.updatedAt = now;
+  };
+  for (const b of changes.boards ?? []) {
+    apply(planData.boards, b, () => (b.sortKey ? { id: b.id, name: '', sortKey: b.sortKey, createdAt: now, updatedAt: now, deleted: false } : null));
+  }
+  for (const c of changes.columns ?? []) {
+    apply(planData.columns, c, () =>
+      c.sortKey && c.boardId && planData.boards.some((b) => b.id === c.boardId)
+        ? { id: c.id, boardId: c.boardId, name: '', kind: 'doing' as const, sortKey: c.sortKey, collapsed: false, createdAt: now, updatedAt: now, deleted: false }
+        : null,
+    );
+  }
+  for (const c of changes.cards ?? []) {
+    apply(planData.cards, { ...c, number: c.number || undefined }, () =>
+      c.sortKey && c.boardId && planData.boards.some((b) => b.id === c.boardId)
+        ? {
+            id: c.id,
+            boardId: c.boardId,
+            columnId: null,
+            sortKey: c.sortKey,
+            number: c.number || nextNumber(c.boardId),
+            assignmentId: null,
+            title: '',
+            notes: '',
+            courseId: null,
+            pageId: null,
+            dueDate: null,
+            priority: 0,
+            points: null,
+            estimateMin: null,
+            checklist: [],
+            createdAt: now,
+            updatedAt: now,
+            deleted: false,
+          }
+        : null,
+    );
+  }
+  for (const c of planData.cards) {
+    if (c.courseId && !planner.courses.some((x) => x.id === c.courseId)) c.courseId = null;
+  }
+}
+
+const mockRow =(id: string, known?: Row): DbRow => {
   const r = dbData.rows[id];
   const page = known ?? rows.find((x) => x.id === id);
   let cover: string | null = null;
@@ -1466,7 +1536,9 @@ mockIPC((cmd, payload) => {
         return { ...find(a.id) };
       case 'create_page': {
         if (a.parentId && dbData.schemas[a.parentId]) throw 'Add rows to a database with its New button';
+        if (a.kind && a.kind !== 'canvas') throw 'Unknown kind of page';
         const r = make(a.parentId ?? null, a.title ?? '', a.icon ?? '');
+        if (a.kind) r.kind = a.kind;
         rows.push(r);
         place(r.id, r.parentId, a.index ?? null);
         return meta(r);
@@ -1586,6 +1658,11 @@ mockIPC((cmd, payload) => {
       case 'delete_chat':
         planner.chats = planner.chats.filter((x) => x.id !== a.id);
         return null;
+      case 'plan_load':
+        return planLoad();
+      case 'plan_save':
+        planSave(a.changes as PlanChanges);
+        return null;
       case 'list_events':
         return planner.events;
       case 'create_event':
@@ -1651,28 +1728,6 @@ mockIPC((cmd, payload) => {
       }
       case 'backlinks':
         return rows.filter((r) => !r.deletedAt && r.id !== a.id && r.content.includes(a.id)).map((r) => r.id);
-      case 'link_graph': {
-        const live = rows.filter((r) => !r.deletedAt);
-        return live.flatMap((r) => live.filter((t) => t.id !== r.id && r.content.includes(t.id)).map((t) => [r.id, t.id]));
-      }
-      case 'page_words':
-        return rows
-          .filter((r) => !r.deletedAt)
-          .map((r): [string, number] => [r.id, countWords(r.text || plainText(r.content))])
-          .filter(([, n]) => n > 0);
-      case 'galaxy_seed': {
-        // `?seed=<number>` in the address shows someone else's galaxy. Otherwise
-        // one is made once and kept (`?fresh` clears it, like a new workspace).
-        const asked = Number(new URLSearchParams(location.search).get('seed') ?? NaN);
-        if (Number.isInteger(asked)) return asked >>> 0;
-        const key = 'thoughtdesk.devmock.seed';
-        let seed = Number(localStorage.getItem(key) ?? NaN);
-        if (!Number.isInteger(seed)) {
-          seed = crypto.getRandomValues(new Uint32Array(1))[0];
-          localStorage.setItem(key, String(seed));
-        }
-        return seed;
-      }
       case 'list_todos': {
         const out: { pageId: string; index: number; text: string; key: string }[] = [];
         for (const r of rows.filter((x) => !x.deletedAt)) {
@@ -1749,6 +1804,18 @@ mockIPC((cmd, payload) => {
         return null;
       case 'trim_memory':
         return null;
+      case 'embed_check': {
+        // A browser can't read another site's headers: tests answer with window.__embedCheck(url).
+        const answer = (window as { __embedCheck?: (url: string) => unknown }).__embedCheck?.(a.url);
+        return answer ?? { verdict: 'unknown', reason: 'dev' };
+      }
+      case 'thumbnail_fetch': {
+        // A video's still (embed.rs). Nothing is fetched from the web here: tests answer with
+        // window.__thumbnailFetch(url) (bytes, or a throw for a 404 or no network); without it, offline.
+        const fetchStill = (window as { __thumbnailFetch?: (url: string) => unknown }).__thumbnailFetch;
+        if (!fetchStill) throw new Error('offline');
+        return fetchStill(a.url);
+      }
       case 'export_pdf':
         window.print();
         return `Downloads/${a.title}.pdf`;
@@ -1963,6 +2030,7 @@ mockIPC((cmd, payload) => {
         persist();
         persistPlanner();
         persistDb();
+        persistPlan();
       } catch {
         /* storage full: keep going in memory */
       }

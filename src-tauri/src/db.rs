@@ -614,7 +614,7 @@ const WELCOME_HTML: &str = r#"<p>ThoughtNotes is a quiet place to write. Everyth
 <p></p>"#;
 
 /// The schema version this build writes.
-const SCHEMA_VERSION: i64 = 17;
+const SCHEMA_VERSION: i64 = 18;
 
 /// Brings a database up to `target` (SCHEMA_VERSION, except in tests that
 /// build an older file), one version per transaction.
@@ -754,6 +754,17 @@ fn migrate_conn(conn: &mut Connection, files_dir: &Path, target: i64) -> Result<
         tx.execute_batch("PRAGMA user_version = 17;")?;
         tx.commit()?;
     }
+    // Upstream's version 15 (Plan's boards, columns and cards), here 18. Its
+    // tables are looked for as well as the number, as upstream does (another
+    // build may have used the number first); SCHEMA_V15 is all IF NOT EXISTS.
+    if target >= 18 && (version < 18 || !has_tables(conn, &crate::plan::TABLES)?) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(crate::plan::SCHEMA_V15)?;
+        if version < 18 {
+            tx.execute_batch("PRAGMA user_version = 18;")?;
+        }
+        tx.commit()?;
+    }
     Ok(())
 }
 
@@ -872,6 +883,8 @@ impl Db {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// A plain page; the tests' shorthand for `create_page_of(…, "")`.
+    #[cfg(test)]
     pub fn create_page(
         &self,
         parent_id: Option<&str>,
@@ -879,6 +892,22 @@ impl Db {
         title: &str,
         icon: &str,
     ) -> Result<PageMeta> {
+        self.create_page_of(parent_id, index, title, icon, "")
+    }
+
+    /// Makes a page of a kind: "" (a page) or "canvas" (a board, see docs/canvas.md).
+    /// Databases are made with `create_database`, never here.
+    pub fn create_page_of(
+        &self,
+        parent_id: Option<&str>,
+        index: Option<usize>,
+        title: &str,
+        icon: &str,
+        kind: &str,
+    ) -> Result<PageMeta> {
+        if !matches!(kind, "" | "canvas") {
+            return err("Unknown kind of page");
+        }
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         if let Some(pid) = parent_id {
@@ -893,6 +922,9 @@ impl Db {
             }
         }
         let id = insert_page(&tx, parent_id, title, icon, "", "")?;
+        if !kind.is_empty() {
+            tx.execute("UPDATE pages SET kind = ?1 WHERE id = ?2", params![kind, id])?;
+        }
         place(&tx, &id, parent_id, index)?;
         let meta = meta_by_id(&tx, &id)?;
         tx.commit()?;
@@ -1576,6 +1608,21 @@ pub(crate) fn replace_ids(content: &str, map: &HashMap<String, String>) -> Strin
     out
 }
 
+/// Whether every one of these tables is in the database.
+fn has_tables(conn: &Connection, names: &[&str]) -> Result<bool> {
+    for name in names {
+        let found: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = ?1)",
+            [name],
+            |r| r.get(0),
+        )?;
+        if !found {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Returns unused space to the file system. Databases made before
 /// incremental vacuuming was turned on get one full VACUUM (which turns it
 /// on), when there's space worth winning or right after an upgrade.
@@ -1748,6 +1795,67 @@ mod tests {
         assert_eq!(children(&db, None).len(), 1, "reopening must not seed again");
     }
 
+    /// The version, every table/index/trigger as written, and the Plan rows.
+    fn shape(db: &Db) -> (i64, Vec<(String, String)>, Vec<String>) {
+        let conn = db.conn();
+        let version = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        let mut stmt = conn
+            .prepare("SELECT type || ' ' || name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type, name")
+            .unwrap();
+        let schema = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id FROM plan_boards UNION ALL SELECT id FROM plan_columns UNION ALL SELECT id || ' ' || title FROM plan_cards ORDER BY 1",
+            )
+            .unwrap();
+        let rows = stmt.query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        (version, schema, rows)
+    }
+
+    #[test]
+    fn migrating_again_changes_nothing() {
+        use crate::plan::{CardPatch, PlanChanges, DEFAULT_BOARD};
+        let dir = TempDir::new("td-test");
+        let db = Db::open(&dir).unwrap();
+        db.plan_load().unwrap();
+        db.plan_save(PlanChanges {
+            cards: vec![CardPatch {
+                id: "0b9a1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d".into(),
+                board_id: Some(DEFAULT_BOARD.into()),
+                column_id: Some(Some("plan-col-todo".into())),
+                sort_key: Some("a0".into()),
+                title: Some("Stays".into()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        })
+        .unwrap();
+        let before = shape(&db);
+        assert_eq!(before.0, 18);
+        assert_eq!(before.2.len(), 1 + 4 + 1, "the board, its four columns and the card");
+
+        db.migrate().unwrap();
+        db.migrate().unwrap();
+        assert_eq!(shape(&db), before, "nothing to do the second time");
+
+        // What runs when a table is missing, over a database that has them all:
+        // tables and indexes alike are left as they are.
+        db.conn().execute_batch(crate::plan::SCHEMA_V15).unwrap();
+        assert_eq!(shape(&db), before);
+
+        // Half a Plan (one table gone): only that one comes back, the rest is kept.
+        db.conn().execute_batch("DROP TABLE plan_cards").unwrap();
+        db.migrate().unwrap();
+        let after = shape(&db);
+        assert_eq!((after.0, &after.1), (before.0, &before.1), "same version and schema, indexes included");
+        assert_eq!(after.2.len(), 1 + 4, "the board and columns kept; the dropped card is gone with its table");
+
+        // And opening the file again is the same.
+        drop(db);
+        let db = Db::open(&dir).unwrap();
+        assert_eq!(shape(&db), after);
+    }
+
     #[test]
     fn welcome_page_tours_tasks_projects_and_areas() {
         for word in ["<strong>Tasks</strong> (<code>Ctrl+2</code>", "<strong>Projects</strong>", "<strong>Areas</strong>", "<strong>Resources</strong>", "<strong>Archives</strong>", "Quick Capture", "linked view", "<code>/task</code>"] {
@@ -1776,6 +1884,19 @@ mod tests {
         let mut want = vec![(a.id, "one".to_string()), (b.id, "two".to_string())];
         want.sort();
         assert_eq!(got, want);
+    }
+
+    #[test]
+    fn creates_a_canvas_and_refuses_other_kinds() {
+        let db = temp_db();
+        let board = db.create_page_of(None, None, "Board", "", "canvas").unwrap();
+        assert_eq!(board.kind, "canvas");
+        // A page inside a canvas is an ordinary page, and copies keep the kind.
+        let inside = db.create_page(Some(&board.id), None, "Inside", "").unwrap();
+        assert_eq!(inside.kind, "");
+        assert_eq!(db.duplicate_page(&board.id).unwrap().kind, "canvas");
+        assert!(db.create_page_of(None, None, "X", "", "database").is_err(), "databases are made with create_database");
+        assert!(db.create_page_of(None, None, "X", "", "whatever").is_err());
     }
 
     #[test]
@@ -1958,7 +2079,7 @@ mod tests {
         let folder = v15_fixture(&dir);
         let db = Db::open(&dir).unwrap();
         let conn = db.conn();
-        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 17);
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 18);
         for table in ["attachments", "projects", "assignments", "courses"] {
             let exists: bool = conn
                 .query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", [table], |r| r.get(0))

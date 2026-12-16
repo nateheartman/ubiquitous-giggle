@@ -24,7 +24,7 @@ test('with the sidebar hidden the title bar keeps clear of them', async ({ page,
   await open(page);
   await page.keyboard.press(`${mod}+Backslash`);
   await expect(page.locator('.sidebar')).toHaveCount(0);
-  const pad = await page.locator('.titlebar').evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  const pad = await page.locator('.strip-lead').first().evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
   expect(pad).toBeGreaterThanOrEqual(72);
 });
 

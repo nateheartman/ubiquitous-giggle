@@ -3,6 +3,7 @@
 import { untrack } from 'svelte';
 import { api } from './api';
 import { assistantAvailable } from './assistant/flag';
+import { canvasAvailable } from './canvas-flag';
 import { t } from './i18n';
 import { prefs } from './prefs.svelte';
 import { ui } from './ui.svelte';
@@ -12,14 +13,14 @@ import type { PageMeta, PagePatch } from './types';
 const SAVE_DELAY = 400;
 
 /** What fills the main area: a page, a tag's items, a project, an Area, or an app view (the assistant's page among them). */
-export type View = 'page' | 'tag' | 'project' | 'area' | 'home' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy' | 'archives' | 'assistant';
+export type View = 'page' | 'tag' | 'project' | 'area' | 'home' | 'calendar' | 'files' | 'cards' | 'plan' | 'friends' | 'archives' | 'assistant';
 export type AppView = Exclude<View, 'page' | 'tag' | 'project' | 'area'>;
-export const VIEWS: AppView[] = ['home', 'calendar', 'files', 'cards', 'friends', 'galaxy', 'archives', 'assistant'];
+export const VIEWS: AppView[] = ['home', 'plan', 'calendar', 'files', 'cards', 'friends', 'archives', 'assistant'];
 
 /** A place in the app (one step of back/forward history). */
 export interface Entry {
   view: View;
-  /** The page id or tag name (a project's and an Area's are their pages' ids). */
+  /** The page id or tag name (a project's and an Area's are their pages' ids); the Plan's board (null: the last one shown). */
   id: string | null;
 }
 
@@ -84,6 +85,8 @@ class Store {
   projectId = $state<string | null>(null);
   /** The Area (a row of Areas) whose screen is showing (view "area"). */
   areaId = $state<string | null>(null);
+  /** The Plan's board while it's showing (view "plan"); null: the first board (plan.svelte.ts checks it exists). */
+  planBoard = $state<string | null>(prefs.planBoard);
   saving = $state(false);
   #history = $state<Entry[]>([]);
   #historyIndex = $state(-1);
@@ -297,6 +300,7 @@ class Store {
   /** The line icon of a page without one of its own: a page with pages under it shows a branch. */
   defaultIcon(p: { id: string; kind?: string } | undefined): string {
     if (p?.kind === 'database') return 'database';
+    if (p?.kind === 'canvas' && canvasAvailable()) return 'canvas';
     return p && this.hasChildren(p.id) ? 'page-tree' : 'page';
   }
 
@@ -414,8 +418,9 @@ class Store {
     if (push) this.#push({ view: 'page', id });
   }
 
-  /** Shows Home, Calendar, Files, Flashcards, Archives, the assistant… */
+  /** Shows Home, Plan (on its last board), Calendar, Files, Flashcards, Archives, the assistant… */
   go(view: AppView, { push = true }: { push?: boolean } = {}) {
+    if (view === 'plan') return this.openPlan(null, { push });
     // The assistant's page exists only while the assistant does: a remembered or restored place
     // there (the flag was turned off since) shows Home instead of an empty window.
     if (view === 'assistant' && !assistantAvailable()) view = 'home';
@@ -426,6 +431,28 @@ class Store {
     this.projectId = null;
     prefs.lastView = view;
     if (push) this.#push({ view, id: null });
+  }
+
+  /**
+   * Shows Plan on `board`, or on the board it was last on. Switching boards
+   * isn't a new place: Back leaves Plan.
+   */
+  openPlan(board: string | null = null, { push = true }: { push?: boolean } = {}) {
+    const next = board ?? prefs.planBoard;
+    prefs.planBoard = next;
+    prefs.lastView = 'plan';
+    if (this.view === 'plan') {
+      if (this.planBoard === next) return;
+      this.planBoard = next;
+      this.#replace({ view: 'plan', id: next });
+      return;
+    }
+    this.view = 'plan';
+    this.planBoard = next;
+    this.currentId = null;
+    this.tag = null;
+    this.projectId = null;
+    if (push) this.#push({ view: 'plan', id: next });
   }
 
   /** Shows everything tagged `name`. */
@@ -468,6 +495,14 @@ class Store {
     this.#historyIndex = next.length - 1;
   }
 
+  /** Changes the current history entry in place (or starts the history with it). */
+  #replace(entry: Entry) {
+    if (this.#historyIndex < 0) return this.#push(entry);
+    const next = this.#history.slice();
+    next[this.#historyIndex] = entry;
+    this.#history = next;
+  }
+
   back() {
     this.#step(-1);
   }
@@ -491,7 +526,8 @@ class Store {
   #usable(entry: Entry | undefined): entry is Entry {
     if (!entry) return false;
     if (entry.view === 'assistant') return assistantAvailable();
-    if (entry.view !== 'page') return true;
+    // A view this version doesn't have (one that was removed) is passed over.
+    if (entry.view !== 'page') return entry.view === 'tag' || entry.view === 'project' || entry.view === 'area' || VIEWS.includes(entry.view as AppView);
     const p = entry.id ? this.byId.get(entry.id) : undefined;
     return !!p && !p.deletedAt;
   }
@@ -503,12 +539,15 @@ class Store {
     else if (entry.view === 'area') this.openArea(entry.id ?? '', { push: false });
     // A page in history was opened as one, even an Area's.
     else if (entry.view === 'page') this.open(entry.id ?? '', { push: false, asPage: true });
+    else if (entry.view === 'plan') this.openPlan(entry.id, { push: false });
     else this.go(entry.view, { push: false });
   }
 
   /** The place showing now. */
   get place(): Entry {
-    return { view: this.view, id: this.view === 'page' ? this.currentId : this.view === 'tag' ? this.tag : this.view === 'project' ? this.projectId : this.view === 'area' ? this.areaId : null };
+    const v = this.view;
+    const id = v === 'page' ? this.currentId : v === 'tag' ? this.tag : v === 'project' ? this.projectId : v === 'area' ? this.areaId : v === 'plan' ? this.planBoard : null;
+    return { view: v, id };
   }
 
   /** The active tab's history, to keep while another tab is showing. */
@@ -550,14 +589,16 @@ class Store {
 
   async create(
     parentId: string | null = null,
-    opts: { index?: number; open?: boolean; title?: string; icon?: string; content?: unknown[] } = {},
+    opts: { index?: number; open?: boolean; title?: string; icon?: string; content?: unknown[]; kind?: 'canvas' } = {},
   ) {
     try {
-      const meta = await api.createPage(parentId, opts.index ?? null, opts.title ?? '', opts.icon ?? '');
+      const meta = await api.createPage(parentId, opts.index ?? null, opts.title ?? '', opts.icon ?? '', opts.kind ?? '');
       // Starter blocks (a flashcard deck, meeting notes…).
       if (opts.content?.length) await api.updatePage(meta.id, { content: JSON.stringify({ type: 'doc', content: opts.content }) });
       await this.refresh();
       if (parentId) prefs.expanded[parentId] = true;
+      // However it was made (the sidebar, the palette, Ctrl+Shift+N, "/"), a new canvas shows in the sidebar's Canvases.
+      if (opts.kind === 'canvas' && canvasAvailable()) prefs.revealList('canvases');
       if (opts.open !== false) {
         this.open(meta.id);
         ui.focusTitle = meta.id;
@@ -709,7 +750,11 @@ class Store {
 
   toggleFavorite(id: string) {
     const page = this.byId.get(id);
-    if (page) this.update(id, { favorite: !page.favorite }, { immediate: true });
+    if (!page) return;
+    const starring = !page.favorite;
+    this.update(id, { favorite: starring }, { immediate: true });
+    // The sidebar turns to Favorites, so a newly starred page is seen landing there.
+    if (starring) prefs.revealList('favorites');
   }
 }
 

@@ -1,7 +1,7 @@
 /**
  * Loads a page with its body for a pane beside the main one (split view,
  * the side peek): again whenever the page shown changes, or its shared room
- * does. A database (or nothing) loads nothing. Call it while a component is
+ * does. A database, a canvas (it loads its own) or nothing loads nothing. Call it while a component is
  * being set up; callers reset their own scroll.
  */
 
@@ -16,7 +16,7 @@ export function createPageLoader(getId: () => string | undefined, getKind: () =>
   $effect(() => {
     const id = getId();
     void getRoom();
-    if (!id || getKind() === 'database') {
+    if (!id || getKind() === 'database' || getKind() === 'canvas') {
       page = null;
       return;
     }

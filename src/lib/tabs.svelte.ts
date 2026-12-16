@@ -10,6 +10,7 @@ import { t, type MessageKey, type PluralKey } from './i18n';
 import { prefs } from './prefs.svelte';
 import { assistantAvailable } from './assistant/flag';
 import { assistantName } from './assistant/face.svelte';
+import { canvasAvailable } from './canvas-flag';
 import { store, VIEWS, type AppView, type Entry, type Nav, type View } from './store.svelte';
 
 export interface Tab {
@@ -26,11 +27,11 @@ export interface Tab {
 
 const VIEW_LABELS: Record<Exclude<AppView, 'assistant'>, { title: Exclude<MessageKey, PluralKey>; icon: string }> = {
   home: { title: 'common.views.home', icon: 'home' },
+  plan: { title: 'plan.title', icon: 'board' },
   calendar: { title: 'common.views.calendar', icon: 'calendar' },
   files: { title: 'common.views.files', icon: 'files' },
   cards: { title: 'common.views.flashcards', icon: 'cards' },
   friends: { title: 'common.views.friends', icon: 'users' },
-  galaxy: { title: 'common.views.galaxy', icon: 'galaxy' },
   archives: { title: 'common.views.archives', icon: 'archive' },
 };
 
@@ -41,6 +42,8 @@ const fresh = (place: Entry, live: string | null = null): Tab => ({ id: crypto.r
 class Tabs {
   list = $state<Tab[]>([]);
   activeId = $state('');
+  /** What screen readers last heard about the tabs (a tab moved), read out politely by the main strip. */
+  announcement = $state('');
   /** Called when a tab closes (a live session ends with its tab). */
   onClose: ((tab: Tab) => void) | null = null;
 
@@ -54,11 +57,13 @@ class Tabs {
   }
 
   /** A place's name and icon: a page's own, or the view's (`face`: the assistant's, whose icon is its face). */
-  label(place: Entry): { title: string; icon: string; pageIcon: string; face?: boolean } {
+  label(place: Entry): { title: string; icon: string; pageIcon: string; face?: boolean; canvas?: boolean } {
     if (place.view === 'page') {
       const p = place.id ? store.byId.get(place.id) : undefined;
       const db = p?.kind === 'database';
-      return { title: p?.title || (db ? t('common.untitledDatabase') : t('common.untitled')), icon: store.defaultIcon(p), pageIcon: p?.icon ?? '' };
+      const label = { title: p?.title || (db ? t('common.untitledDatabase') : t('common.untitled')), icon: store.defaultIcon(p), pageIcon: p?.icon ?? '' };
+      // A canvas's tab takes the board's colour, so it still grows out of its page.
+      return p?.kind === 'canvas' && canvasAvailable() ? { ...label, canvas: true } : label;
     }
     if (place.view === 'tag') return { title: `#${place.id ?? ''}`, icon: 'tag', pageIcon: '' };
     if (place.view === 'area') {
@@ -105,11 +110,14 @@ class Tabs {
   }
 
   /** Opens a place in a new tab after the active one (and after the tabs
-   *  already opened from it, so a run of them keeps its order, as in a browser). */
-  open(place: Entry, { focus = true, live = null }: { focus?: boolean; live?: string | null } = {}): Tab {
-    const tab: Tab = { ...fresh(place, live), opener: this.activeId };
+   *  already opened from it, so a run of them keeps its order, as in a
+   *  browser), or at `index` (a tab dropped between two others). */
+  open(place: Entry, { focus = true, live = null, index }: { focus?: boolean; live?: string | null; index?: number } = {}): Tab {
+    const placed = index !== undefined;
+    const tab: Tab = { ...fresh(place, live), opener: placed ? undefined : this.activeId };
     let at = this.list.findIndex((x) => x.id === this.activeId);
     while (at + 1 < this.list.length && this.list[at + 1].opener === this.activeId) at++;
+    if (placed) at = Math.max(0, Math.min(this.list.length, index)) - 1;
     const next = this.list.slice();
     next.splice(at + 1, 0, tab);
     this.list = next;
@@ -159,6 +167,41 @@ class Tabs {
     if (this.list.length < 2) return;
     const i = this.list.findIndex((x) => x.id === this.activeId);
     this.activate(this.list[(i + dir + this.list.length) % this.list.length].id);
+  }
+
+  /** Moves a tab to place `to` in the row (dragged, or Ctrl+Shift+Page Up/Down).
+   *  Put somewhere by hand, it no longer counts as opened from another tab. */
+  move(id: string, to: number) {
+    const from = this.list.findIndex((x) => x.id === id);
+    to = Math.max(0, Math.min(this.list.length - 1, to));
+    if (from < 0 || from === to) return;
+    const next = this.list.slice();
+    const [tab] = next.splice(from, 1);
+    tab.opener = undefined;
+    next.splice(to, 0, tab);
+    this.list = next;
+  }
+
+  /** Says where a tab now is, for screen readers ("Moved Projects to position 2 of 3"). */
+  announceMove(id: string) {
+    const i = this.list.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const { title } = this.label(this.placeOf(this.list[i]));
+    this.announcement = t('shell.tabs.moved', { title, position: i + 1, total: this.list.length });
+  }
+
+  /** Takes a tab somewhere, as if it had gone there itself: the active one
+   *  in the store, another in the history it keeps while it's in the background. */
+  go(id: string, place: Entry) {
+    const tab = this.list.find((x) => x.id === id);
+    if (!tab) return;
+    if (id === this.activeId) {
+      if (place.view === 'page' && place.id) store.open(place.id);
+      return;
+    }
+    const nav = tab.nav ?? { history: [tab.place], index: 0 };
+    tab.nav = { history: [...nav.history.slice(0, nav.index + 1), place], index: nav.index + 1 };
+    tab.place = place;
   }
 }
 

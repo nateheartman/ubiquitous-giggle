@@ -1308,6 +1308,8 @@ class Databases {
       tags?: string[];
       template?: string | null;
       automate?: boolean;
+      /** False for a row the person didn't add by hand (an answer from the web): Undo doesn't take it away. */
+      undo?: boolean;
     } = {},
   ): Promise<DbRow | null> {
     const rows = this.rowsOf(dbId);
@@ -1333,11 +1335,12 @@ class Databases {
       const newTags = [...(opts.tags ?? []), ...groupTags, ...this.#tagDefaults(dbId, opts.view)];
       if (newTags.length) void tags.set('pages', row.id, [...new Set([...(store.byId.get(row.id)?.tags ?? []), ...newTags])]);
       this.#linkNew([row]);
-      this.#push({
-        label: { undone: t('database.history.newRowUndone'), redone: t('database.history.newRowRedone') },
-        undo: () => this.#trash([row.id]),
-        redo: () => this.#restore([row.id]),
-      });
+      if (opts.undo !== false)
+        this.#push({
+          label: { undone: t('database.history.newRowUndone'), redone: t('database.history.newRowRedone') },
+          undo: () => this.#trash([row.id]),
+          redo: () => this.#restore([row.id]),
+        });
       if (opts.automate !== false) this.#added([row]);
     }
     return row;
@@ -2110,9 +2113,13 @@ class Databases {
     this.#descTimer = setTimeout(() => api.updateDatabase(dbId, text).catch((e) => ui.error(e)), 400);
   }
 
-  /** Makes a database from a template (or a blank one) and opens it. */
+  /**
+   * Makes a database from a template (or a blank one) and opens it. The
+   * sidebar turns to its Databases list, unless `quiet` (one of many an
+   * import brings in).
+   */
   async create(
-    opts: { template?: Template; parentId?: string | null; title?: string; icon?: string; open?: boolean; rows?: NewRow[] } = {},
+    opts: { template?: Template; parentId?: string | null; title?: string; icon?: string; open?: boolean; rows?: NewRow[]; quiet?: boolean } = {},
   ): Promise<PageMeta | null> {
     const tpl = opts.template ?? TEMPLATES[0];
     try {
@@ -2129,6 +2136,7 @@ class Databases {
       store.adopt([res.page]);
       this.schemas[res.database.id] = sortSchema(res.database);
       this.#adopt(created);
+      if (!opts.quiet) prefs.revealList('databases');
       if (opts.open !== false) {
         store.open(res.page.id);
         // Name it straight away (typing replaces the template's name).
@@ -2180,7 +2188,7 @@ class Databases {
       properties: props,
       views: [{ id: 'table', name: VIEW_NAMES.table, type: 'table', config: {}, sortKey: 'a0' }],
     };
-    const page = await this.create({ template, title: name, parentId: opts.parentId, open: opts.open, rows });
+    const page = await this.create({ template, title: name, parentId: opts.parentId, open: opts.open, rows, quiet: opts.quiet });
     if (page && !opts.quiet) ui.toast(t('database.import.imported', { count: rows.length, name }));
     return page;
   }

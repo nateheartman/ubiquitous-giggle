@@ -57,7 +57,8 @@ async function addRow(page: Page, title: string) {
 }
 
 async function newDatabase(page: Page, template: string, name: string) {
-  await page.click('.section-head:has-text("Databases") .section-add', { force: true });
+  // ThoughtCraft's sidebar has no Databases section: its top rows have New database.
+  await page.locator('.sidebar').getByRole('button', { name: 'New database' }).click();
   await page.click(`.tile:has-text("${template}")`);
   await page.waitForTimeout(500);
   await page.keyboard.type(name);

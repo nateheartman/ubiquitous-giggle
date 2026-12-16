@@ -54,6 +54,13 @@ export async function open(page: Page, query = '') {
   await page.waitForTimeout(300);
 }
 
+/**
+ * Upstream shows one of the sidebar's lists with its switcher's tab. ThoughtCraft
+ * keeps its sections instead (Favorites, Projects, Areas, Canvases, Resources with
+ * its databases), all in sight at once, so there's nothing to pick.
+ */
+export async function sidebarList(_page: Page, _name: 'Favorites' | 'Databases' | 'Canvases') {}
+
 /** The mod key as Playwright names it: shortcuts use Ctrl on Windows and Linux. */
 export const MOD = 'Control';
 

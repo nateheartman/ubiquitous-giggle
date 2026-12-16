@@ -8,6 +8,7 @@
   import { prefs } from '../prefs.svelte';
   import { shownInSidebar, sidebarItemMenu, type SidebarItem } from '../sidebar-items';
   import { assistantAvailable } from '../assistant/flag';
+  import { canvasAvailable } from '../canvas-flag';
   import { assistantName, face } from '../assistant/face.svelte';
   import Face from '../assistant/ui/Face.svelte';
   import { tabs } from '../tabs.svelte';
@@ -17,7 +18,6 @@
   import { store, type AppView } from '../store.svelte';
   import { tags } from '../tags.svelte';
   import { library } from '../library.svelte';
-  import { cards } from '../cards.svelte';
   import { databases } from '../databases.svelte';
   import { builtins, ROLE_IDS } from '../builtins.svelte';
   import { pageMenuItems } from '../page-actions';
@@ -26,18 +26,11 @@
   import { comboKeys, shortcuts, type ShortcutId } from '../shortcuts.svelte';
   import { Progressive, sliceKeeping } from '../progressive.svelte';
   import { ui } from '../ui.svelte';
-  import { syncGlyph } from '../sync/state.svelte';
   import { t } from '../i18n';
   import { homePage } from '../home-page';
   import { fmt } from '../i18n/format';
 
   const MIN = 208;
-
-  const glyph = $derived(syncGlyph());
-  function openSync() {
-    ui.settingsSection = 'account';
-    ui.settingsOpen = true;
-  }
   const MAX = 420;
   const DEFAULT = 252;
 
@@ -103,11 +96,11 @@
     { key: 'home', view: 'home', label: t('common.views.home'), icon: 'home', shortcut: 'goHome' },
     ...(assistantAvailable() && prefs.assistantShown ? [{ key: 'assistant' as const, view: 'assistant' as const, label: assistantName(), icon: 'callout', face: true }] : []),
     { key: 'tasks', page: ROLE_IDS.tasks, label: t('shell.sidebar.tasks'), icon: 'check-square', shortcut: 'goTasks' },
+    { key: 'plan', view: 'plan', label: t('plan.title'), icon: 'board', shortcut: 'goPlan' },
     { key: 'calendar', view: 'calendar', label: t('common.views.calendar'), icon: 'calendar', shortcut: 'goCalendar' },
     { key: 'files', view: 'files', label: t('common.views.files'), icon: 'files', shortcut: 'goFiles' },
     { key: 'cards', view: 'cards', label: t('common.views.flashcards'), icon: 'cards', shortcut: 'goCards' },
     { key: 'friends', view: 'friends', label: t('common.views.friends'), icon: 'users', shortcut: 'goFriends' },
-    { key: 'galaxy', view: 'galaxy', label: t('common.views.galaxy'), icon: 'galaxy', shortcut: 'goGalaxy' },
   ]);
   const shownNav = $derived(nav.filter((n) => (n.key === 'assistant' || shownInSidebar(n.key)) && (CLOUD_FEATURES || n.key !== 'friends')));
   const searchKeys = $derived(shortcuts.combos('search')[0] ? comboKeys(shortcuts.combos('search')[0]).join(' ') : '');
@@ -116,13 +109,11 @@
   const counts = $derived<Record<string, number>>({
     calendar: todayEvents,
     files: library.live.length,
-    cards: cards.dueCount,
     friends: waiting,
   });
   const countTips = $derived<Record<string, string>>({
     calendar: t('shell.sidebar.eventsToday', { count: todayEvents }),
     files: t('shell.sidebar.fileCount', { count: library.live.length }),
-    cards: t('shell.sidebar.cardsToStudy', { count: cards.dueCount }),
     friends: t('shell.sidebar.waiting', { count: waiting }),
   });
   /** A count at the end of a row: the locale's digits, no thousands separator (there's little room). */
@@ -231,6 +222,26 @@
 
   /** The automations' notification inbox, open under its button. */
   let inboxOpen = $state(false);
+  /** Live canvases, in the order they were made; worked out when pages come, go or move, not as titles are typed. */
+  const canvasIds = $derived(
+    canvasAvailable()
+      ? [...store.placed.values()]
+          .filter((p) => p.kind === 'canvas' && !p.deletedAt)
+          .sort((a, b) => a.createdAt - b.createdAt)
+          .map((p) => p.id)
+      : [],
+  );
+  const canvases = $derived.by(() => {
+    const byId = store.byId;
+    return canvasIds.flatMap((id) => byId.get(id) ?? []);
+  });
+  /** Makes a canvas and opens it, as Ctrl+Shift+N does. */
+  const newCanvas = () => void store.create(null, { kind: 'canvas' });
+  /** The New Database sheet, where every way of making one starts (empty, a template or a spreadsheet); it opens what it makes. */
+  function newDatabase() {
+    ui.newDatabase = { parentId: null };
+  }
+
 </script>
 
 <aside class="sidebar" class:resizing style:width="{prefs.sidebarWidth}px">
@@ -238,16 +249,6 @@
     <div class="brand" data-tauri-drag-region>
       <Logo size={20} />
       <span data-tauri-drag-region>ThoughtNotes</span>
-      <!-- Sync, quietly: nothing while all is well; otherwise a sign that opens Settings → Account. -->
-      {#if CLOUD_FEATURES && glyph}
-        <button class="sync-glyph" data-sync-glyph={glyph.kind} aria-label={glyph.label} data-tip={glyph.label} onclick={openSync}>
-          {#if glyph.kind === 'ring'}
-            <span class="ring" aria-hidden="true"></span>
-          {:else}
-            <Icon name={glyph.kind === 'clock' ? 'clock' : glyph.kind === 'full' ? 'storage-full' : 'alert'} size={14} />
-          {/if}
-        </button>
-      {/if}
     </div>
     <div class="head-actions">
       <button class="icon-btn collapse" onclick={() => (prefs.sidebarOpen = false)} data-tip={t('shell.sidebar.hide')} data-tip-key={shortcuts.label('sidebar')}>
@@ -272,25 +273,44 @@
     {#if searchKeys}<kbd>{searchKeys}</kbd>{/if}
   </button>
 
-  {#if shownNav.length}
-  <nav class="views" aria-label={t('shell.sidebar.views')}>
-    {#each shownNav as n (n.key)}
-      <div class="nav-row" class:active={navActive(n)}>
-        <button class="nav-main" onclick={(e) => goNav(n, e)} onmousedown={(e) => e.button === 1 && e.preventDefault()} onauxclick={(e) => e.button === 1 && (e.preventDefault(), goNav(n, e, true))} oncontextmenu={(e) => n.key !== 'assistant' && sidebarItemMenu(e, n.key)} aria-current={navActive(n) ? 'page' : undefined} data-tip={n.label} data-tip-key={n.shortcut ? shortcuts.label(n.shortcut) : undefined}>
-          {#if n.face}
-            <span class="lead face-lead"><Face mood={face.mood} size={18} /></span>
-          {:else}
-            <span class="lead tinted"><Icon name={n.icon} /></span>
-          {/if}
-          <span class="label">{n.label}</span>
+  <div class="top">
+    {#if shownNav.length}
+      <nav class="views" aria-label={t('shell.sidebar.views')}>
+        {#each shownNav as n (n.key)}
+          <div class="nav-row" class:active={navActive(n)}>
+            <button class="nav-main" onclick={(e) => goNav(n, e)} onmousedown={(e) => e.button === 1 && e.preventDefault()} onauxclick={(e) => e.button === 1 && (e.preventDefault(), goNav(n, e, true))} oncontextmenu={(e) => n.key !== 'assistant' && sidebarItemMenu(e, n.key)} aria-current={navActive(n) ? 'page' : undefined} data-tip={n.label} data-tip-key={n.shortcut ? shortcuts.label(n.shortcut) : undefined}>
+              {#if n.face}
+                <span class="lead face-lead"><Face mood={face.mood} size={18} /></span>
+              {:else}
+                <span class="lead tinted"><Icon name={n.icon} /></span>
+              {/if}
+              <span class="label">{n.label}</span>
+            </button>
+            {#if counts[n.key]}
+              <span class="count" class:news={n.key === 'friends'} data-tip={countTips[n.key]}>{badge(counts[n.key])}</span>
+            {/if}
+          </div>
+        {/each}
+      </nav>
+    {/if}
+    <!-- Making something new: drawn as rows of the list above (their own kind's icon), but actions, not places: never marked current, no counts. -->
+    <div class="create" role="group" aria-label={t('shell.sidebar.create')}>
+      {#if canvasAvailable()}
+        <div class="nav-row">
+          <button class="nav-main" onclick={newCanvas} data-tip={t('canvas.new')} data-tip-key={shortcuts.label('newCanvas')}>
+            <span class="lead tinted"><Icon name="canvas" /></span>
+            <span class="label">{t('canvas.new')}</span>
+          </button>
+        </div>
+      {/if}
+      <div class="nav-row">
+        <button class="nav-main" onclick={newDatabase} data-tip={t('shell.sidebar.newDatabase')}>
+          <span class="lead tinted"><Icon name="database" /></span>
+          <span class="label">{t('shell.sidebar.newDatabase')}</span>
         </button>
-        {#if counts[n.key]}
-          <span class="count" class:news={n.key === 'friends'} data-tip={countTips[n.key]}>{badge(counts[n.key])}</span>
-        {/if}
       </div>
-    {/each}
-  </nav>
-  {/if}
+    </div>
+  </div>
 
   <div class="scroll">
     {#if favorites.length && shownInSidebar('favorites')}
@@ -307,6 +327,33 @@
               <TreeItem page={p} favorite />
             {/each}
           </div>
+        {/if}
+      </section>
+    {/if}
+
+    {#if canvasAvailable() && store.loaded && shownInSidebar('canvases')}
+      <!-- Canvases are pages (they stay in the tree too); this lists them all in one place, like Favorites. -->
+      <section data-testid="canvases-section">
+        <div class="section-head">
+          <button class="section-title" onclick={() => toggleSection('canvases')} oncontextmenu={(e) => sidebarItemMenu(e, 'canvases')} aria-expanded={!prefs.sections.canvases}>
+            {t('canvas.sidebar.title')}
+            <span class="caret" class:closed={prefs.sections.canvases}><Icon name="chevron-down" size={11} stroke={2.4} /></span>
+          </button>
+          <button class="section-add" onclick={newCanvas} aria-label={t('canvas.new')} data-tip={t('canvas.new')} data-tip-key={shortcuts.label('newCanvas')}><Icon name="plus" size={14} stroke={2} /></button>
+        </div>
+        {#if !prefs.sections.canvases}
+          {#if canvases.length}
+            <div role="tree" aria-label={t('canvas.sidebar.title')}>
+              {#each canvases as p (p.id)}
+                <TreeItem page={p} favorite />
+              {/each}
+            </div>
+          {:else}
+            <button class="row-btn muted" onclick={newCanvas}>
+              <span class="lead"><Icon name="plus" /></span>
+              <span class="label">{t('canvas.sidebar.add')}</span>
+            </button>
+          {/if}
         {/if}
       </section>
     {/if}
@@ -513,7 +560,12 @@
     cursor: col-resize;
   }
 
-  /* Header: aligned to the title bar's height. */
+  /* Header: the title bar's height, its row on the tabs' line (28px down,
+     centred in a tab's 40px on the strip's foot), so its button to hide the
+     sidebar is level with the one that shows it again among the tabs. */
+  /* Header: the title bar's height, its row on the tabs' line (upstream: 28px down,
+     centred in a tab's 40px on the strip's foot), so its button to hide the
+     sidebar is level with the one that shows it again among the tabs. */
   .head {
     height: var(--titlebar-h);
     flex: none;
@@ -522,7 +574,7 @@
     justify-content: space-between;
     /* The logo sits in the rows' 20px icon column (16px in), the name on
        the label column, and the buttons line up with the rows' actions. */
-    padding: 0 10px 0 calc(16px + var(--traffic-lights-room));
+    padding: 8px 10px 0 calc(16px + var(--traffic-lights-room));
   }
   .brand {
     display: flex;
@@ -542,47 +594,6 @@
   .brand :global(.logo) {
     flex: none;
     --logo-hands: var(--bg-sidebar);
-  }
-  .sync-glyph {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    margin-left: -2px;
-    padding: 0;
-    border: none;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--text-3);
-    transition:
-      color var(--dur-fast) var(--ease),
-      background-color var(--dur-fast) var(--ease);
-  }
-  .sync-glyph:hover {
-    color: var(--text-2);
-    background: var(--fill);
-  }
-  /* A hairline circle with one arc going round it. */
-  .ring {
-    box-sizing: border-box;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    --corner-shape: round;
-    border: 1px solid var(--hairline);
-    border-top-color: var(--text-2);
-    animation: sync-turn 1s linear infinite;
-  }
-  @keyframes sync-turn {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .ring {
-      animation: none;
-    }
   }
   .head-actions {
     display: flex;
@@ -607,7 +618,8 @@
     align-items: center;
     gap: 8px;
     height: var(--h-md);
-    margin: 0 8px 16px;
+    /* 6px to the first place: close, as one list with it, yet clear of a highlighted Home. */
+    margin: 0 8px 6px;
     padding: 0 6px 0 8px;
     border-radius: var(--r-sm);
     background: var(--fill);
@@ -693,7 +705,9 @@
       background-color var(--dur-fast) var(--ease),
       color var(--dur-fast) var(--ease);
   }
-  .section-head:hover .section-add {
+  /* Shown on hover, and whenever the keyboard is in its header (Tab always reaches it). */
+  .section-head:hover .section-add,
+  .section-head:has(:focus-visible) .section-add {
     opacity: 1;
   }
   .section-add:hover {
@@ -715,6 +729,22 @@
     flex: none;
     display: grid;
     color: var(--text-3);
+  }
+  /* Touch: nothing hovers, so it always shows, with a 44px target around its small face. */
+  @media (pointer: coarse) {
+    .section-add {
+      position: relative;
+      opacity: 1;
+    }
+    .section-add::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 44px;
+      height: 44px;
+      transform: translate(-50%, -50%);
+    }
   }
 
   /* Navigation rows share the tree rows' metrics: a 30px row
@@ -798,12 +828,26 @@
     color: var(--accent);
     font-weight: var(--fw-600);
   }
-  .views {
+  /* The top: one list, the places and then the rows that make something,
+     at the same 2px rhythm (two groups only for screen readers). */
+  .top {
     flex: none;
     display: flex;
     flex-direction: column;
     gap: 2px;
     margin-bottom: 16px;
+  }
+  .views,
+  .create {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  /* Touch: the top's rows grow to a 44px target. */
+  @media (pointer: coarse) {
+    .top .nav-row {
+      height: 44px;
+    }
   }
   .tinted {
     color: var(--tint);

@@ -15,6 +15,7 @@ use crate::import::{Import, ImportFolder};
 use crate::library::{FileMeta, FilePatch, FileUsage};
 use crate::location::{FolderState, Location};
 use crate::organize::{Tag, Todo};
+use crate::plan::{PlanChanges, PlanData};
 use crate::planner::{Event, EventPatch, OccurrencePage};
 use crate::reminders::{Reminder, Reminders};
 use crate::secrets::Secrets;
@@ -45,12 +46,14 @@ pub fn create_page(
     index: Option<usize>,
     title: Option<String>,
     icon: Option<String>,
+    kind: Option<String>,
 ) -> Result<PageMeta> {
-    db.create_page(
+    db.create_page_of(
         parent_id.as_deref(),
         index,
         title.as_deref().unwrap_or(""),
         icon.as_deref().unwrap_or(""),
+        kind.as_deref().unwrap_or(""),
     )
 }
 
@@ -238,6 +241,18 @@ pub fn update_event(db: State<Db>, id: String, patch: EventPatch) -> Result<Even
     db.update_event(&id, patch)
 }
 
+// -------------------------------------------------------------------- plan
+
+#[tauri::command(async)]
+pub fn plan_load(db: State<Db>) -> Result<PlanData> {
+    db.plan_load()
+}
+
+#[tauri::command(async)]
+pub fn plan_save(db: State<Db>, changes: PlanChanges) -> Result<()> {
+    db.plan_save(changes)
+}
+
 // ---------------------------------------------------- tags, links, to-dos
 
 #[tauri::command(async)]
@@ -264,21 +279,6 @@ pub fn rename_tag(db: State<Db>, from: String, to: Option<String>) -> Result<()>
 #[tauri::command(async)]
 pub fn backlinks(db: State<Db>, id: String) -> Result<Vec<String>> {
     db.backlinks(&id)
-}
-
-#[tauri::command(async)]
-pub fn link_graph(db: State<Db>) -> Result<Vec<(String, String)>> {
-    db.link_graph()
-}
-
-#[tauri::command(async)]
-pub fn page_words(db: State<Db>) -> Result<Vec<(String, u32)>> {
-    db.page_words()
-}
-
-#[tauri::command(async)]
-pub fn galaxy_seed(db: State<Db>) -> Result<u32> {
-    db.galaxy_seed()
 }
 
 #[tauri::command(async)]
@@ -373,7 +373,7 @@ pub fn export_document(app: AppHandle, request: tauri::ipc::Request<'_>) -> Resu
         request.headers().get(key).and_then(|v| v.to_str().ok()).map(percent_decode).unwrap_or_default()
     };
     let ext = header("x-ext");
-    if !matches!(ext.as_str(), "docx" | "md" | "html" | "csv") {
+    if !matches!(ext.as_str(), "docx" | "md" | "html" | "csv" | "png" | "canvas") {
         return Err(Error("Unsupported export format".into()));
     }
     let dir = app.path().download_dir()?;

@@ -15,6 +15,7 @@
   import { onMount, tick, type Snippet } from 'svelte';
   import { fadeOut, pop } from '../motion';
   import { ui } from '../ui.svelte';
+  import { closesOnPress, triggerOf } from '../trigger';
 
   let {
     anchor,
@@ -39,6 +40,9 @@
   } = $props();
 
   const me = Symbol('popover');
+  // The anchor when it's a button; it doesn't change while the popover is open.
+  // svelte-ignore state_referenced_locally
+  const trigger = triggerOf(anchor);
   let el: HTMLDivElement;
   let pos = $state({ left: -9999, top: -9999, origin: 'top left' });
 
@@ -92,6 +96,9 @@
     const onDown = (e: MouseEvent) => {
       const t = e.target as Element | null;
       if (!t || el.contains(t)) return;
+      // The button that opened it (even inside a toolbar that is itself a popover): a
+      // press closes it, and that press's click won't open it again (trigger.ts).
+      if (closesOnPress(trigger, e)) return onclose();
       // Menus, pickers and other popovers opened from this one.
       if (t.closest('.popover, .menu')) return;
       onclose();
@@ -102,7 +109,8 @@
       e.stopImmediatePropagation();
       onclose();
     };
-    window.addEventListener('mousedown', onDown, true);
+    // pointerdown: a surface that cancels it (the canvas board) never sends mousedown.
+    window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', place);
     return () => {
@@ -110,7 +118,7 @@
       const i = stack.indexOf(me);
       if (i >= 0) stack.splice(i, 1);
       ro.disconnect();
-      window.removeEventListener('mousedown', onDown, true);
+      window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', place);
     };

@@ -2,6 +2,7 @@
   import { CLOUD_FEATURES } from '../features';
   import { split } from '../split.svelte';
   import { assistantAvailable } from '../assistant/flag';
+  import { canvasAvailable } from '../canvas-flag';
   import { assistantName } from '../assistant/face.svelte';
   import PageIcon from './PageIcon.svelte';
   import { importCalendar } from '../ics-import.svelte';
@@ -151,13 +152,13 @@
     command('home', 'common.views.home', 'onboarding.search.commands.homeWords', 'home', () => store.go('home')),
     command('capture', 'onboarding.search.commands.quickCapture', 'onboarding.search.commands.quickCaptureWords', 'bolt', () => (ui.capture = { text: '' })),
     command('tasks', 'shell.sidebar.tasks', 'onboarding.search.commands.tasksWords', 'check-square', () => store.open(ROLE_IDS.tasks)),
+    command('plan', 'plan.title', 'plan.search.words', 'board', () => store.go('plan')),
     command('calendar', 'common.views.calendar', 'onboarding.search.commands.calendarWords', 'calendar', () => store.go('calendar')),
     command('cards', 'common.views.flashcards', 'onboarding.search.commands.flashcardsWords', 'cards', () => store.go('cards')),
     command('study', 'onboarding.search.commands.study', 'onboarding.search.commands.studyWords', 'cards', () => void cards.study(null, t('onboarding.search.allDecks'))),
     command('importCalendar', 'onboarding.search.commands.importCalendar', 'onboarding.search.commands.importCalendarWords', 'download', () => void importCalendar()),
     command('files', 'common.views.files', 'onboarding.search.commands.filesWords', 'files', () => store.go('files')),
     command('friends', 'common.views.friends', 'onboarding.search.commands.friendsWords', 'users', () => store.go('friends')),
-    command('galaxy', 'common.views.galaxy', 'onboarding.search.commands.galaxyWords', 'galaxy', () => store.go('galaxy')),
     ...(assistantAvailable()
       ? [{ id: 'assistant', title: assistantName(), icon: 'callout', keywords: `${searchText('assistant.search.words')} ${tEn('assistant.open')}`, run: () => store.go('assistant') }]
       : []),
@@ -166,6 +167,7 @@
     command('export', 'onboarding.search.commands.exportMarkdown', 'onboarding.search.commands.exportMarkdownWords', 'download', () => void exportWorkspace()),
     command('importNotes', 'onboarding.search.commands.importNotes', 'onboarding.search.commands.importNotesWords', 'upload', () => (ui.importNotes = true)),
     command('newDatabase', 'onboarding.search.commands.newDatabase', 'onboarding.search.commands.newDatabaseWords', 'database', () => (ui.newDatabase = { parentId: null })),
+    ...(canvasAvailable() ? [command('newCanvas', 'canvas.command', 'canvas.commandWords', 'canvas', () => void store.create(null, { kind: 'canvas' }))] : []),
     command('importSheet', 'onboarding.search.commands.importSpreadsheet', 'onboarding.search.commands.importSpreadsheetWords', 'upload', () => (ui.newDatabase = { parentId: null })),
     command('settings', 'common.views.settings', 'onboarding.search.commands.settingsWords', 'settings', () => (ui.settingsOpen = true)),
     command('shortcuts', 'onboarding.search.commands.shortcuts', 'onboarding.search.commands.shortcutsWords', 'keyboard', () => (ui.shortcutsHelp = true)),
@@ -313,6 +315,18 @@
         meta: t('onboarding.search.kinds.database'),
         run: () => void databases.create({ title: q }),
       },
+      ...(canvasAvailable()
+        ? [
+            {
+              key: 'new-canvas',
+              group: 'create' as const,
+              title: t('canvas.newNamed', { query: q }),
+              icon: 'canvas',
+              meta: t('canvas.kind'),
+              run: () => void store.create(null, { kind: 'canvas', title: q }),
+            },
+          ]
+        : []),
       {
         key: 'new-task',
         group: 'create',

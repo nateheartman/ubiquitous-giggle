@@ -187,7 +187,7 @@ test('a recording goes on when the note is left, and the block finds it again', 
   await expect(block(page).getByText('Recording', { exact: true })).toBeVisible();
 
   // Another page: nothing of the block is on screen, but the dot is.
-  await page.locator('.titlebar').click();
+  await page.locator('.sidebar .head').click({ position: { x: 4, y: 4 } });
   await page.keyboard.press('Control+n');
   await expect(page.locator('h1.title')).toBeFocused();
   await page.keyboard.type('Other');

@@ -40,6 +40,9 @@
   import AutomationSettings from '../ui/AutomationSettings.svelte';
   import { meeting } from '../meeting.svelte';
   import { syncAvailable } from '../sync/flag';
+  import PublishedSettings from '../ui/PublishedSettings.svelte';
+  import FormsWebSettings from '../ui/FormsWebSettings.svelte';
+  import { publishAvailable } from '../publish-flag';
   import { assistantAvailable } from '../assistant/flag';
   import { assistantName } from '../assistant/face.svelte';
   import { leftToday, monthly, percentUsed } from '../assistant/allowance';
@@ -345,16 +348,17 @@
   const SHOW_IN_SIDEBAR = {
     home: 'settings.sidebar.show.home',
     tasks: 'settings.sidebar.show.tasks',
+    plan: 'plan.sidebar.show',
     calendar: 'settings.sidebar.show.calendar',
     files: 'settings.sidebar.show.files',
     cards: 'settings.sidebar.show.cards',
     friends: 'settings.sidebar.show.friends',
-    galaxy: 'settings.sidebar.show.galaxy',
     favorites: 'settings.sidebar.show.favorites',
     projects: 'settings.sidebar.show.projects',
     areas: 'settings.sidebar.show.areas',
     resources: 'settings.sidebar.show.resources',
     archives: 'settings.sidebar.show.archives',
+    canvases: 'canvas.sidebar.show',
     tags: 'settings.sidebar.show.tags',
   } as const satisfies Record<SidebarItem, MessageKey>;
 
@@ -512,6 +516,10 @@
                 </div>
               {/if}
             </div>
+            {#if account.user && publishAvailable()}
+              <PublishedSettings />
+              <FormsWebSettings />
+            {/if}
             {#if account.user}
               <!-- Leaving for good is here, in the open, and takes everything we hold with it. -->
               <h3 class="group-title">{t('settings.account.delete.heading')}</h3>

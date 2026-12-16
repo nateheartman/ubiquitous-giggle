@@ -9,6 +9,17 @@ test('sidebar items can be hidden from Settings or by right-click, and stay hidd
   await expect(sidebar(page).locator('nav.views')).toContainText('Flashcards');
   await expect(sidebar(page)).toContainText('Resources');
 
+  await test.step('Settings lists Plan, Tasks and Flashcards (not the Galaxy or a Study Hub)', async () => {
+    await page.keyboard.press(`${MOD}+Comma`);
+    await page.getByRole('tab', { name: 'Sidebar' }).click();
+    const switches = page.locator('.modal-body').getByRole('switch');
+    await expect(switches.first()).toBeVisible();
+    const names = await switches.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? el.textContent));
+    for (const shown of ['Plan', 'Tasks', 'Flashcards']) expect(names).toContain(`Show ${shown} in the sidebar`);
+    for (const gone of ['Study Hub', 'Assignments', 'Courses', 'Galaxy']) expect(names.join('|')).not.toContain(gone);
+    await page.keyboard.press('Escape');
+  });
+
   await test.step('a switch in Settings hides Flashcards', async () => {
     await page.keyboard.press(`${MOD}+Comma`);
     await page.getByRole('tab', { name: 'Sidebar' }).click();
@@ -36,7 +47,7 @@ test('sidebar items can be hidden from Settings or by right-click, and stay hidd
     await expect(page.locator('h1', { hasText: 'Flashcards' }).first()).toBeVisible();
     await page.reload();
     await sidebar(page).waitFor();
-    await expect(sidebar(page).locator('nav.views')).not.toContainText('Flashcards');
+    await expect(sidebar(page).locator('nav.views')).not.toContainText('Study Hub');
     await expect(sidebar(page).locator('.section-title', { hasText: 'Tags' })).toHaveCount(0);
     await expect(sidebar(page).locator('.section-title', { hasText: 'Resources' })).toHaveCount(1);
   });

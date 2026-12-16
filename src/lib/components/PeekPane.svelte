@@ -146,7 +146,7 @@
         </div>
       {:else if showing?.kind === 'database'}
         {#if databases.loaded}
-          {#key showing.id}<DatabaseView id={showing.id} />{/key}
+          {#key showing.id}<DatabaseView id={showingId ?? ''} />{/key}
         {/if}
       {:else if showing && page && page.id === showing.id}
         {#key `${page.id}:${page.sharedRoom ?? ''}:${cowork.isLive(page.id)}`}<PageView {page} />{/key}

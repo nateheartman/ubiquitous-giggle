@@ -155,6 +155,74 @@ export type AssignmentPatch = Partial<
   >
 > & { sourceUid?: string };
 
+// ---- Plan (plan.rs, docs/plan.md)
+
+export interface PlanBoard {
+  id: string;
+  /** Empty for the first board until it's renamed (the app shows its own name). */
+  name: string;
+  sortKey: string;
+  createdAt: number;
+  updatedAt: number;
+  /** The number the next new card gets. */
+  nextNumber: number;
+}
+
+export interface PlanColumn {
+  id: string;
+  boardId: string;
+  /** Empty for the first board's columns until renamed. */
+  name: string;
+  /** The status a card gets in this column. */
+  kind: AssignmentStatus;
+  sortKey: string;
+  collapsed: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface PlanCard {
+  id: string;
+  boardId: string;
+  columnId: string | null;
+  sortKey: string;
+  /** Shown with the board's prefix: "TD-12". */
+  number: number;
+  /** Set when the card stands for a Study Hub assignment: then the assignment holds its details. */
+  assignmentId: string | null;
+  title: string;
+  notes: string;
+  courseId: string | null;
+  pageId: string | null;
+  dueDate: string | null;
+  /** 0 none, 1 low, 2 medium, 3 high. */
+  priority: number;
+  points: number | null;
+  estimateMin: number | null;
+  checklist: ChecklistItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface PlanData {
+  boards: PlanBoard[];
+  columns: PlanColumn[];
+  cards: PlanCard[];
+}
+
+/** One save: a new item needs its board (for columns and cards) and its sortKey. */
+export interface PlanChanges {
+  boards?: (Partial<Pick<PlanBoard, 'name' | 'sortKey'>> & { id: string; deleted?: boolean })[];
+  columns?: (Partial<Pick<PlanColumn, 'boardId' | 'name' | 'kind' | 'sortKey' | 'collapsed'>> & { id: string; deleted?: boolean })[];
+  cards?: (Partial<Omit<PlanCard, 'id' | 'createdAt' | 'updatedAt'>> & { id: string; deleted?: boolean })[];
+}
+
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly';
 
 export interface CalEvent {
@@ -645,8 +713,14 @@ export interface ViewConfig {
   form?: {
     title?: string;
     intro?: string;
-    fields: { prop: string; required?: boolean }[];
+    fields: FormField[];
     submit?: string;
+    /** On the web: what the page after sending says ('' or unset: the default thanks). */
+    thanks?: string;
+    /** On the web: whether that page offers to send another answer (unset: yes). */
+    again?: boolean;
+    /** How many answers from the web this database has been given as rows, on any computer: a count, shown when sharing. */
+    collected?: number;
   };
   /** Chart: what to count. */
   chart?: {
@@ -657,6 +731,21 @@ export interface ViewConfig {
     agg: 'count' | 'sum' | 'average';
     y?: string;
   };
+}
+
+/** One question of a form view: a property, and how the form asks for it. */
+export interface FormField {
+  prop: string;
+  required?: boolean;
+  /** The question in the form's own words (unset or '': the property's name). */
+  label?: string;
+  /** A line under the question (unset: the property's description, if it has one). */
+  help?: string;
+  /** What an empty field shows (unset or '': the kind's own). */
+  placeholder?: string;
+  /** A number question's least and most (unset or null: no limit). */
+  min?: number | null;
+  max?: number | null;
 }
 
 export interface DbView {

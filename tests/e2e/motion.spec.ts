@@ -1,5 +1,5 @@
 // Motion: views, sheets and the sidebar animate, and sit still for people who ask for reduced motion.
-import { test, expect, open } from './fixtures';
+import { test, expect, open, CLICK_MOD } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /**
@@ -72,6 +72,32 @@ test('views slide in the direction you move', async ({ page }) => {
     const seen = await frames(page, routeAnimations, () => page.click('.sidebar .row >> text=Design review'));
     expect(seen.some((n) => /route-in$/.test(n))).toBe(true);
   });
+});
+
+// A tab switch isn't a move forward or back: the page only fades in, gently
+// (the tab's sheet glides over meanwhile: tabs.spec). Back and Forward in it
+// still slide their ways.
+test('switching tabs fades the page in, without the slide', async ({ page }) => {
+  await open(page);
+  const tree = (name: string) => page.locator('[role=tree][aria-label=Pages] .row', { hasText: name }).first();
+  await tree('Getting started').click();
+  await expect(page.locator('h1.title')).toHaveText('Getting started');
+  await tree('Project notes').click({ modifiers: [CLICK_MOD] });
+  await expect(page.locator('.main-pane .strip [role=tab]')).toHaveCount(2);
+  // Only the switch is watched: the page opened just now (rising in, route-in) has come to rest first.
+  await expect.poll(() => page.evaluate(routeAnimations)).toBe('');
+  const seen = (await frames(page, routeAnimations, () => page.locator('.main-pane .strip [role=tab]', { hasText: 'Project notes' }).click())).filter(Boolean);
+  await expect(page.locator('h1.title')).toHaveText('Project notes');
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.every((n) => /route-tab$/.test(n)), seen.join(' ')).toBe(true);
+  await expect.poll(() => page.evaluate(routeAnimations)).toBe('');
+  // An opacity fade only: nothing is moved, so a page's scroll place is kept exactly (scroll-memory.spec).
+  const moved = await page.evaluate(() => {
+    const kf = (document.querySelector('.scroller > *')?.getAnimations() ?? []).flatMap((a) => (a.effect as KeyframeEffect).getKeyframes());
+    return kf.some((k) => 'transform' in k || 'translate' in k);
+  });
+  expect(moved).toBe(false);
+  expect((await frames(page, routeAnimations, () => page.keyboard.press('Alt+ArrowLeft'))).some((n) => /route-back$/.test(n))).toBe(true);
 });
 
 test('sheets animate open and closed', async ({ page }) => {
@@ -150,6 +176,12 @@ test.describe('with reduced motion', () => {
     await open(page);
     const views = await frames(page, routeAnimations, () => page.keyboard.press('Control+2'));
     expect(views.filter(Boolean)).toEqual([]);
+
+    // Switching tabs too (its own fade is more specific than the rest).
+    await page.keyboard.press('Control+t');
+    await expect(page.locator('.main-pane .strip [role=tab]')).toHaveCount(2);
+    const tabs = await frames(page, routeAnimations, () => page.keyboard.press('Control+Tab'));
+    expect(tabs.filter(Boolean)).toEqual([]);
 
     const sheets = await frames(page, () => document.querySelector('.modal')?.getAnimations().length ?? 0, () => page.keyboard.press('Control+Comma'));
     await expect(page.locator('.modal')).toBeVisible();

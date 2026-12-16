@@ -24,15 +24,12 @@
       "one": "{count} archivo",
       "other": "{count} archivos"
     },
-    "cardsToStudy": {
-      "one": "{count} tarjeta para estudiar hoy",
-      "other": "{count} tarjetas para estudiar hoy"
-    },
     "waiting": {
       "one": "{count} te está esperando",
       "other": "{count} te están esperando"
     },
     "newDatabase": "Nueva base de datos",
+    "create": "Crear",
     "addPage": "Añadir una página",
     "hideItem": "Ocultar de la barra lateral",
     "customize": "Personalizar barra lateral…",
@@ -51,7 +48,6 @@
     "showSidebar": "Mostrar barra lateral",
     "back": "Atrás",
     "forward": "Adelante",
-    "breadcrumb": "Ruta de navegación",
     "live": {
       "offline": "Sin conexión",
       "connecting": "Conectando…",
@@ -102,8 +98,15 @@
   },
   "tabs": {
     "label": "Pestañas",
+    "sideLabel": "Pestañas de la página lateral",
     "liveSession": "Sesión en vivo",
-    "close": "Cerrar pestaña"
+    "close": "Cerrar pestaña",
+    "moved": "{title} se movió a la posición {position} de {total}"
+  },
+  "syncStatus": {
+    "synced": "Sincronizado",
+    "settingUp": "Configurando la sincronización…",
+    "gone": "La copia sincronizada se eliminó"
   },
   "tree": {
     "collapse": "Contraer",
@@ -112,7 +115,6 @@
   },
   "splitPane": {
     "label": "Página lateral",
-    "dragHint": "Arrastra a la izquierda, o haz clic, para abrir en la vista principal",
     "swapSides": "Intercambiar lados",
     "openInMain": "Abrir en la vista principal",
     "openOnLeft": "Esta página está abierta a la izquierda.",

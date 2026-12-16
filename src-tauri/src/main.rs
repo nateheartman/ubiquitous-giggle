@@ -11,6 +11,7 @@ mod commands;
 mod cowork;
 mod databases;
 mod db;
+mod embed;
 mod export;
 mod import;
 mod files;
@@ -18,10 +19,12 @@ mod library;
 mod link;
 mod location;
 mod meet;
+mod looks;
 mod memory;
 mod menu;
 mod organize;
 mod pdf;
+mod plan;
 mod planner;
 mod reminders;
 mod secrets;
@@ -122,6 +125,13 @@ fn main() {
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
                 .build(),
         );
+    }
+
+    // Linux: View Transitions only where WebKitGTK can draw them, since one it
+    // can't closes the app (looks.rs, issue #77).
+    #[cfg(target_os = "linux")]
+    {
+        builder = builder.plugin(looks::plugin());
     }
 
     builder
@@ -255,14 +265,13 @@ fn main() {
             commands::list_events,
             commands::create_event,
             commands::update_event,
+            commands::plan_load,
+            commands::plan_save,
             commands::list_tags,
             commands::set_item_tags,
             commands::set_tag_color,
             commands::rename_tag,
             commands::backlinks,
-            commands::link_graph,
-            commands::page_words,
-            commands::galaxy_seed,
             commands::list_todos,
             commands::set_todo,
             commands::set_capture_shortcut,
@@ -272,6 +281,8 @@ fn main() {
             commands::export_document,
             commands::export_pdf,
             commands::trim_memory,
+            embed::embed_check,
+            embed::thumbnail_fetch,
             commands::list_cards,
             commands::list_decks,
             commands::card_schedule,

@@ -4,6 +4,7 @@ import { t } from './i18n';
 import type { EventPatch, FileMeta, FilterRule, TrashTable } from './types';
 import type { IcsItem } from './ics';
 import type { Card } from './types';
+import { pressedToClose, triggerOf } from './trigger';
 
 export type MenuItem =
   | {
@@ -27,6 +28,8 @@ export interface MenuState {
   /** Align the menu's right edge to x instead of its left edge. */
   alignRight?: boolean;
   onClose?: () => void;
+  /** The button that opened it: pressing it again closes the menu (trigger.ts). */
+  trigger?: Element | null;
 }
 
 export interface IconPickerState {
@@ -128,6 +131,10 @@ class UI {
   liveSheet = $state<string | null>(null);
   /** The page a friend is being invited to. */
   inviteSheet = $state<string | null>(null);
+  /** The page whose "Share to web" sheet is open. */
+  shareWebSheet = $state<string | null>(null);
+  /** The form view whose "Share to web" sheet is open. */
+  shareFormSheet = $state<{ dbId: string; viewId: string } | null>(null);
   newDatabase = $state<{ parentId: string | null; onCreated?: (id: string) => void } | null>(null);
   toasts = $state<Toast[]>([]);
   /** Page whose title should take focus once shown (new page, "Rename"). */
@@ -157,6 +164,8 @@ class UI {
       this.newDatabase !== null ||
       this.liveSheet !== null ||
       this.inviteSheet !== null ||
+      this.shareWebSheet !== null ||
+      this.shareFormSheet !== null ||
       this.accountSheet ||
       this.proSheet ||
       this.capture !== null
@@ -169,7 +178,15 @@ class UI {
     this.menu = state;
   }
 
+  /**
+   * A menu under a button. The button is a toggle: used again (a click, Enter or
+   * Space) while its menu is open, it closes the menu instead of opening it again.
+   */
   openMenuAt(anchor: Element, items: MenuItem[], opts: { alignRight?: boolean; onClose?: () => void } = {}) {
+    const trigger = triggerOf(anchor);
+    // The press that's opening it again just closed it (Menu.svelte), or it's open: close.
+    if (pressedToClose(trigger)) return;
+    if (trigger && this.menu?.trigger === trigger) return this.closeMenu();
     const r = anchor.getBoundingClientRect();
     this.openMenu({
       x: opts.alignRight ? r.right : r.left,
@@ -177,6 +194,7 @@ class UI {
       items,
       alignRight: opts.alignRight,
       onClose: opts.onClose,
+      trigger,
     });
   }
 

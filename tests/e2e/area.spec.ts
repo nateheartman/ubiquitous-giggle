@@ -143,8 +143,8 @@ test('deleting an Area for good unlinks what was in it (Review Focus 5)', async 
   await test.step("open Marketing's screen in a tab of its own", async () => {
     await openRow(page, 'Write brief');
     await openAreaFromChip(page, 'Marketing');
-    await page.locator('.titlebar .new-tab').click();
-    await expect(page.locator('.titlebar [role=tab]')).toHaveCount(2);
+    await page.locator('.main-pane [data-tip="New tab"]').click();
+    await expect(page.locator('.main-pane .strip [role=tab]')).toHaveCount(2);
   });
 
   await test.step('delete Marketing for good', async () => {
@@ -173,9 +173,9 @@ test('deleting an Area for good unlinks what was in it (Review Focus 5)', async 
 
   await test.step("Marketing's old screen shows that it's gone", async () => {
     // Its tab no longer knows the name.
-    await page.locator('.titlebar [role=tab]').first().click();
+    await page.locator('.main-pane .strip [role=tab]').first().click();
     await expect(page.getByTestId('area-gone')).toBeVisible();
-    await expect(page.locator('.titlebar [role=tab]').first()).toHaveText('Area');
+    await expect(page.locator('.main-pane .strip [role=tab]').first()).toHaveText('Area');
   });
 });
 

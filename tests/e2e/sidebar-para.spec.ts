@@ -98,7 +98,7 @@ test('Areas lists the Areas rows, and opening one shows its screen', async ({ pa
   await test.step('⌘-click on an Area opens its screen in a new tab', async () => {
     await sidebar(page).getByRole('button', { name: 'Home' }).click();
     await section(page, 'Areas').locator('.nav-row', { hasText: 'Marketing' }).click({ modifiers: [CLICK_MOD] });
-    const tab = page.locator('.titlebar [role=tab]', { hasText: 'Marketing' });
+    const tab = page.locator('.main-pane .strip [role=tab]', { hasText: 'Marketing' });
     await expect(tab).toHaveCount(1);
     await tab.click();
     await expect(page.getByTestId('area-view').locator('h1')).toHaveText('Marketing');

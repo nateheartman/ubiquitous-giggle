@@ -18,9 +18,11 @@ import { split } from './split.svelte';
 import { tabs } from './tabs.svelte';
 import { cowork } from './cowork.svelte';
 import { CLOUD_FEATURES } from './features';
-import { galaxy } from './galaxy/galaxy.svelte';
 import { t } from './i18n';
 import { assistantAvailable } from './assistant/flag';
+import { publishAvailable } from './publish-flag';
+import { canvasAvailable } from './canvas-flag';
+import { boardOf } from './canvas/registry';
 import { markedKept, setKept } from './assistant/access';
 import { fmt } from './i18n/format';
 
@@ -152,7 +154,6 @@ function databaseMenuItems(id: string, sidebar: boolean): MenuItem[] {
     { label: page.favorite ? t('pages.menu.removeFromFavorites') : t('pages.menu.addToFavorites'), icon: 'star', action: () => store.toggleFavorite(id) },
     { label: t('pages.menu.openInNewTab'), icon: 'plus', hint: t('pages.menu.modClick', { mod: MOD }), action: () => void tabs.openPage(id) },
     { label: t('common.actions.openToTheSide'), icon: 'split', hint: t('pages.menu.altClick', { alt: ALT }), action: () => split.show(id) },
-    { label: t('pages.menu.showInGalaxy'), icon: 'galaxy', disabled: store.view === 'galaxy' && galaxy.page === id, action: () => galaxy.show(id) },
     ...(sidebar
       ? [
           {
@@ -176,10 +177,45 @@ function databaseMenuItems(id: string, sidebar: boolean): MenuItem[] {
   ];
 }
 
+/** Renaming a page that has no title field of its own (a canvas). */
+async function renamePrompt(id: string) {
+  const page = store.byId.get(id);
+  if (!page) return;
+  const r = await ui.prompt({ title: t('common.actions.rename'), value: page.title, placeholder: t('common.untitled'), confirmLabel: t('common.actions.rename'), select: 'all' });
+  if (r && r.value.trim() !== page.title) store.update(id, { title: r.value.trim() }, { immediate: true });
+}
+
+/** A canvas's menu: no Markdown or document exports, but a picture and JSON Canvas. */
+function canvasMenuItems(id: string, sidebar: boolean): MenuItem[] {
+  const page = store.byId.get(id)!;
+  const io = () => import('./canvas/io');
+  const open = boardOf(id);
+  const selected = open?.selected().length ?? 0;
+  return [
+    { label: page.favorite ? t('pages.menu.removeFromFavorites') : t('pages.menu.addToFavorites'), icon: 'star', action: () => store.toggleFavorite(id) },
+    { label: t('pages.menu.openInNewTab'), icon: 'plus', hint: t('pages.menu.modClick', { mod: MOD }), action: () => void tabs.openPage(id) },
+    { label: t('common.actions.openToTheSide'), icon: 'split', hint: t('pages.menu.altClick'), action: () => split.show(id) },
+    ...(sidebar ? [{ label: t('pages.menu.addSubpage'), icon: 'page-plus', action: () => void store.create(id) }] : []),
+    { label: t('common.actions.rename'), icon: 'pencil', action: () => void renamePrompt(id) },
+    { label: t('common.actions.duplicate'), icon: 'copy', action: () => void store.duplicate(id) },
+    ...keepItem(id),
+    { separator: true },
+    { label: t('canvas.io.exportPng'), icon: 'image', action: () => void io().then((m) => m.exportPng(id)) },
+    ...(selected ? [{ label: t('canvas.io.exportSelection', { count: selected }), icon: 'image', action: () => void io().then((m) => m.exportPng(id, true)) }] : []),
+    { label: t('canvas.io.exportCanvas'), icon: 'download', hint: '.canvas', action: () => void io().then((m) => m.exportJsonCanvas(id)) },
+    { label: t('canvas.io.importCanvas'), icon: 'upload', action: () => void io().then((m) => m.importJsonCanvas(id)) },
+    { separator: true },
+    { label: t('common.actions.moveToTrash'), icon: 'trash', danger: true, action: () => void store.trashPage(id) },
+    { separator: true },
+    { header: t('canvas.io.info', { date: createdOn(page.createdAt) }) },
+  ];
+}
+
 export function pageMenuItems(id: string, opts: { words?: number; sidebar?: boolean } = {}): MenuItem[] {
   const page = store.byId.get(id);
   if (!page) return [];
   if (page.kind === 'database') return databaseMenuItems(id, !!opts.sidebar);
+  if (page.kind === 'canvas' && canvasAvailable()) return canvasMenuItems(id, !!opts.sidebar);
   const items: MenuItem[] = [
     {
       label: page.favorite ? t('pages.menu.removeFromFavorites') : t('pages.menu.addToFavorites'),
@@ -188,7 +224,6 @@ export function pageMenuItems(id: string, opts: { words?: number; sidebar?: bool
     },
     { label: t('pages.menu.openInNewTab'), icon: 'plus', hint: t('pages.menu.modClick', { mod: MOD }), action: () => void tabs.openPage(id) },
     { label: t('common.actions.openToTheSide'), icon: 'split', hint: t('pages.menu.altClick', { alt: ALT }), action: () => split.show(id) },
-    { label: t('pages.menu.showInGalaxy'), icon: 'galaxy', disabled: store.view === 'galaxy' && galaxy.page === id, action: () => galaxy.show(id) },
   ];
   // Writing together is one of Thought Desk's online features (features.ts).
   if (CLOUD_FEATURES) {
@@ -198,9 +233,11 @@ export function pageMenuItems(id: string, opts: { words?: number; sidebar?: bool
         : { label: t('pages.menu.inviteFriend'), icon: 'user', action: () => (ui.inviteSheet = id) },
     );
   }
+  if (publishAvailable()) items.push({ label: t('pages.menu.shareToWeb'), icon: 'link', action: () => (ui.shareWebSheet = id) });
   if (opts.sidebar) {
     items.push(
       { label: t('pages.menu.addSubpage'), icon: 'page-plus', action: () => void store.create(id) },
+      ...(canvasAvailable() ? [{ label: t('canvas.addInside'), icon: 'canvas', action: () => void store.create(id, { kind: 'canvas' }) }] : []),
       {
         label: t('common.actions.rename'),
         icon: 'pencil',

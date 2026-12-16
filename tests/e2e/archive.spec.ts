@@ -88,7 +88,7 @@ async function archiveLaunch(page: Page) {
   // Rows open in the side peek; its button opens the full page.
   await page.click('.peek-head .expand');
   await expect(title(page)).toHaveText('Launch');
-  await page.locator('.titlebar .icon-btn[data-tip="More"]').click();
+  await page.locator('.main-pane .pane-nav [data-tip="More"]').click();
   await page.getByRole('menuitem', { name: 'Archive' }).click();
 }
 
@@ -120,7 +120,8 @@ test('archiving a project hides its tasks, and Archives brings them back (Review
     await rule.locator('select').first().selectOption({ label: 'Archived' });
     await page.keyboard.press('Escape');
     await expect(rowOf(page, 'Write brief')).toHaveCount(1);
-    // Take the filter off again.
+    // Take the filter off again (once the closed popover has faded out: its button would only close it).
+    await expect(page.locator('.db-pop')).toHaveCount(0);
     await page.click('.tools .icon-btn[aria-label="Filter"]');
     await page.locator('.db-pop .rule').last().locator('.more').click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
@@ -298,6 +299,8 @@ test('Archives can be filtered by its columns, with the chips and search', async
   const filterBtn = archives(page).getByRole('button', { name: 'Filter', exact: true });
   /** A new rule on `column`, its test left as it starts. */
   const addRule = async (column: string) => {
+    // A closed popover fades out first; pressing its button meanwhile would close it, not open it.
+    await expect(page.locator('.db-pop')).toHaveCount(0);
     await filterBtn.click();
     await page.click('.db-pop .add');
     const rule = page.locator('.db-pop .item').last();
@@ -305,6 +308,8 @@ test('Archives can be filtered by its columns, with the chips and search', async
     return rule;
   };
   const clearRules = async () => {
+    // A closed popover fades out first; pressing its button meanwhile would close it, not open it.
+    await expect(page.locator('.db-pop')).toHaveCount(0);
     await filterBtn.click();
     while (await page.locator('.db-pop .rule').count()) {
       await page.locator('.db-pop .rule .more').first().click();
