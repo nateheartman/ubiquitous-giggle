@@ -7,6 +7,8 @@ src-tauri/frameworks
 test-results
 playwright-report
 .claude/worktrees
+test-results-site
+playwright-report-site
 .wrangler
 
 # Keys and secrets kept locally (Clerk, Supabase...): never committed.
@@ -15,3 +17,6 @@ playwright-report
 
 # The assistant key for a server run on this computer (server/.dev.vars).
 .dev.vars
+
+# The rendered marketing film (marketing/film makes it; see its scripts).
+marketing/*.mp4

@@ -24,8 +24,9 @@
 import { mayUseAssistant, type AssistantEnv } from './assistant';
 import { listOf } from './auth';
 import { BadRequest, readText } from './mailbox';
-import { billingOn, forgetPlan, keepPlan, planOf, polar, PolarError, proProducts, proSubscriptions, type Plan, type PlanEnv } from './plan';
+import { billingOn, forgetPlan, keepPlan, planOf, polar, PolarError, productsFor, proSubscriptions, yearlyOn, type Plan, type PlanEnv } from './plan';
 import { accountOf } from './sync';
+import { signedWebhook } from './webhook';
 
 export interface BillingEnv extends PlanEnv, AssistantEnv {
   /** The secret Polar signs its notices with (`npx wrangler secret put POLAR_WEBHOOK_SECRET`). Without it notices are refused. */
@@ -41,14 +42,12 @@ export interface BillingEnv extends PlanEnv, AssistantEnv {
  * updated" date on those pages (site/public/terms.html, privacy.html). Change
  * it when either page changes in a way people must agree to again.
  */
-export const TERMS_VERSION = '2026-11-27';
+export const TERMS_VERSION = '2026-12-01';
 const termsOf = (env: BillingEnv) => env.TERMS_VERSION || TERMS_VERSION;
 
 const RETURN_URL = 'https://thoughtdesk.org/pro/welcome';
 /** The biggest notice read (Polar's are a few kilobytes). */
 const MAX_NOTICE = 256 * 1024;
-/** How far a notice's time may be from ours, in seconds, before it is taken for a replay. */
-const TOLERANCE = 5 * 60;
 const ACCOUNT = /^[A-Za-z0-9_-]{1,128}$/;
 const SUBSCRIPTION = /^[0-9a-f-]{8,64}$/i;
 const ROUTES = ['/plan', '/checkout', '/portal', '/cancel', '/resume'];
@@ -72,7 +71,15 @@ function corsFor(request: Request, env: BillingEnv): Record<string, string> {
   };
 }
 
-const said = (plan: Plan, env: BillingEnv) => ({ on: billingOn(env), plan: plan.pro ? 'pro' : 'free', until: plan.until === null ? null : new Date(plan.until).toISOString(), ending: plan.ending, terms: termsOf(env) });
+/** The plan as the app reads it. `yearly`: Pro can be bought by the year here (the app offers it only then). */
+const said = (plan: Plan, env: BillingEnv) => ({
+  on: billingOn(env),
+  plan: plan.pro ? 'pro' : 'free',
+  until: plan.until === null ? null : new Date(plan.until).toISOString(),
+  ending: plan.ending,
+  terms: termsOf(env),
+  yearly: yearlyOn(env),
+});
 
 export async function handleBilling(request: Request, env: BillingEnv, ctx: Pick<ExecutionContext, 'waitUntil'>): Promise<Response> {
   const route = new URL(request.url).pathname.slice('/billing'.length);
@@ -112,6 +119,7 @@ async function answer(request: Request, env: BillingEnv, route: string): Promise
   if (route === '/checkout') {
     let email: string | undefined;
     let accepted: unknown;
+    let cadence: unknown;
     const text = await readText(request, 2048).catch(() => '');
     if (text) {
       let body: unknown;
@@ -122,7 +130,7 @@ async function answer(request: Request, env: BillingEnv, route: string): Promise
       }
       // Only a start for the form at Polar: the payment belongs to the account either way.
       if (isObject(body) && typeof body.email === 'string' && EMAIL.test(body.email)) email = body.email;
-      if (isObject(body)) accepted = body.accepted;
+      if (isObject(body)) ({ accepted, cadence } = body);
     }
     // Nobody is sent to pay who hasn't agreed to the terms as they stand today (the app asks, and says which it showed).
     const terms = termsOf(env);
@@ -134,7 +142,8 @@ async function answer(request: Request, env: BillingEnv, route: string): Promise
       polar<{ url?: unknown }>(env, '/v1/checkouts/', {
         method: 'POST',
         body: {
-          products: proProducts(env),
+          // Monthly or yearly, as chosen in the app: Polar starts on the first and lets the other be picked.
+          products: productsFor(env, cadence),
           external_customer_id: sub,
           success_url: env.BILLING_RETURN_URL || RETURN_URL,
           // Kept by Polar with the order and the subscription: what was agreed to, and when.
@@ -224,42 +233,13 @@ export async function stopRenewing(sub: string, env: BillingEnv): Promise<void> 
 
 // ------------------------------------------------------------------ Polar's notices
 
-const utf8 = new TextEncoder();
-const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-
 /**
- * Whether Polar signed this: Standard Webhooks (HMAC-SHA256 over
- * "id.timestamp.body", keyed with the bytes after `whsec_`). Secrets made
+ * Whether Polar signed this: Standard Webhooks (webhook.ts). Secrets made
  * before September 2026 were keyed with the whole string instead, so that key
- * is tried too. The comparison is the platform's own, in constant time.
+ * is tried too.
  */
-export async function signedByPolar(secret: string, id: string | null, timestamp: string | null, signatures: string | null, body: string, now = Date.now()): Promise<boolean> {
-  if (!secret || !id || !timestamp || !signatures || !/^\d{1,12}$/.test(timestamp)) return false;
-  if (Math.abs(now / 1000 - Number(timestamp)) > TOLERANCE) return false;
-  const keys: Uint8Array[] = [];
-  try {
-    keys.push(fromBase64(secret.replace(/^whsec_/, '')));
-  } catch {
-    /* not base64: only the older scheme can match */
-  }
-  keys.push(utf8.encode(secret));
-  const given: Uint8Array[] = [];
-  for (const part of signatures.split(' ')) {
-    const [version, value] = part.split(',');
-    if (version !== 'v1' || !value) continue;
-    try {
-      given.push(fromBase64(value));
-    } catch {
-      /* not a signature */
-    }
-  }
-  const data = utf8.encode(`${id}.${timestamp}.${body}`);
-  for (const raw of keys) {
-    if (!raw.length) continue;
-    const key = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
-    for (const signature of given) if (await crypto.subtle.verify('HMAC', key, signature, data)) return true;
-  }
-  return false;
+export function signedByPolar(secret: string, id: string | null, timestamp: string | null, signatures: string | null, body: string, now = Date.now()): Promise<boolean> {
+  return signedWebhook(secret, id, timestamp, signatures, body, { legacy: true, now });
 }
 
 /**

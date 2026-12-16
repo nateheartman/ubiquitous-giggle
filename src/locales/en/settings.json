@@ -80,7 +80,7 @@
     "@failed": "Settings → Account: shown (muted, not an error) when the sync storage in use can't be read, for instance offline",
     "welcome": {
       "title": "You get 1 GB of free sync storage",
-      "@title": "title of the small pop-up with a present, shown once in the middle of the window when the app opens, signed in or not; the storage is free for good",
+      "@title": "title of the small pop-up with a present, shown once in the middle of the window when the app opens, signed in or not; 1 GB is what the free plan includes",
       "body": "Keep your notes on all your computers, encrypted so only you can read them.",
       "gotIt": "Got It",
       "@gotIt": "button that closes the sync pop-up",
@@ -121,7 +121,18 @@
       "empty": "This synced copy has nothing in it yet. If you don't have its recovery key, you can start a new one instead.",
       "@empty": "Settings → Account: under the recovery key box, when the synced copy that exists has no notes in it (so replacing it loses nothing)",
       "startOver": "Start a New Copy",
-      "@startOver": "Settings → Account: button that removes the empty synced copy and makes a new one, with a new recovery key"
+      "@startOver": "Settings → Account: button that removes the empty synced copy and makes a new one, with a new recovery key",
+      "lost": "Lost your recovery key, and no computer still syncs? You can delete the synced copy and start a new one. The notes on your computers stay.",
+      "@lost": "Settings → Account: under the recovery key box, when the synced copy that exists has notes in it",
+      "replace": "Delete and Start Over…",
+      "@replace": "Settings → Account: button that deletes the synced copy (with the notes in it) without its recovery key, after an email code, and makes a new one",
+      "replaceConfirm": {
+        "title": "Delete the Synced Copy and Start Over?",
+        "@title": "title of the question asked before a synced copy with notes in it is deleted without its recovery key",
+        "message": "Everything in the synced copy is deleted from the server, and it can't be undone. Then a new copy is made, with a new recovery key, from the notes on this computer. The notes on your computers stay. To make sure it’s you, we’ll email you a code first.",
+        "confirm": "Delete and Start Over",
+        "@confirm": "button that confirms deleting the synced copy without its recovery key, in the question and in the box that takes the emailed code"
+      }
     },
     "unlock": {
       "title": "Sync needs your recovery key",
@@ -201,7 +212,9 @@
       "signedOut": "Sign in again to use sync.",
       "@signedOut": "Settings → Account: shown when the sign-in was refused while turning sync on or off",
       "closed": "Sync isn't open for this account yet.",
-      "@closed": "Settings → Account: shown when the sync server refuses an account because sync has not been opened to everyone yet"
+      "@closed": "Settings → Account: shown when the sync server refuses an account because sync has not been opened to everyone yet",
+      "unproved": "Your sign-in needs confirming again. Nothing was deleted. Try once more.",
+      "@unproved": "Settings → Account: shown when deleting the synced copy without its recovery key was refused because the emailed code was confirmed too long ago"
     },
     "unreadable": {
       "one": "{count} item couldn't be read on this computer",
@@ -502,12 +515,40 @@
     "useThisFolder": "Use This Folder",
     "ownFolder": "ThoughtNotes' own folder",
     "useDefault": "Use Default",
+    "cloud": "This folder is in {service}",
+    "@cloud": "Settings → Storage, under Location, when the notes folder is inside a cloud drive's folder; {service} is the drive's name (OneDrive, Dropbox, iCloud Drive or Google Drive)",
+    "cloudHint": "That's fine on one computer. Never open these notes on two computers at once, or the database can be damaged. Backups are kept separately, on this computer.",
+    "backups": "Backups",
+    "@backups": "Settings → Storage: the row about the copies of the notes database that the app makes by itself, about once a day (a noun)",
+    "backupLast": "Last backup {date}",
+    "@backupLast": "Settings → Storage → Backups: when the newest backup was made; {date} is a date and time already written out (like Nov 28, 3:05 PM)",
+    "backupNone": "No backup yet. The first is made a minute after Thought Desk starts.",
+    "backupDamaged": "The database didn't pass its check, so no new backup was made. The ones you have are kept.",
+    "backupFailed": "The last backup couldn't be made. Thought Desk tries again every hour.",
+    "openBackups": "Open Folder",
+    "restore": "Restore…",
+    "@restore": "Settings → Storage → Backups: button that shows the backups, to choose one to go back to",
+    "restoreThis": "Restore",
+    "@restoreThis": "Settings → Storage → Backups: button beside one backup in the list, which puts the notes back as they were then (a verb)",
+    "restoreFrom": "Restore the backup from {date}",
+    "@restoreFrom": "what a screen reader says for that button; {date} is the backup's date and time, already written out (like Nov 28, 3:05 PM)",
+    "restoreConfirm": {
+      "title": "Restore this backup?",
+      "message": "Thought Desk restarts with your notes as they were on {date}. The notes you have now are put aside in a “{replaced}” folder in your notes folder, not deleted. Files you've added stay as they are.",
+      "@message": "the text of the dialog before restoring a backup; {date} is the backup's date and time, already written out; {replaced} is the name of the folder the current notes are put in on disk (Replaced, then a date); the app always names it in English, so it stays as it is. Thought Desk is the app's name: keep it as it is",
+      "messageSync": "Thought Desk restarts with your notes as they were on {date}. The notes you have now are put aside in a “{replaced}” folder in your notes folder, not deleted. Files you've added stay as they are. Sync is on, so changes your synced copy already has come back afterwards.",
+      "@messageSync": "the same dialog when sync is turned on: its last sentence says that what was already synced returns after the restore; {date} and {replaced} as in the message above",
+      "confirm": "Restore Backup"
+    },
     "export": "Export All Notes",
     "exportHint": "Every page as a Markdown file, in folders like the sidebar, with databases as CSV and the files they use.",
     "exportButton": "Export…",
     "@exportButton": "Settings → Storage: button that exports every note to a folder",
-    "note": "Everything is stored in one SQLite file plus a files folder, in the folder above. Back it up to keep your work safe, or keep it in a folder that's backed up already (Change…).",
-    "@note": "Settings → Storage, under the section; “Change…” in brackets is the button above that picks another folder (storage.change): write it the same way"
+    "import": "Import Notes",
+    "importHint": "From Obsidian, Notion, or a Markdown folder. They arrive under one new page.",
+    "importButton": "Import…",
+    "@importButton": "Settings → Storage: button that opens the window for importing notes from another app",
+    "noteBackups": "Everything is stored in one SQLite file plus a files folder, in the folder above. About once a day Thought Desk copies the database to the backups folder, and keeps the last seven days and four older weeks. Files you've added aren't in the backups."
   },
   "about": {
     "title": "About",

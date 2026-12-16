@@ -508,6 +508,7 @@
     height: 8px;
     margin-left: 4px;
     border-radius: 50%;
+    --corner-shape: round;
     background: var(--dot);
   }
   .check-row {
@@ -599,6 +600,7 @@
     width: 44px;
     height: 44px;
     border-radius: 50%;
+    --corner-shape: round;
     background: color-mix(in srgb, var(--c-green, #34c759) 16%, transparent);
     color: var(--c-green, #34c759);
   }

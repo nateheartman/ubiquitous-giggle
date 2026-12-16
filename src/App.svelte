@@ -7,6 +7,7 @@
   import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
   import { onMount, type Component } from 'svelte';
   import { warnIfFolderMissing } from './lib/data-folder';
+  import { backupNotices, warnDamaged } from './lib/backups';
   import { t } from './lib/i18n';
   import { tabs } from './lib/tabs.svelte';
   import { api } from './lib/api';
@@ -20,6 +21,7 @@
   import { library } from './lib/library.svelte';
   import { tags } from './lib/tags.svelte';
   import './lib/reminders.svelte';
+  import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { installMenuEvents, hideInsteadOfClose, hideMainWindow } from './lib/menu-events';
   import { isMac } from './lib/platform';
@@ -36,6 +38,7 @@
   import Welcome from './lib/components/Welcome.svelte';
   import SyncWelcome from './lib/ui/SyncWelcome.svelte';
   import { CLOUD_FEATURES } from './lib/features';
+  import ImportIntro from './lib/ui/ImportIntro.svelte';
   import { initSync } from './lib/sync/entry.svelte';
   import SplitPane from './lib/components/SplitPane.svelte';
   import PeekPane from './lib/components/PeekPane.svelte';
@@ -88,7 +91,7 @@
   // The assistant's panel is loaded the first time it is shown: none of it is in the start-up bundle.
   let winWidth = $state(window.innerWidth);
   // While its own page is showing there is one conversation on screen, so the panel stays away (the setting is left as it is).
-  const assistantShown = $derived(assistantAvailable() && prefs.assistantOpen && store.view !== 'assistant');
+  const assistantShown = $derived(assistantAvailable() && prefs.assistantShown && prefs.assistantOpen && store.view !== 'assistant');
   /** A narrow window gives the panel the page's place on top, not beside it. */
   const assistantOverlay = $derived(winWidth < 900);
   let AssistantPanel = $state.raw<Component | null>(null);
@@ -101,6 +104,12 @@
   $effect(() => {
     if (!ui.proSheet || ProSheet) return;
     void import('./lib/assistant/ui/ProSheet.svelte').then((m) => (ProSheet = m.default)).catch(ui.error);
+  });
+  // The sheet that brings notes in from another app is read the first time it opens.
+  let ImportNotesSheet = $state.raw<Component | null>(null);
+  $effect(() => {
+    if (ui.importNotes === false || ImportNotesSheet) return;
+    void import('./lib/sheets/ImportNotesSheet.svelte').then((m) => (ImportNotesSheet = m.default)).catch(ui.error);
   });
   // Its page the same way: loaded the first time it is shown.
   let AssistantView = $state.raw<Component | null>(null);
@@ -125,7 +134,8 @@
     // Read the theme's background once the new attributes are applied (the
     // body's resolved colour, which works for hex and oklch() themes alike).
     requestAnimationFrame(() => {
-      const rgb = cssToRgb(getComputedStyle(document.body).backgroundColor) ?? (dark ? [0, 0, 0] : [1, 1, 1]);
+      // Falls back to the default theme's page (#1c1c1e dark, #f5f5f7 light).
+      const rgb = cssToRgb(getComputedStyle(document.body).backgroundColor) ?? (dark ? [28 / 255, 28 / 255, 30 / 255] : [245 / 255, 245 / 255, 247 / 255]);
       const [r, g, b] = rgb.map((v) => Math.round(v * 255));
       void webviewWin.setBackgroundColor([r, g, b, 255]).catch(() => {});
     });
@@ -278,10 +288,32 @@
     };
   });
 
+  /**
+   * The website's "Open the Pro sheet" link: the Rust side keeps what was asked for (monthly or yearly), and says so;
+   * the sheet opens for someone who can buy Pro, and the assistant's page of Settings for anyone else.
+   */
+  async function takeProLink() {
+    const asked = await invoke<string | null>('take_pro_link').catch(() => null);
+    if (asked !== 'monthly' && asked !== 'yearly') return;
+    if (!assistantAvailable()) return;
+    // Who is signed in is settled a moment after start-up; the plan is that account's.
+    for (let i = 0; i < 50 && !account.ready; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    const billing = await import('./lib/assistant/plan.svelte');
+    await billing.refreshPlan(true);
+    ui.proCadence = asked === 'yearly' && billing.plan.yearly ? 'yearly' : 'monthly';
+    if (billing.plan.on && !billing.plan.pro) billing.upgrade();
+    else {
+      ui.settingsSection = 'assistant';
+      ui.settingsOpen = true;
+    }
+  }
+
   onMount(() => {
+    let unlistenProLink: (() => void) | undefined;
     let unlistenClose: (() => void) | undefined;
     let unlistenCapture: (() => void) | undefined;
     let unlistenMenu: (() => void) | undefined;
+    let unlistenBackup: (() => void) | undefined;
     void (async () => {
       try {
         // Pages decide where to start, so events and files load alongside.
@@ -296,6 +328,7 @@
         }
         void cards.load();
         void warnIfFolderMissing();
+        void backupNotices();
       } catch (e) {
         ui.error(e);
       }
@@ -318,6 +351,10 @@
         if (!ui.capture) ui.capture = { text: '' };
       }).catch(() => undefined);
       unlistenMenu = await installMenuEvents((id) => ACTIONS[id]?.(), flushAll);
+      // The database failed its check before a backup (backups.rs).
+      unlistenBackup = await listen('td-backup-damaged', warnDamaged).catch(() => undefined);
+      unlistenProLink = await listen('td-open-pro', () => void takeProLink()).catch(() => undefined);
+      void takeProLink();
       unlistenClose = await win.onCloseRequested(async (e) => {
         window.dispatchEvent(new Event('td:flush'));
         await flushAll();
@@ -328,6 +365,8 @@
       unlistenClose?.();
       unlistenCapture?.();
       unlistenMenu?.();
+      unlistenBackup?.();
+      unlistenProLink?.();
     };
   });
 
@@ -515,6 +554,7 @@
 
 {#if !prefs.welcomed}<Welcome />{/if}
 {#if CLOUD_FEATURES}<SyncWelcome />{/if}
+<ImportIntro />
 {#if ui.searchOpen}<SearchPalette />{/if}
 {#if ui.settingsOpen}<SettingsModal />{/if}
 {#if meeting.sheet}<MeetingModelsSheet />{/if}
@@ -539,6 +579,7 @@
 {#if ui.inviteSheet}<InviteSheet pageId={ui.inviteSheet} />{/if}
 {#if ui.accountSheet}<AccountSheet />{/if}
 {#if ui.proSheet && ProSheet}<ProSheet />{/if}
+{#if ui.importNotes !== false && ImportNotesSheet}<ImportNotesSheet />{/if}
 {#if ui.newDatabase}<NewDatabaseSheet parentId={ui.newDatabase.parentId} onCreated={ui.newDatabase.onCreated} />{/if}
 {#if ui.formula}
   {@const f = ui.formula}
@@ -673,7 +714,9 @@
     min-width: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    scrollbar-gutter: stable;
+    /* Room for the scrollbar is kept on both sides, so a page's left and
+       right margins are the same whether or not it scrolls. */
+    scrollbar-gutter: stable both-edges;
   }
   /* A view that fills the pane edge to edge (the Galaxy's sky) has nothing to scroll. */
   .scroller.fill {

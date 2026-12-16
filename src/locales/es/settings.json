@@ -65,7 +65,14 @@
       "placeholder": "Clave de recuperación",
       "wrong": "Esa clave de recuperación no abre tus notas sincronizadas. Compruébala e inténtalo de nuevo.",
       "empty": "Esta copia sincronizada aún no tiene nada. Si no tienes su clave de recuperación, puedes empezar una nueva.",
-      "startOver": "Empezar una copia nueva"
+      "startOver": "Empezar una copia nueva",
+      "lost": "¿Perdiste tu clave de recuperación y ningún equipo sigue sincronizando? Puedes eliminar la copia sincronizada y empezar una nueva. Las notas en tus equipos se quedan.",
+      "replace": "Eliminar y empezar de nuevo…",
+      "replaceConfirm": {
+        "title": "¿Eliminar la copia sincronizada y empezar de nuevo?",
+        "message": "Todo lo de la copia sincronizada se borra del servidor y no se puede deshacer. Después se crea una copia nueva, con una clave de recuperación nueva, a partir de las notas de este equipo. Las notas en tus equipos se quedan. Para asegurarnos de que eres tú, primero te enviaremos un código por correo.",
+        "confirm": "Eliminar y empezar de nuevo"
+      }
     },
     "unlock": {
       "title": "La sincronización necesita tu clave de recuperación",
@@ -115,7 +122,8 @@
       "generic": "No se pudo iniciar la sincronización. Inténtalo de nuevo en un momento.",
       "gone": "La copia sincronizada de este equipo ya se eliminó o se reemplazó, así que no se borró nada.",
       "signedOut": "Inicia sesión de nuevo para usar la sincronización.",
-      "closed": "La sincronización aún no está disponible para esta cuenta."
+      "closed": "La sincronización aún no está disponible para esta cuenta.",
+      "unproved": "Hay que confirmar tu inicio de sesión de nuevo. No se borró nada. Inténtalo otra vez."
     },
     "unreadable": {
       "one": "No se pudo leer {count} elemento en este equipo",
@@ -303,12 +311,31 @@
     "useThisFolder": "Usar esta carpeta",
     "ownFolder": "La propia carpeta de ThoughtNotes",
     "useDefault": "Usar predeterminada",
+    "cloud": "Esta carpeta está en {service}",
+    "cloudHint": "No hay problema en una sola computadora. Nunca abras estas notas en dos computadoras a la vez, o la base de datos puede dañarse. Las copias de seguridad se guardan aparte, en esta computadora.",
+    "backups": "Copias de seguridad",
+    "backupLast": "Última copia: {date}",
+    "backupNone": "Aún no hay ninguna copia. La primera se hace un minuto después de abrir Thought Desk.",
+    "backupDamaged": "La base de datos no pasó su comprobación, así que no se hizo ninguna copia nueva. Las que tienes se conservan.",
+    "backupFailed": "No se pudo hacer la última copia. Thought Desk lo intenta de nuevo cada hora.",
+    "openBackups": "Abrir carpeta",
+    "restore": "Restaurar…",
+    "restoreThis": "Restaurar",
+    "restoreFrom": "Restaurar la copia del {date}",
+    "restoreConfirm": {
+      "title": "¿Restaurar esta copia?",
+      "message": "Thought Desk se reinicia con tus notas como estaban el {date}. Las notas que tienes ahora se apartan en una carpeta “{replaced}” dentro de tu carpeta de notas, no se eliminan. Los archivos que has añadido se quedan como están.",
+      "messageSync": "Thought Desk se reinicia con tus notas como estaban el {date}. Las notas que tienes ahora se apartan en una carpeta “{replaced}” dentro de tu carpeta de notas, no se eliminan. Los archivos que has añadido se quedan como están. La sincronización está activada, así que los cambios que tu copia sincronizada ya tiene vuelven después.",
+      "confirm": "Restaurar copia"
+    },
     "export": "Exportar todas las notas",
     "exportHint": "Cada página como un archivo Markdown, en carpetas como la barra lateral, con bases de datos como CSV y los archivos que utilizan.",
     "exportButton": "Exportar…",
+    "import": "Importar notas",
+    "importHint": "Desde Obsidian, Notion o una carpeta de Markdown. Llegan dentro de una página nueva.",
+    "importButton": "Importar…",
     "@exportButton": "Configuración → Almacenamiento: botón que exporta cada nota a una carpeta",
-    "note": "Todo se almacena en un archivo SQLite y una carpeta de archivos, en la carpeta de arriba. Haz una copia de seguridad para mantener tu trabajo seguro, o mantenlo en una carpeta que ya tenga copia de seguridad (Cambiar…).",
-    "@note": "Configuración → Almacenamiento, debajo de la sección; “Cambiar…” entre corchetes es el botón de arriba que elige otra carpeta (storage.change): escríbelo de la misma manera"
+    "noteBackups": "Todo se almacena en un archivo SQLite y una carpeta de archivos, en la carpeta de arriba. Más o menos una vez al día Thought Desk copia la base de datos a la carpeta de copias de seguridad, y conserva los últimos siete días y cuatro semanas anteriores. Los archivos que has añadido no están en las copias."
   },
   "about": {
     "title": "Acerca de",

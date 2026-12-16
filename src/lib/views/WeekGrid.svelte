@@ -258,7 +258,8 @@
     min-width: 26px;
     height: 26px;
     padding: 0 6px;
-    border-radius: 13px;
+    border-radius: var(--r-full);
+    --corner-shape: round;
     font-size: var(--fs-callout);
     font-weight: var(--fw-600);
     color: var(--text);
@@ -299,7 +300,7 @@
     height: 20px;
     min-width: 0;
     padding: 0 6px;
-    border-radius: 5px;
+    border-radius: var(--r-2xs);
     font-size: var(--fs-footnote);
     text-align: left;
     white-space: nowrap;
@@ -392,7 +393,7 @@
     align-items: flex-start;
     gap: 1px;
     padding: 3px 6px;
-    border-radius: 6px;
+    border-radius: var(--r-xs);
     background: color-mix(in srgb, var(--c) 20%, var(--bg));
     box-shadow: inset 3px 0 0 var(--c);
     color: color-mix(in srgb, var(--c) 55%, var(--text));
@@ -446,6 +447,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    --corner-shape: round;
     background: var(--c-red);
   }
 </style>

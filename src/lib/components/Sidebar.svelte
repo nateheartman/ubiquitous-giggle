@@ -26,11 +26,18 @@
   import { comboKeys, shortcuts, type ShortcutId } from '../shortcuts.svelte';
   import { Progressive, sliceKeeping } from '../progressive.svelte';
   import { ui } from '../ui.svelte';
+  import { syncGlyph } from '../sync/state.svelte';
   import { t } from '../i18n';
   import { homePage } from '../home-page';
   import { fmt } from '../i18n/format';
 
   const MIN = 208;
+
+  const glyph = $derived(syncGlyph());
+  function openSync() {
+    ui.settingsSection = 'account';
+    ui.settingsOpen = true;
+  }
   const MAX = 420;
   const DEFAULT = 252;
 
@@ -94,7 +101,7 @@
   /** The assistant's row sits right after Home, and exists only while the assistant does. Its label is its name and its icon its face. */
   const nav: NavItem[] = $derived([
     { key: 'home', view: 'home', label: t('common.views.home'), icon: 'home', shortcut: 'goHome' },
-    ...(assistantAvailable() ? [{ key: 'assistant' as const, view: 'assistant' as const, label: assistantName(), icon: 'callout', face: true }] : []),
+    ...(assistantAvailable() && prefs.assistantShown ? [{ key: 'assistant' as const, view: 'assistant' as const, label: assistantName(), icon: 'callout', face: true }] : []),
     { key: 'tasks', page: ROLE_IDS.tasks, label: t('shell.sidebar.tasks'), icon: 'check-square', shortcut: 'goTasks' },
     { key: 'calendar', view: 'calendar', label: t('common.views.calendar'), icon: 'calendar', shortcut: 'goCalendar' },
     { key: 'files', view: 'files', label: t('common.views.files'), icon: 'files', shortcut: 'goFiles' },
@@ -231,6 +238,16 @@
     <div class="brand" data-tauri-drag-region>
       <Logo size={20} />
       <span data-tauri-drag-region>ThoughtNotes</span>
+      <!-- Sync, quietly: nothing while all is well; otherwise a sign that opens Settings → Account. -->
+      {#if CLOUD_FEATURES && glyph}
+        <button class="sync-glyph" data-sync-glyph={glyph.kind} aria-label={glyph.label} data-tip={glyph.label} onclick={openSync}>
+          {#if glyph.kind === 'ring'}
+            <span class="ring" aria-hidden="true"></span>
+          {:else}
+            <Icon name={glyph.kind === 'clock' ? 'clock' : glyph.kind === 'full' ? 'storage-full' : 'alert'} size={14} />
+          {/if}
+        </button>
+      {/if}
     </div>
     <div class="head-actions">
       <button class="icon-btn collapse" onclick={() => (prefs.sidebarOpen = false)} data-tip={t('shell.sidebar.hide')} data-tip-key={shortcuts.label('sidebar')}>
@@ -526,6 +543,47 @@
     flex: none;
     --logo-hands: var(--bg-sidebar);
   }
+  .sync-glyph {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin-left: -2px;
+    padding: 0;
+    border: none;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-3);
+    transition:
+      color var(--dur-fast) var(--ease),
+      background-color var(--dur-fast) var(--ease);
+  }
+  .sync-glyph:hover {
+    color: var(--text-2);
+    background: var(--fill);
+  }
+  /* A hairline circle with one arc going round it. */
+  .ring {
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    --corner-shape: round;
+    border: 1px solid var(--hairline);
+    border-top-color: var(--text-2);
+    animation: sync-turn 1s linear infinite;
+  }
+  @keyframes sync-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ring {
+      animation: none;
+    }
+  }
   .head-actions {
     display: flex;
     gap: 2px;
@@ -716,7 +774,8 @@
     width: var(--h-xs);
     height: var(--h-xs);
     margin-right: 4px;
-    border-radius: var(--r-xs);
+    /* Concentric: the row's radius less its 4px gap. */
+    border-radius: max(0px, calc(var(--r-sm) - 4px));
     color: var(--text-3);
   }
   .db-row:hover .row-more,

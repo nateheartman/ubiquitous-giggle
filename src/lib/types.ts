@@ -63,6 +63,8 @@ export interface DataInfo {
   envDir: boolean;
   /** A chosen folder that wasn't there at start-up. */
   missingDir: string | null;
+  /** The cloud drive the notes folder looks to be in ("OneDrive", "Dropbox"…), going by its path. */
+  cloud: string | null;
   dbBytes: number;
   /** Bytes of everything in the files folder. */
   fileBytes: number;
@@ -72,6 +74,86 @@ export interface DataInfo {
   eventCount: number;
   version: string;
 }
+
+/** A backup of the notes database, made by the app about once a day (backups.rs). */
+export interface Backup {
+  /** Its file name in the backups folder. */
+  name: string;
+  /** When it was made (ms). */
+  at: number;
+  bytes: number;
+}
+
+export interface BackupStatus {
+  /** The backups folder: in Thought Desk's own folder, never a chosen one. */
+  dir: string;
+  /** Newest first. */
+  backups: Backup[];
+  /** Why the last try made none: the database failed its check, or the copy couldn't be written. */
+  problem: 'damaged' | 'failed' | null;
+  /** A restore was done at this start: the folder the earlier notes were set aside in. */
+  restored: string | null;
+  /** A restore asked for before this start couldn't be done, and why. */
+  restoreError: string | null;
+}
+
+export interface Course {
+  id: string;
+  name: string;
+  /** Palette key, see colors.ts. */
+  color: string;
+  position: number;
+  createdAt: number;
+  teacher: string;
+  email: string;
+  officeHours: string;
+  room: string;
+  /** The page holding this course's notes; lecture notes go inside it. */
+  pageId: string | null;
+  /** Grade category → weight in percent. Empty: the grade is total points. */
+  weights: Record<string, number>;
+}
+
+export type CoursePatch = Partial<
+  Pick<Course, 'name' | 'color' | 'teacher' | 'email' | 'officeHours' | 'room' | 'pageId' | 'weights'>
+>;
+
+export type AssignmentStatus = 'todo' | 'doing' | 'done';
+
+export interface Assignment {
+  id: string;
+  title: string;
+  courseId: string | null;
+  /** Local calendar date, "YYYY-MM-DD". */
+  dueDate: string | null;
+  /** Local time, "HH:MM"; null means "end of the day". */
+  dueTime: string | null;
+  status: AssignmentStatus;
+  /** 0 none, 1 low, 2 medium, 3 high. */
+  priority: number;
+  notes: string;
+  pageId: string | null;
+  fileIds: string[];
+  createdAt: number;
+  updatedAt: number;
+  completedAt: number | null;
+  deletedAt: number | null;
+  tags: string[];
+  /** UID of the calendar entry it was imported from. */
+  sourceUid: string | null;
+  /** Points earned and possible, once graded. */
+  score: number | null;
+  maxScore: number | null;
+  /** Grade category ("Homework", "Exams"), weighted by the course. */
+  category: string;
+}
+
+export type AssignmentPatch = Partial<
+  Pick<
+    Assignment,
+    'title' | 'courseId' | 'dueDate' | 'dueTime' | 'status' | 'priority' | 'notes' | 'pageId' | 'fileIds' | 'score' | 'maxScore' | 'category'
+  >
+> & { sourceUid?: string };
 
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly';
 

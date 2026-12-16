@@ -74,6 +74,8 @@ interface Stored {
   galaxyOn: boolean;
   /** The assistant was turned on. It asks first: what it reads leaves this computer. */
   assistantOn: boolean;
+  /** The assistant's entries (title bar, sidebar, panel) are showing. Off hides them; the search palette still opens it. */
+  assistantShown: boolean;
   /** What the person calls their assistant (empty: its own name). */
   assistantName: string;
   /** Its panel is showing, and how wide. */
@@ -91,6 +93,13 @@ interface Stored {
   name: string;
   /** The welcome screen has been gone through (or this install predates it). */
   welcomed: boolean;
+  /**
+   * The one-time note about importing from Obsidian and Notion has been
+   * handled: closed, used, or never needed (the welcome screen offers import
+   * itself). Missing in saved preferences: someone who used the app before
+   * it existed, who sees it once.
+   */
+  importIntroduced: boolean;
   /** Split view: whether the side pane is open, what it shows, and its share of the width. */
   splitOpen: boolean;
   splitPageId: string | null;
@@ -155,6 +164,7 @@ const defaults: Stored = {
   setupHidden: false,
   galaxyOn: false,
   assistantOn: false,
+  assistantShown: true,
   assistantName: '',
   assistantOpen: false,
   assistantWidth: 380,
@@ -164,6 +174,7 @@ const defaults: Stored = {
   syncWelcomed: {},
   name: '',
   welcomed: false,
+  importIntroduced: false,
   splitOpen: false,
   splitPageId: null,
   splitRatio: 0.5,
@@ -189,6 +200,8 @@ function read(): Stored {
       const stored = { ...defaults, ...parsed } as Stored;
       // Someone who used the app before the welcome screen existed doesn't get it now.
       if (!('welcomed' in parsed)) stored.welcomed = true;
+      // Saved before import from other apps existed: the note about it shows once (only once welcomed, see ImportIntro).
+      if (typeof stored.importIntroduced !== 'boolean') stored.importIntroduced = false;
       if (!ACCENTS.some((a) => a.key === stored.accent) && stored.accent !== 'custom') stored.accent = 'graphite';
       if (!PALETTES.some((p) => p.key === stored.palette) && stored.palette !== 'custom') stored.palette = 'default';
       if (!Array.isArray(stored.recentDbs)) stored.recentDbs = [];
@@ -266,6 +279,7 @@ class Prefs {
   setupHidden = $state(this.#initial.setupHidden);
   galaxyOn = $state(this.#initial.galaxyOn);
   assistantOn = $state(this.#initial.assistantOn);
+  assistantShown = $state(this.#initial.assistantShown);
   assistantName = $state(this.#initial.assistantName);
   assistantOpen = $state(this.#initial.assistantOpen);
   assistantWidth = $state(this.#initial.assistantWidth);
@@ -275,6 +289,7 @@ class Prefs {
   syncWelcomed = $state.raw<Record<string, boolean>>(this.#initial.syncWelcomed);
   name = $state(this.#initial.name);
   welcomed = $state(this.#initial.welcomed);
+  importIntroduced = $state(this.#initial.importIntroduced);
   splitOpen = $state(this.#initial.splitOpen);
   splitPageId = $state<string | null>(this.#initial.splitPageId);
   splitRatio = $state(this.#initial.splitRatio);
@@ -319,6 +334,7 @@ class Prefs {
       setupHidden: this.setupHidden,
       galaxyOn: this.galaxyOn,
       assistantOn: this.assistantOn,
+      assistantShown: this.assistantShown,
       assistantName: this.assistantName,
       assistantOpen: this.assistantOpen,
       assistantWidth: this.assistantWidth,
@@ -328,6 +344,7 @@ class Prefs {
       syncWelcomed: this.syncWelcomed,
       name: this.name,
       welcomed: this.welcomed,
+      importIntroduced: this.importIntroduced,
       splitOpen: this.splitOpen,
       splitPageId: this.splitPageId,
       splitRatio: this.splitRatio,

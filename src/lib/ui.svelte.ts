@@ -87,7 +87,7 @@ export interface Toast {
 }
 
 /** The panes of Settings, as its list names them. */
-export type SettingsPane = 'account' | 'general' | 'appearance' | 'sidebar' | 'calendar' | 'keyboard' | 'meetings' | 'automations' | 'storage';
+export type SettingsPane = 'account' | 'general' | 'appearance' | 'sidebar' | 'calendar' | 'keyboard' | 'meetings' | 'automations' | 'storage' | 'assistant';
 
 class UI {
   searchOpen = $state(false);
@@ -108,6 +108,11 @@ class UI {
   filePreview = $state<string | null>(null);
   /** Calendar file being imported. */
   importSheet = $state<{ name: string; items: IcsItem[] } | null>(null);
+  /**
+   * The sheet that brings notes in from another app (sheets/ImportNotesSheet.svelte):
+   * open, or open and straight to choosing from one of them (the welcome screen's choice).
+   */
+  importNotes = $state<boolean | 'obsidian' | 'notion' | 'markdown'>(false);
   /** A flashcard study session. */
   study = $state<{ title: string; cards: Card[] } | null>(null);
   /** A database formula being written. */
@@ -117,6 +122,8 @@ class UI {
   accountSheet = $state(false);
   /** The sheet before paying for Pro: what it is, and agreeing to the terms (assistant/ui/ProSheet.svelte). */
   proSheet = $state(false);
+  /** Which Pro the sheet starts on (a link from the website can ask for yearly). */
+  proCadence = $state<'monthly' | 'yearly'>('monthly');
   /** The page whose live session panel is open. */
   liveSheet = $state<string | null>(null);
   /** The page a friend is being invited to. */
@@ -144,6 +151,7 @@ class UI {
       this.eventSheet !== null ||
       this.filePreview !== null ||
       this.importSheet !== null ||
+      this.importNotes !== false ||
       this.study !== null ||
       this.formula !== null ||
       this.newDatabase !== null ||

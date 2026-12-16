@@ -12,13 +12,15 @@
  */
 
 import { DurableObject } from 'cloudflare:workers';
-import { Hits, refilled, secondsFor, type Bucket } from './limits';
+import { BUCKET_ITEMS, Hits, refilled, secondsFor, type Bucket } from './limits';
 import { decode, encode, type Item, type Kind } from './mailbox';
 
 export interface VaultEnv {
   SYNC_BLOBS: R2Bucket;
-  /** The most one account may store, in bytes. */
+  /** The most one account on the free plan may store, in bytes. */
   SYNC_LIMIT_BYTES: string | number;
+  /** The most one account on Pro may store, in bytes. Unset (or not more than the free plan's): Pro gets the free plan's. */
+  SYNC_PRO_LIMIT_BYTES?: string | number;
 }
 
 /** A call that can't go ahead. */
@@ -105,8 +107,16 @@ export class Vault extends DurableObject<VaultEnv> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
-  get #limit() {
-    return Number(this.env.SYNC_LIMIT_BYTES);
+  /**
+   * The most this account may store. Which plan it is on is the Worker's to say (sync.ts asks plan.ts), and is
+   * asked again on every call that could add bytes, so a plan that ends takes its room with it at the next one.
+   * Nothing stored is touched when the room shrinks: an account over it can still read and delete, and only
+   * what would add bytes is refused, until it is under again.
+   */
+  #limit(pro: boolean): number {
+    const free = Number(this.env.SYNC_LIMIT_BYTES);
+    const more = Number(this.env.SYNC_PRO_LIMIT_BYTES);
+    return pro && Number.isFinite(more) && more > free ? more : free;
   }
 
   /** The storage, with the tables made (again, after the account was deleted). */
@@ -137,11 +147,12 @@ export class Vault extends DurableObject<VaultEnv> {
     this.#sql.exec(`INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)`, k, v);
   }
 
-  info() {
+  /** `pro`: the account is on Pro, so the limit shown is Pro's. */
+  info(pro = false) {
     return {
       seq: this.#meta('seq'),
       used: this.#meta('used'),
-      limit: this.#limit,
+      limit: this.#limit(pro),
       wrappedKey: (this.#get('wrappedKey') as string | undefined) ?? null,
       keySetAt: (this.#get('keySetAt') as number | undefined) ?? null,
       empty: this.#empty(),
@@ -225,7 +236,7 @@ export class Vault extends DurableObject<VaultEnv> {
 
   // Items
 
-  async push(sub: string, items: Item[], proof: string | null): Promise<Pushed> {
+  async push(sub: string, items: Item[], proof: string | null, pro = false): Promise<Pushed> {
     const presented = await proofHash(proof);
     await this.#sweep(sub);
     // The tables are made out here: made inside the transaction, a refusal would roll them back.
@@ -236,7 +247,7 @@ export class Vault extends DurableObject<VaultEnv> {
       answer = this.ctx.storage.transactionSync(() => {
         const refused = this.#gate(presented);
         if (refused) throw new Refused(refused);
-        const out = this.#apply(items);
+        const out = this.#apply(items, this.#limit(pro));
         holds = out.holds;
         return out.answer;
       });
@@ -253,7 +264,7 @@ export class Vault extends DurableObject<VaultEnv> {
   }
 
   /** Runs inside the transaction. Blobs no item uses any more become holds, to be deleted from R2. */
-  #apply(items: Item[]): { answer: Pushed; holds: Hold[] } {
+  #apply(items: Item[], limit: number): { answer: Pushed; holds: Hold[] } {
     const sql = this.#sql;
     const conflicts = items.flatMap((i) => this.#conflict(i) ?? []);
     if (conflicts.length) return { answer: { status: 409, conflicts }, holds: [] };
@@ -308,11 +319,11 @@ export class Vault extends DurableObject<VaultEnv> {
 
     // A push that doesn't add bytes always goes through, so a full account can still delete.
     const net = delta - freed;
-    if (net > 0 && used + net > this.#limit) throw new Refused({ status: 413, used, limit: this.#limit });
+    if (net > 0 && used + net > limit) throw new Refused({ status: 413, used, limit });
     this.#spend(items.length);
     this.#setMeta('seq', seq);
     this.#setMeta('used', used + delta);
-    return { answer: { status: 200, seq, results, used: used + delta, limit: this.#limit }, holds };
+    return { answer: { status: 200, seq, results, used: used + delta, limit }, holds };
   }
 
   /** The key and the seq it has now, if `item` can't be stored on top of that. */
@@ -347,8 +358,9 @@ export class Vault extends DurableObject<VaultEnv> {
   // Blobs: written once, reserved before the upload
 
   /** Makes room for a blob of `size` called `name` and counts it. The caller uploads, then commits or abandons. */
-  async reserveBlob(sub: string, name: string, size: number, proof: string | null): Promise<Reserved> {
+  async reserveBlob(sub: string, name: string, size: number, proof: string | null, pro = false): Promise<Reserved> {
     const presented = await proofHash(proof);
+    const limit = this.#limit(pro);
     await this.#sweep(sub);
     void this.#sql;
     return this.ctx.storage.transactionSync((): Reserved => {
@@ -357,7 +369,7 @@ export class Vault extends DurableObject<VaultEnv> {
       const taken = this.#sql.exec(`SELECT 1 FROM blobs WHERE name = ? UNION ALL SELECT 1 FROM holds WHERE name = ?`, name, name).toArray();
       if (taken.length) return { status: 409, exists: true };
       const used = this.#meta('used');
-      if (used + size > this.#limit) return { status: 413, used, limit: this.#limit };
+      if (used + size > limit) return { status: 413, used, limit };
       const { id } = this.#hold(name, size);
       this.#setMeta('used', used + size);
       return { status: 200, id };
@@ -365,19 +377,20 @@ export class Vault extends DurableObject<VaultEnv> {
   }
 
   /** The upload is done: the hold becomes the blob, counted by the size R2 reports. */
-  commitBlob(name: string, id: string, size: number): Committed {
+  commitBlob(name: string, id: string, size: number, pro = false): Committed {
     void this.#sql;
+    const limit = this.#limit(pro);
     return this.ctx.storage.transactionSync(() => {
       const used = this.#meta('used');
       const held = this.#sql.exec(`SELECT size FROM holds WHERE name = ? AND id = ?`, name, id).toArray()[0];
       // Gone: the account was deleted meanwhile, or the hold ran out.
-      if (!held || this.#get('deleting') !== undefined) return { ok: false, used, limit: this.#limit };
+      if (!held || this.#get('deleting') !== undefined) return { ok: false, used, limit };
       const next = used - Number(held.size) + size;
-      if (next > used && next > this.#limit) return { ok: false, used, limit: this.#limit };
+      if (next > used && next > limit) return { ok: false, used, limit };
       this.#sql.exec(`DELETE FROM holds WHERE name = ?`, name);
       this.#sql.exec(`INSERT INTO blobs (name, size) VALUES (?, ?)`, name, size);
       this.#setMeta('used', next);
-      return { ok: true, used: next, limit: this.#limit };
+      return { ok: true, used: next, limit };
     });
   }
 
@@ -453,22 +466,44 @@ export class Vault extends DurableObject<VaultEnv> {
     // sign-in, so a token that leaked could otherwise plant a key on an account
     // nobody could ever open or remove; this way it costs the owner nothing.
     if (refused && !(refused.status === 403 && this.#empty())) return refused;
-    await this.#wipe(sub, pageSize);
+    await this.#wipe(sub, pageSize, true);
     return null;
+  }
+
+  /**
+   * The synced copy goes without its proof, with whatever is in it: the owner
+   * lost the recovery key and every computer that had the key, or a sign-in
+   * that leaked planted a key and pushed something so the copy isn't empty.
+   * Only for a sign-in proved in the last few minutes (sync.ts checks that,
+   * as account.ts does), so a token alone can't destroy what its owner has.
+   * The limits stay as they were, as when the copy is deleted with its proof.
+   */
+  async deleteAnyway(sub: string, pageSize = 1000): Promise<void> {
+    void this.#sql;
+    await this.#wipe(sub, pageSize, true);
   }
 
   /**
    * Everything of this account goes, with no proof asked: its owner is
    * deleting the whole account, and has just proved the sign-in afresh
    * (account.ts checks that). A computer that lost its key, or never had it,
-   * can still take the synced copy with the account.
+   * can still take the synced copy with the account. Nothing is kept, the
+   * limits' counts included.
    */
   async purge(sub: string, pageSize = 1000): Promise<void> {
     void this.#sql;
-    await this.#wipe(sub, pageSize);
+    await this.#wipe(sub, pageSize, false);
   }
 
-  async #wipe(sub: string, pageSize: number): Promise<void> {
+  /**
+   * `keepLimits`: the item bucket and this minute's calls outlast the copy.
+   * Otherwise deleting the copy and making it again would be a way round
+   * them: push a day's items, delete, set a key, push a day's items again.
+   * The bytes freed do come back; that is what deleting is for.
+   */
+  async #wipe(sub: string, pageSize: number, keepLimits: boolean): Promise<void> {
+    // Read before anything goes. A bucket that is full again needn't be kept: a bucket never seen is full.
+    const bucket = keepLimits ? this.#bucket(Date.now()) : null;
     // Marked only where there is something to mark: an account that never synced has no rows to take.
     if (this.#get('wrappedKey') !== undefined) this.#setMeta('deleting', 1);
 
@@ -487,7 +522,12 @@ export class Vault extends DurableObject<VaultEnv> {
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.#ready = false;
-    this.#hits = new Hits();
+    if (!keepLimits) {
+      this.#hits = new Hits();
+      return;
+    }
+    // The tables are made again for it: an empty copy with no key, and the bucket as it was.
+    if (bucket && bucket.tokens < BUCKET_ITEMS) this.#setMeta('bucket', JSON.stringify(bucket));
   }
 
   // Live notices. Hibernation API: an idle socket keeps no object in memory and costs nothing.

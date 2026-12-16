@@ -2,7 +2,7 @@
   import type { SettingsPane } from '../ui.svelte';
 
   /** The panes: those ui.svelte.ts names, and the assistant's (shown only while the assistant exists). */
-  type Pane = SettingsPane | 'assistant';
+  type Pane = SettingsPane;
 
   /** The pane Settings opens on, within this run: the one it was last on. */
   let lastPane: Pane = 'general';
@@ -41,9 +41,13 @@
   import { meeting } from '../meeting.svelte';
   import { syncAvailable } from '../sync/flag';
   import { assistantAvailable } from '../assistant/flag';
+  import { assistantName } from '../assistant/face.svelte';
+  import { leftToday, monthly, percentUsed } from '../assistant/allowance';
+  import type { Allowance } from '../assistant/client';
   import Face from '../assistant/ui/Face.svelte';
   import Avatar from './Avatar.svelte';
   import { chooseDataFolder, useDefaultDataFolder } from '../data-folder';
+  import { backupDate, restoreBackup } from '../backups';
   import { SIDEBAR_ITEMS, setShownInSidebar, shownInSidebar, type SidebarItem } from '../sidebar-items';
   import { changeLook } from '../look-transition';
   import { fade } from '../motion';
@@ -55,9 +59,12 @@
   import { LANGUAGES, i18n, t, type MessageKey, type PluralKey } from '../i18n';
   import { fmt } from '../i18n/format';
   import Rich from '../i18n/Rich.svelte';
-  import type { DataInfo } from '../types';
+  import type { BackupStatus, DataInfo } from '../types';
 
   let info = $state<DataInfo | null>(null);
+  let backups = $state<BackupStatus | null>(null);
+  /** The backups are listed, to choose one to restore. */
+  let choosingBackup = $state(false);
 
   // The assistant's name rules live with its logic, which is only loaded once something needs it.
   let named = $state.raw<Pick<typeof import('../assistant/assistant.svelte'), 'DEFAULT_NAME' | 'MAX_NAME' | 'cleanName'> | null>(null);
@@ -70,7 +77,12 @@
       billing = m;
       void m.refreshPlan(true);
     });
+    void import('../assistant/client').then((m) => m.allowance()).then((a) => (allowance = a));
   });
+  /** What is left of the allowance, said in questions (the server's money figures are never shown). */
+  let allowance = $state.raw<Allowance | null>(null);
+  const counted = $derived(allowance ? monthly(allowance) : null);
+  const today = $derived(allowance ? leftToday(allowance) : null);
   // ---- deleting the account
   let deleting = $state(false);
   /** Asks once in plain words, proves the sign-in with a code from the person's email if it must, then deletes. */
@@ -199,11 +211,17 @@
   }
 
   const close = () => (ui.settingsOpen = false);
+  /** Settings makes way for the sheet that brings notes in from another app. */
+  function importNotes() {
+    ui.settingsOpen = false;
+    ui.importNotes = true;
+  }
 
   onMount(() => {
     // Focus starts on the chosen pane's row, so the keys reach the list at once.
     document.getElementById(`settings-tab-${pane}`)?.focus({ preventScroll: true });
     api.dataInfo().then((d) => (info = d), ui.error);
+    api.backupStatus().then((b) => (backups = b), ui.error);
     // Settings is the most expensive screen to draw. Chromium keeps those
     // graphics around for minutes; let it go as soon as Settings closes.
     return () => void api.trimMemory().catch(() => {});
@@ -817,6 +835,13 @@
               </div>
               <div class="group-row">
                 <div class="row-label">
+                  {t('assistant.settings.shown', { name: assistantName() })}
+                  <small>{t('assistant.settings.shownHint')}</small>
+                </div>
+                <Switch on={prefs.assistantShown} label={t('assistant.settings.shown', { name: assistantName() })} onchange={() => (prefs.assistantShown = !prefs.assistantShown)} />
+              </div>
+              <div class="group-row">
+                <div class="row-label">
                   {t('assistant.settings.name')}
                   <small>{t('assistant.settings.nameHint')}</small>
                 </div>
@@ -841,32 +866,50 @@
                 </div>
                 <Switch on={prefs.assistantShared} label={t('assistant.settings.shared')} onchange={() => (prefs.assistantShared = !prefs.assistantShared)} />
               </div>
+              <div class="group-row">
+                <div class="row-label">
+                  {t('assistant.settings.keptCount', { count: Object.keys(prefs.assistantHidden).length, name: assistantName() })}
+                  <small>{t('assistant.settings.kept')}</small>
+                </div>
+              </div>
             </div>
-            <p class="group-note">{t('assistant.settings.kept')}</p>
-            {#if billing?.plan.on}
-              {@const plan = billing.plan}
+            {#if billing?.plan.on || allowance}
+              {@const plan = billing?.plan}
               <h3 class="group-title">{t('assistant.plan.title')}</h3>
               <div class="group plan">
-                <div class="group-row">
-                  <div class="row-label">
-                    {plan.pro ? t('assistant.plan.pro') : t('assistant.plan.free')}
-                    <small>
-                      {#if plan.pro && plan.until}
-                        {plan.ending ? t('assistant.plan.ends', { date: fmt.date(plan.until) }) : t('assistant.plan.renews', { date: fmt.date(plan.until) })}
-                      {:else if plan.pro}
-                        {t('assistant.plan.proHint')}
-                      {:else}
-                        {t('assistant.plan.freeHint')}
-                      {/if}
-                    </small>
+                {#if plan?.on}
+                  <div class="group-row">
+                    <div class="row-label">
+                      {plan.pro ? t('assistant.plan.rowPro') : t('assistant.plan.rowFree')}
+                      <small>
+                        {#if plan.pro && plan.until}
+                          {plan.ending ? t('assistant.plan.ends', { date: fmt.date(plan.until) }) : t('assistant.plan.renews', { date: fmt.date(plan.until) })}
+                        {:else if plan.pro}
+                          {t('assistant.plan.proHint')}
+                        {:else}
+                          {t('assistant.plan.freeHint')}
+                        {/if}
+                      </small>
+                    </div>
+                    {#if plan.pro}
+                      <button class="btn small raised" disabled={plan.busy} onclick={() => void toPolar('manage')}>{t('assistant.plan.manage')}</button>
+                    {/if}
                   </div>
-                  {#if plan.pro}
-                    <button class="btn small raised" disabled={plan.busy} onclick={() => void toPolar('manage')}>{t('assistant.plan.manage')}</button>
-                  {:else}
-                    <button class="btn small primary" disabled={plan.busy} onclick={() => void toPolar('upgrade')}>{t('assistant.plan.upgrade')}</button>
-                  {/if}
-                </div>
-                {#if plan.pro}
+                {/if}
+                {#if allowance && counted}
+                  <div class="group-row allowance">
+                    <div class="row-label">
+                      {counted.left > 0 ? t('assistant.plan.estimate', { total: fmt.number(counted.total), left: fmt.number(counted.left) }) : t('assistant.plan.estimateNone', { total: fmt.number(counted.total) })}
+                      {#if today !== null}
+                        <small>{today > 0 ? t('assistant.plan.left', { left: fmt.number(today) }) : t('assistant.plan.leftNone')}</small>
+                      {/if}
+                      <div class="meter" role="meter" aria-label={t('assistant.plan.meter')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentUsed(allowance)}>
+                        <span style:width="{percentUsed(allowance)}%"></span>
+                      </div>
+                    </div>
+                  </div>
+                {/if}
+                {#if plan?.pro}
                   <!-- Leaving is as easy as joining: one button, here, and it can be taken back. -->
                   <div class="group-row">
                     {#if plan.ending}
@@ -885,7 +928,17 @@
                   </div>
                 {/if}
               </div>
-              <p class="group-note">{t('assistant.plan.note')}</p>
+              {#if plan?.on && !plan.pro}
+                <div class="pro-card">
+                  <div class="pro-card-text">
+                    <strong>{t('assistant.plan.pro')}</strong>
+                    <span class="price">{plan.yearly ? t('assistant.plan.priceBoth') : t('assistant.plan.priceMonthly')}</span>
+                    <span class="benefit">{t('assistant.plan.benefit')}</span>
+                  </div>
+                  <button class="btn primary go" disabled={plan.busy} onclick={() => void toPolar('upgrade')}>{t('assistant.plan.upgrade')}</button>
+                </div>
+              {/if}
+              {#if plan?.on}<p class="group-note">{t('assistant.plan.note')}</p>{/if}
             {/if}
           {:else if pane === 'keyboard'}
             <ShortcutsEditor />
@@ -936,6 +989,40 @@
                     <button class="btn small raised" onclick={() => void useDefaultDataFolder()}>{t('settings.storage.useDefault')}</button>
                   </div>
                 {/if}
+                {#if info.cloud}
+                  <div class="group-row">
+                    <div class="row-label">
+                      {t('settings.storage.cloud', { service: info.cloud })}
+                      <small>{t('settings.storage.cloudHint')}</small>
+                    </div>
+                  </div>
+                {/if}
+                {#if backups}
+                  <div class="group-row">
+                    <div class="row-label path-label">
+                      {t('settings.storage.backups')}
+                      <small>{backups.backups.length ? t('settings.storage.backupLast', { date: backupDate(backups.backups[0]) }) : t('settings.storage.backupNone')}</small>
+                      {#if backups.problem}
+                        <small class="problem">{backups.problem === 'damaged' ? t('settings.storage.backupDamaged') : t('settings.storage.backupFailed')}</small>
+                      {/if}
+                    </div>
+                    <button class="btn small raised" onclick={() => void api.backupReveal().catch(ui.error)}>{t('settings.storage.openBackups')}</button>
+                    <button class="btn small raised" disabled={!backups.backups.length} aria-expanded={choosingBackup} onclick={() => (choosingBackup = !choosingBackup)}
+                      >{t('settings.storage.restore')}</button
+                    >
+                  </div>
+                  {#if choosingBackup}
+                    {#each backups.backups as backup (backup.name)}
+                      <div class="group-row backup">
+                        <div class="row-label path-label">{backupDate(backup)}</div>
+                        <span class="value">{formatBytes(backup.bytes)}</span>
+                        <button class="btn small raised" aria-label={t('settings.storage.restoreFrom', { date: backupDate(backup) })} onclick={() => void restoreBackup(backup)}
+                          >{t('settings.storage.restoreThis')}</button
+                        >
+                      </div>
+                    {/each}
+                  {/if}
+                {/if}
                 <div class="group-row">
                   <div class="row-label">
                     {t('settings.storage.export')}
@@ -943,11 +1030,18 @@
                   </div>
                   <button class="btn small raised" onclick={() => void exportWorkspace()}>{t('settings.storage.exportButton')}</button>
                 </div>
+                <div class="group-row">
+                  <div class="row-label">
+                    {t('settings.storage.import')}
+                    <small>{t('settings.storage.importHint')}</small>
+                  </div>
+                  <button class="btn small raised" onclick={importNotes}>{t('settings.storage.importButton')}</button>
+                </div>
               {:else}
                 <div class="group-row"><div class="row-label"><small>{t('common.loading')}</small></div></div>
               {/if}
             </div>
-            <p class="group-note">{t('settings.storage.note')}</p>
+            <p class="group-note">{t('settings.storage.noteBackups')}</p>
           {/if}
         </div>
       {/key}
@@ -1013,7 +1107,8 @@
     outline: none;
     box-shadow: inset 0 0 0 1.5px var(--focus);
   }
-  /* The tile: a small raised square, 8px row corners − 2px = 6px. */
+  /* The tile: a small raised icon tile, with corners of its own (it sits
+     6px in from the row's, too far for concentric corners). */
   .lead {
     flex: none;
     display: grid;
@@ -1097,6 +1192,7 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
+    --corner-shape: round;
     background: var(--fill-2);
     color: var(--text-2);
   }
@@ -1177,13 +1273,13 @@
   .palette.on {
     color: var(--text);
   }
-  /* 10px tile − 4px padding = 6px picture corners. */
+  /* Concentric: the tile's radius less its 4px padding. */
   .mini {
     position: relative;
     display: flex;
     width: 100%;
     aspect-ratio: 4 / 3;
-    border-radius: var(--r-xs);
+    border-radius: max(0px, calc(var(--r-md) - 4px));
     background: var(--bg);
     box-shadow: 0 0 0 1px var(--hairline);
     overflow: hidden;
@@ -1237,6 +1333,7 @@
     width: 12px;
     height: 12px;
     border-radius: 50%;
+    --corner-shape: round;
     background: conic-gradient(
       oklch(0.75 0.15 0),
       oklch(0.75 0.15 90),
@@ -1334,6 +1431,7 @@
     width: 14px;
     height: 14px;
     border-radius: 50%;
+    --corner-shape: round;
     box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2);
   }
   .accent-preview {
@@ -1356,6 +1454,7 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
+    --corner-shape: round;
     background: var(--accent) var(--check) center / 72% no-repeat;
   }
   .pv-sel {
@@ -1369,7 +1468,9 @@
   .stepper {
     display: flex;
     flex: none;
-    padding: 2px;
+    /* The buttons fill the track less --inset-2 on every side, as in Segmented. */
+    height: var(--h-md);
+    padding: var(--inset-2);
     border-radius: var(--r-sm);
     background: var(--fill-2);
   }
@@ -1377,8 +1478,7 @@
     display: inline-grid;
     place-items: center;
     width: 32px;
-    height: var(--h-sm);
-    border-radius: var(--r-xs);
+    border-radius: var(--r-segment);
     color: var(--text-2);
     transition:
       background-color var(--dur-fast) var(--ease),
@@ -1499,6 +1599,15 @@
   .path-label {
     flex: 1;
   }
+  .row-label small.problem {
+    color: var(--danger);
+  }
+  /* One backup in the list under the Backups row: a date, not a setting's name. */
+  .backup .row-label {
+    font-weight: var(--fw-400);
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
+  }
   .path {
     font-family: var(--font-mono);
     font-size: 12px !important;
@@ -1509,6 +1618,61 @@
     user-select: text;
   }
 
+  /* The estimate's meter runs the row's whole width. */
+  .allowance .row-label {
+    flex: 1;
+  }
+  .meter {
+    align-self: stretch;
+    height: 4px;
+    margin-top: 10px;
+    border-radius: var(--r-full);
+    --corner-shape: round;
+    background: var(--fill-2);
+    overflow: hidden;
+  }
+  .meter span {
+    display: block;
+    height: 100%;
+    border-radius: var(--r-full);
+    --corner-shape: round;
+    background: var(--text);
+    transition: width var(--dur) var(--ease);
+  }
+  .pro-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-md);
+    background: var(--bg-grouped);
+  }
+  .pro-card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: var(--fs-ui);
+  }
+  .pro-card-text strong {
+    font-weight: var(--fw-650);
+    color: var(--text);
+  }
+  .pro-card-text .price {
+    color: var(--text);
+  }
+  .pro-card-text .benefit {
+    font-size: var(--fs-footnote);
+    color: var(--text-2);
+  }
+  .pro-card .go {
+    flex: none;
+    border-radius: var(--r-full);
+    --corner-shape: round;
+  }
   .name-field {
     width: 220px;
   }

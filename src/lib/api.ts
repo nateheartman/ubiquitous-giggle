@@ -7,6 +7,7 @@ import type {
   CardReview,
   Deck,
   DataInfo,
+  BackupStatus,
   EventPatch,
   ExportEntry,
   FileMeta,
@@ -34,6 +35,16 @@ import type {
 
 export type { Chat, ChatMeta };
 import type { FilesTodo, IngestItem, OutRecord, OutText, SyncStatus, TextCommit, TextRead, TextTodo } from './sync/types';
+
+/** What an import found in the folder or zip chosen (import.rs). */
+export interface ImportFolder {
+  name: string;
+  files: { path: string; size: number }[];
+  /** The folder is an Obsidian vault (it has `.obsidian` in it). */
+  obsidian: boolean;
+  /** What a zip held that stayed in it: `unsafe`, `tooLarge`, `tooDeep` or `unreadable`. */
+  skipped: { path: string; reason: string }[];
+}
 
 export const api = {
   listPages: () => invoke<PageMeta[]>('list_pages'),
@@ -65,6 +76,16 @@ export const api = {
   /** Writes texts, or copies library files, into the export folder. */
   exportWrite: (entries: ExportEntry[]) => invoke<void>('export_write', { entries }),
   exportReveal: () => invoke<void>('export_reveal'),
+  /** Starts an import from a folder: its name, and every file in it (hidden ones left out) as paths from it. */
+  importBegin: (dir: string) => invoke<ImportFolder>('import_begin', { dir }),
+  /** Starts an import from a Notion export's zip: unpacks it (zips inside it too, once) and lists what it held. */
+  importBeginZip: (path: string) => invoke<ImportFolder>('import_begin_zip', { path }),
+  /** Ends the import under way: an export being unpacked stops, and what was unpacked is removed. */
+  importEnd: () => invoke<void>('import_end'),
+  /** The text of files in that folder, in order (null for one that can't be read or is too long to be a note). */
+  importRead: (paths: string[]) => invoke<(string | null)[]>('import_read', { paths }),
+  /** Copies a file of that folder (a picture a note shows) into the library. */
+  importAttach: (path: string) => invoke<FileMeta>('import_attach', { path }),
   exportMarkdown: (title: string, markdown: string) =>
     invoke<string>('export_markdown', { title, markdown }),
   dataInfo: () => invoke<DataInfo>('data_info'),
@@ -78,11 +99,17 @@ export const api = {
   secretSet: (name: string, value: string) => invoke<void>('secret_set', { name, value }),
   secretRemove: (name: string) => invoke<void>('secret_remove', { name }),
   /** What a folder holds before keeping notes there. */
-  dataFolderCheck: (dir: string) => invoke<{ hasNotes: boolean; modified: number | null }>('data_folder_check', { dir }),
+  dataFolderCheck: (dir: string) => invoke<{ hasNotes: boolean; modified: number | null; cloud: string | null }>('data_folder_check', { dir }),
   /** Keeps notes in `dir` from the next start: a copy of these, or the notes it has. */
   dataFolderMove: (dir: string, openExisting: boolean) => invoke<void>('data_folder_move', { dir, openExisting }),
   /** Keeps notes in Thought Desk's own folder again from the next start. */
   dataFolderReset: () => invoke<void>('data_folder_reset'),
+  /** The backups of the database the app makes by itself, and how the last one went. */
+  backupStatus: () => invoke<BackupStatus>('backup_status'),
+  /** Opens the backups folder in the system's file manager. */
+  backupReveal: () => invoke<void>('backup_reveal'),
+  /** Has a backup take the notes' place at the next start; the notes open now are set aside then. */
+  backupRestore: (name: string) => invoke<void>('backup_restore', { name }),
 
   /** Adds a file to the library (bytes are copied into the data folder). */
   async saveFile(file: Blob, name: string): Promise<FileMeta> {
@@ -124,6 +151,8 @@ export const api = {
   setReminders: (list: Reminder[]) => invoke<void>('set_reminders', { list }),
   listCards: () => invoke<Card[]>('list_cards'),
   listDecks: (today: string) => invoke<Deck[]>('list_decks', { today }),
+  /** How many studied cards come due on each of `days` ("YYYY-MM-DD"), in that order. */
+  cardSchedule: (days: string[]) => invoke<number[]>('card_schedule', { days }),
   saveReview: (pageId: string, cardId: string, review: CardReview) => invoke<void>('save_review', { pageId, cardId, review }),
   /** Undoes a card's only review (it's new again). */
   forgetReview: (pageId: string, cardId: string) => invoke<void>('forget_review', { pageId, cardId }),

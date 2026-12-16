@@ -3,12 +3,15 @@
  * plain browser during development (`npm run dev`). Never bundled in builds.
  */
 
+import { emit } from '@tauri-apps/api/event';
 import { mockConvertFileSrc, mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import type { CalEvent, CardReview, CellValue, ChatMeta, DatabaseSchema, DbRow, FileMeta, OccurrencePage, PageMeta, Tag } from './lib/types';
 import { TEMPLATES } from './lib/db/templates';
 import { prefs } from './lib/prefs.svelte';
 import { fromB64, toB64 } from './lib/sync/bytes';
 import { meetCommand } from './dev-mock-meet';
+import { t } from './lib/i18n';
+import { SAMPLE_FOLDER, SAMPLE_FOLDER_PATH, SAMPLE_NOTION, SAMPLE_ZIP_PATH, type DevFolder, type DevZip, type DevZipEntries } from './dev-vault';
 
 type Row = PageMeta & { content: string; text: string };
 
@@ -22,6 +25,10 @@ if (FRESH) for (const k of Object.keys(localStorage)) if (k.startsWith('thoughtd
 // The welcome screen only shows in the preview with `?welcome` (so test runs,
 // each a "new install", go straight to the app).
 prefs.welcomed = !new URLSearchParams(location.search).has('welcome');
+// The one-time note about importing from Obsidian and Notion, likewise: only
+// with `?importIntro`, and then as the saved preferences decide (it shows
+// once to someone who used the app before it existed).
+if (!new URLSearchParams(location.search).has('importIntro')) prefs.importIntroduced = true;
 const load = (): Row[] => {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? '') as Row[];
@@ -32,6 +39,8 @@ const load = (): Row[] => {
 // Data saved by older previews has no tags yet.
 let rows: Row[] = load().map((r) => ({ ...r, tags: r.tags ?? [], kind: r.kind ?? '', areaId: r.areaId ?? null, archivedAt: r.archivedAt ?? null }));
 const persist = () => localStorage.setItem(KEY, JSON.stringify(rows));
+/** The folder an import is reading from (import.rs keeps its path). */
+let importing: DevFolder | null = null;
 /** Shared pages' Yjs state (kept in SQLite by the real backend). */
 const yjs = new Map<string, Uint8Array>();
 
@@ -150,7 +159,40 @@ if (rows.length === 0) {
 
 // ------------------------------------------------- planner and file library
 
+/**
+ * ThoughtCraft has no courses (Work mode replaced them), but upstream's sync
+ * stand-in below still seals course records. They stay, always empty, so that
+ * code merges untouched.
+ */
+interface Course {
+  id: string;
+  name: string;
+  color: string;
+  teacher: string;
+  email: string;
+  officeHours: string;
+  room: string;
+  pageId: string | null;
+  weights: unknown;
+  position: number;
+  createdAt: number;
+}
+const newCourse = (name: string, color: string, position: number): Course => ({
+  id: crypto.randomUUID(),
+  name,
+  color,
+  teacher: '',
+  email: '',
+  officeHours: '',
+  room: '',
+  pageId: null,
+  weights: null,
+  position,
+  createdAt: Date.now(),
+});
+
 interface PlannerData {
+  courses: Course[];
   events: CalEvent[];
   files: FileMeta[];
   tags: Tag[];
@@ -189,7 +231,7 @@ const persistBlobs = () => {
 };
 
 let planner: PlannerData =
-  loadPlanner() ?? (FRESH ? { events: [], files: [], tags: [], sessions: [], reviews: [], chats: [] } : seedPlanner());
+  loadPlanner() ?? (FRESH ? { courses: [], events: [], files: [], tags: [], sessions: [], reviews: [], chats: [] } : seedPlanner());
 // Older preview data predates tags.
 planner.tags ??= [];
 for (const x of [...planner.events, ...planner.files]) x.tags ??= [];
@@ -197,6 +239,7 @@ for (const x of [...planner.events, ...planner.files]) x.tags ??= [];
 planner.sessions ??= [];
 planner.reviews ??= [];
 planner.chats ??= [];
+planner.courses ??= [];
 for (const x of planner.events) {
   x.exdates ??= [];
   x.sourceUid ??= null;
@@ -268,6 +311,7 @@ function seedPlanner(): PlannerData {
     sessions: [],
     reviews: [],
     chats: [],
+    courses: [],
   };
 }
 
@@ -344,6 +388,18 @@ function countWords(text: string): number {
 
 /** A page's text without its markup, for the sample pages, which were never
  *  saved from the editor and so have no `text`. Content is editor JSON or HTML. */
+/** The cloud drive a folder is inside, by its path, as location.rs tells it. */
+function cloudDrive(dir: string): string | null {
+  for (const part of dir.toLowerCase().split(/[\\/]/)) {
+    const named = (word: string) => part === word || [' ', '-', '('].some((sep) => part.startsWith(word + sep));
+    if (named('onedrive')) return 'OneDrive';
+    if (named('dropbox')) return 'Dropbox';
+    if (['iclouddrive', 'icloud drive', 'mobile documents', 'com~apple~clouddocs'].includes(part) || part.startsWith('icloud~')) return 'iCloud Drive';
+    if (named('google drive') || named('googledrive') || part === 'my drive') return 'Google Drive';
+  }
+  return null;
+}
+
 function plainText(content: string): string {
   try {
     // Every node but text ends in a space, so words in neighbouring blocks stay apart.
@@ -777,6 +833,18 @@ const PAGE_FIELDS: Record<string, keyof Row> = {
   area_id: 'areaId',
   archived_at: 'archivedAt',
 };
+/** Courses sync too (the one other kind of record this stand-in seals): the same fields with stamps, no deletes. */
+const COURSE_FIELDS: Record<string, keyof Course> = {
+  name: 'name',
+  color: 'color',
+  teacher: 'teacher',
+  email: 'email',
+  office_hours: 'officeHours',
+  room: 'room',
+  page_id: 'pageId',
+  weights: 'weights',
+  created_at: 'createdAt',
+};
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** `sync_record`: per page, each field's value with the stamp of its last change, the mailbox's number for it, whether it is to be sent, or a tombstone. */
@@ -787,12 +855,13 @@ interface Known {
   gone?: string;
 }
 const known = new Map<string, Known>();
+const knownCourses = new Map<string, Known>();
 /** What turning sync off keeps, for turning it on again for the same account. */
 let kept: { account: string; wrappedKey: string; cursor: number } | null = null;
 /** Records are kept from `sync_turn_on` on. A window that opens with sync already on (a test saves that state) lost them with its memory, and acts as if everything were sent and seeded. */
 let tracked = false;
 /** Records pulled and not applied yet. */
-let inbox: { seq: number; rec: { id: string; f?: Record<string, [unknown, string]>; gone?: string } }[] = [];
+let inbox: { seq: number; rec: { e?: string; id: string; f?: Record<string, [unknown, string]>; gone?: string } }[] = [];
 /** `sync_y`: each page's last whole text state; `sync_y_out`: updates to send; `sync_y_gone`: deleted pages the mailbox may hold text for. */
 const syncY = new Map<string, { state: string; logBytes: number }>();
 let syncOut: { id: number; pageId: string; data: string; first: boolean }[] = [];
@@ -818,6 +887,7 @@ const resetSync = () => {
   const m = (window as any).__syncMock;
   tracked = false;
   known.clear();
+  knownCourses.clear();
   inbox = [];
   syncY.clear();
   syncOut = [];
@@ -850,6 +920,16 @@ function reconcile() {
     if (k.seq === 0) known.delete(id);
     else Object.assign(k, { fields: {}, gone: stamp(), dirty: true });
   }
+  for (const c of planner.courses) {
+    let k = knownCourses.get(c.id);
+    if (!k) knownCourses.set(c.id, (k = { fields: {}, seq: 0, dirty: true }));
+    for (const [name, key] of Object.entries(COURSE_FIELDS)) {
+      const old = k.fields[name];
+      if (old && same(old.v, c[key])) continue;
+      k.fields[name] = { s: stamp(), v: clone(c[key]) };
+      k.dirty = true;
+    }
+  }
 }
 
 /** Whether a page changed in a way `reconcile` hasn't seen (what the real triggers note). */
@@ -861,7 +941,42 @@ function unseen(): boolean {
     const k = known.get(row.id);
     if (!k || k.gone || Object.entries(PAGE_FIELDS).some(([name, key]) => !same(k.fields[name]?.v, row[key]))) return true;
   }
+  for (const c of planner.courses) {
+    const k = knownCourses.get(c.id);
+    if (!k || Object.entries(COURSE_FIELDS).some(([name, key]) => !same(k.fields[name]?.v, c[key]))) return true;
+  }
   return [...known].some(([id, k]) => !k.gone && !ids.has(id) && k.seq > 0);
+}
+
+/** A course record from elsewhere: per field, the later stamp wins. */
+function mergeCourse(seq: number, rec: (typeof inbox)[number]['rec']): boolean {
+  let k = knownCourses.get(rec.id);
+  if (!k) knownCourses.set(rec.id, (k = { fields: {}, seq: 0, dirty: false }));
+  let course = planner.courses.find((c) => c.id === rec.id);
+  let changed = false;
+  if (!course) {
+    course = newCourse('', '', planner.courses.length);
+    course.id = rec.id;
+    planner.courses.push(course);
+    changed = true;
+  }
+  const fields = rec.f ?? {};
+  for (const [name, [value, s]] of Object.entries(fields)) {
+    const key = COURSE_FIELDS[name];
+    if (!key) continue;
+    observe(s);
+    const mine = k.fields[name];
+    if (mine && (mine.s > s || (mine.s === s && JSON.stringify(mine.v) >= JSON.stringify(value)))) continue;
+    k.fields[name] = { s, v: clone(value) };
+    if (!same(course[key], value)) {
+      (course as any)[key] = clone(value);
+      changed = true;
+    }
+  }
+  k.seq = Math.max(k.seq, seq);
+  k.dirty = Object.entries(k.fields).some(([name, f]) => fields[name]?.[1] !== f.s);
+  if (changed) persistPlanner();
+  return changed;
 }
 
 /** Merges one record into the page it is about: per field, the later stamp wins; a tombstone loses to a later edit. */
@@ -921,11 +1036,15 @@ function mergeRecord(seq: number, rec: (typeof inbox)[number]['rec']): boolean {
   return changed;
 }
 
-function applyInbox(): boolean {
+function applyInbox(): string[] {
   reconcile();
   inbox.sort((a, b) => a.seq - b.seq);
   let changed = false;
-  for (const { seq, rec } of inbox) changed = mergeRecord(seq, rec) || changed;
+  let coursesChanged = false;
+  for (const { seq, rec } of inbox) {
+    if (rec.e === 'course') coursesChanged = mergeCourse(seq, rec) || coursesChanged;
+    else changed = mergeRecord(seq, rec) || changed;
+  }
   inbox = [];
   // Whatever points at a page that isn't here goes to the top level; it then counts as a local change.
   const ids = new Set(rows.map((r) => r.id));
@@ -935,7 +1054,7 @@ function applyInbox(): boolean {
   // Pages that came in go after the others of their parent.
   for (const list of tops.values()) list.sort((x, y) => x.position - y.position).forEach((r, i) => (r.position = i));
   reconcile();
-  return changed;
+  return [...(changed ? ['page'] : []), ...(coursesChanged ? ['course'] : [])];
 }
 
 const b64 = (bytes: Uint8Array) => toB64(bytes);
@@ -985,7 +1104,7 @@ const syncCommand = (cmd: string, a: Record<string, any>, find: (id: string) => 
       if (resume) {
         tracked = true;
         // Another synced copy: the stamps stay, and everything is sent again from the start.
-        if (resume.wrappedKey !== a.wrappedKey) for (const k of known.values()) Object.assign(k, { seq: 0, dirty: true });
+        if (resume.wrappedKey !== a.wrappedKey) for (const k of [...known.values(), ...knownCourses.values()]) Object.assign(k, { seq: 0, dirty: true });
         Object.assign(syncStand, { enabled: true, account: a.account, ready: false, cursor: resume.wrappedKey === a.wrappedKey ? resume.cursor : 0, wrappedKey: a.wrappedKey, backup: true });
         saveSync();
         return null;
@@ -1002,6 +1121,11 @@ const syncCommand = (cmd: string, a: Record<string, any>, find: (id: string) => 
         const fields: Known['fields'] = {};
         for (const [name, key] of Object.entries(PAGE_FIELDS)) fields[name] = { s, v: clone(row[key]) };
         known.set(row.id, { fields, seq: 0, dirty: true });
+      }
+      // The courses already here are known and not sent (only what changes or is added later goes).
+      for (const c of planner.courses) {
+        const s = `${pad(c.createdAt, 13)}-0000-${DEVICE}`;
+        knownCourses.set(c.id, { fields: Object.fromEntries(Object.entries(COURSE_FIELDS).map(([name, key]) => [name, { s, v: clone(c[key]) }])), seq: 0, dirty: false });
       }
       // The copy of the notes from before sync is made on every turn-on.
       Object.assign(syncStand, { enabled: true, account: a.account, ready: false, cursor: 0, wrappedKey: a.wrappedKey, backup: true });
@@ -1059,11 +1183,11 @@ const syncCommand = (cmd: string, a: Record<string, any>, find: (id: string) => 
       return { skipped };
     }
     case 'sync_apply':
-      return { entities: applyInbox() ? ['page'] : [], skipped: mock.applySkipped };
+      return { entities: applyInbox(), skipped: mock.applySkipped };
     case 'sync_records_rebase':
       // The key has this seq on the server now, and this computer has seen it: it is the new base.
       for (const x of a.items ?? []) {
-        const k = x.entity === 'page' ? known.get(x.id) : undefined;
+        const k = (x.entity === 'course' ? knownCourses : known).get(x.id);
         if (k) k.seq = Math.max(k.seq, x.seq);
       }
       return null;
@@ -1090,6 +1214,12 @@ const syncCommand = (cmd: string, a: Record<string, any>, find: (id: string) => 
         bytes += data.length;
         if (bytes >= (a.maxBytes ?? Infinity)) break;
       }
+      for (const [id, k] of knownCourses) {
+        if (!k.dirty || bytes >= (a.maxBytes ?? Infinity)) continue;
+        const data = b64(utf8.encode(JSON.stringify({ e: 'course', id, f: Object.fromEntries(Object.entries(k.fields).map(([name, f]) => [name, [f.v, f.s]])) })));
+        out.push({ entity: 'course', id, key: nameKey(`course/${id}`), kind: 'r', base: k.seq, data });
+        bytes += data.length;
+      }
       return out;
     }
     case 'sync_records_sent': {
@@ -1098,6 +1228,8 @@ const syncCommand = (cmd: string, a: Record<string, any>, find: (id: string) => 
       for (const x of a.items ?? []) {
         const k = known.get(x.id);
         if (k && x.entity === 'page') Object.assign(k, { seq: x.seq, dirty: false });
+        const c = knownCourses.get(x.id);
+        if (c && x.entity === 'course') Object.assign(c, { seq: x.seq, dirty: false });
       }
       return null;
     }
@@ -1205,6 +1337,40 @@ function addMeetingFile(name: string, bytes: Uint8Array): FileMeta {
   const meta: FileMeta = { id: crypto.randomUUID(), name, stored, mime: 'audio/wav', size: bytes.byteLength, createdAt: ts, updatedAt: ts, deletedAt: null, missing: false, tags: [] };
   planner.files.push(meta);
   return meta;
+}
+
+/**
+ * A zip as import.rs unpacks one, for the stand-in: names that lead out of the
+ * folder are left in it (and said), hidden ones go quietly, and the zips at
+ * its top (or the one it only holds) are opened once; a zip in those stays a file.
+ */
+function unzipDev(entries: DevZipEntries): { files: Record<string, string>; skipped: { path: string; reason: string }[] } {
+  const files: Record<string, string> = {};
+  const skipped: { path: string; reason: string }[] = [];
+  const inner: DevZipEntries[] = [];
+  const take = (all: DevZipEntries, outer: boolean) => {
+    const names = Object.keys(all);
+    for (const raw of names) {
+      const name = raw.replace(/\\/g, '/');
+      const parts = name.split('/').filter(Boolean);
+      if (name.startsWith('/') || /^[a-z]:/i.test(name) || parts.some((p) => p === '..' || p === '.')) {
+        skipped.push({ path: name, reason: 'unsafe' });
+        continue;
+      }
+      if (parts.some((p) => p.startsWith('.') || p === '__MACOSX' || p === 'node_modules')) continue;
+      const value = all[raw];
+      const lone = names.length === 1;
+      if (typeof value !== 'string') {
+        if (outer && (parts.length === 1 || lone) && /\.zip$/i.test(name)) inner.push(value);
+        else files[parts.join('/')] = 'data:application/zip;base64,UEsFBg==';
+        continue;
+      }
+      files[parts.join('/')] = value;
+    }
+  };
+  take(entries, true);
+  for (const zip of inner) take(zip, false);
+  return { files, skipped };
 }
 
 mockIPC((cmd, payload) => {
@@ -1553,6 +1719,10 @@ mockIPC((cmd, payload) => {
         return null;
       case 'list_cards':
         return mockCards();
+      case 'card_schedule': {
+        const all = mockCards();
+        return (a.days as string[]).map((day) => all.filter((c) => c.review?.due === day).length);
+      }
       case 'list_decks': {
         const decks = new Map<string, any>();
         for (const c of mockCards()) {
@@ -1623,6 +1793,7 @@ mockIPC((cmd, payload) => {
           chosenDir: !!(window as any).__dataDir,
           envDir: false,
           missingDir: (window as any).__missingDir ?? null,
+          cloud: cloudDrive((window as any).__dataDir ?? ''),
           dbBytes: JSON.stringify(rows).length + JSON.stringify(planner).length,
           fileBytes: planner.files.reduce((n, f) => n + f.size, 0),
           fileCount: planner.files.filter((f) => !f.deletedAt).length,
@@ -1631,13 +1802,72 @@ mockIPC((cmd, payload) => {
           version: 'dev',
         };
       case 'plugin:dialog|open':
-        // Tests set the folder a person would pick.
-        return (window as any).__pickFolder ?? null;
+        // Tests set the folder (or zip) a person would pick. Asked for notes to import, there is a sample to find.
+        if (a.options?.title === t('sheets.importNotes.chooseZip')) return (window as any).__pickZip !== undefined ? (window as any).__pickZip : SAMPLE_ZIP_PATH;
+        return (window as any).__pickFolder ?? (a.options?.title === t('sheets.importNotes.chooseFolder') ? SAMPLE_FOLDER_PATH : null);
+      case 'import_begin': {
+        // What the chosen folder holds: a test's own (`__importFolder`), or the sample.
+        const folder: DevFolder = (window as any).__importFolder ?? SAMPLE_FOLDER;
+        importing = folder;
+        return { name: folder.name, obsidian: !!folder.obsidian, files: Object.entries(folder.files).map(([path, value]) => ({ path, size: value.length })), skipped: [] };
+      }
+      case 'import_begin_zip': {
+        // A zip: a test's own (`__importZip`), or the sample Notion export, unpacked as import.rs does it.
+        const zip: DevZip = (window as any).__importZip ?? SAMPLE_NOTION;
+        const unpacked = unzipDev(zip.entries);
+        importing = { name: zip.name, files: unpacked.files };
+        (window as any).__importUnpacked = true;
+        return { name: zip.name, obsidian: false, files: Object.entries(unpacked.files).map(([path, value]) => ({ path, size: value.length })), skipped: unpacked.skipped };
+      }
+      case 'import_end':
+        importing = null;
+        (window as any).__importUnpacked = false;
+        (window as any).__importEnded = ((window as any).__importEnded ?? 0) + 1;
+        return null;
+      case 'import_read': {
+        if (!importing) throw 'No import under way';
+        const texts = (a.paths as string[]).map((path) => {
+          const value = importing!.files[path];
+          return value === undefined || value.startsWith('data:') ? null : value;
+        });
+        // A test can make reading take a while (`__importDelay`, in ms), to act while notes are arriving.
+        const wait = Number((window as any).__importDelay ?? 0);
+        return wait ? new Promise((resolve) => setTimeout(() => resolve(texts), wait)) : texts;
+      }
+      case 'import_attach': {
+        const value = importing?.files[a.path];
+        if (value === undefined) throw `Can't import "${a.path}"`;
+        const name = String(a.path).split('/').pop()!;
+        const stored = `${crypto.randomUUID().replace(/-/g, '')}.${name.includes('.') ? name.split('.').pop()!.toLowerCase() : 'bin'}`;
+        blobs[stored] = value.startsWith('data:') ? value : `data:text/plain;charset=utf-8,${encodeURIComponent(value)}`;
+        persistBlobs();
+        const ts = Date.now();
+        const mime = /^data:([^;,]+)/.exec(blobs[stored])?.[1] ?? 'application/octet-stream';
+        const meta: FileMeta = { id: crypto.randomUUID(), name, stored, mime, size: value.length, createdAt: ts, updatedAt: ts, deletedAt: null, missing: false, tags: [] };
+        planner.files.push(meta);
+        persistPlanner();
+        return meta;
+      }
       case 'data_folder_check':
-        return { hasNotes: !!(window as any).__folderHasNotes, modified: null };
+        return { hasNotes: !!(window as any).__folderHasNotes, modified: null, cloud: cloudDrive(String(a.dir ?? '')) };
       case 'data_folder_move':
       case 'data_folder_reset':
         (window as any).__folderMoves = [...((window as any).__folderMoves ?? []), { cmd, ...a }];
+        return null;
+      case 'backup_status':
+        // What the Rust side would answer: a test's own, or one backup from a set day.
+        return (
+          (window as any).__backups ?? {
+            dir: 'C:\\(browser preview)\\Backups',
+            backups: [{ name: 'thoughtdesk 2026-10-24 0930.db', at: Date.UTC(2026, 9, 24, 9, 30), bytes: 270336 }],
+            problem: null,
+            restored: null,
+            restoreError: null,
+          }
+        );
+      case 'backup_reveal':
+      case 'backup_restore':
+        (window as any).__backupCalls = [...((window as any).__backupCalls ?? []), { cmd, ...a }];
         return null;
       case 'set_page_shared': {
         const r = find(a.id);
@@ -1699,6 +1929,13 @@ mockIPC((cmd, payload) => {
         saveAutoStand(st);
         return null;
       }
+      // The link from the website that opens the Pro sheet: a test sets `window.__proLink` before the app starts, or after, then calls `window.__emit('td-open-pro')`.
+      case 'take_pro_link': {
+        const w = window as unknown as { __proLink?: string | null };
+        const link = w.__proLink ?? null;
+        w.__proLink = null;
+        return link;
+      }
       case 'notify':
         (window as any).__notifications = [...((window as any).__notifications ?? []), { title: a.title, body: a.body }];
         return null;
@@ -1732,6 +1969,9 @@ mockIPC((cmd, payload) => {
     }
   }
 }, { shouldMockEvents: true });
+
+// A test can send the app an event the Rust side would (e.g. `td-open-pro`).
+(window as any).__emit = (event: string, payload?: unknown) => emit(event, payload);
 
 // save_file sends raw bytes with the name in headers, which mockIPC drops.
 {

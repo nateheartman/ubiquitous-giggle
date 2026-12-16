@@ -5,11 +5,13 @@
 //! resizing, painting). The few left synchronous are instant or must run on
 //! the main thread.
 
+use crate::backups::Backups;
 use crate::cards::{Card, Deck, Review};
 use crate::chats::{Chat, ChatMeta};
 use crate::databases::{CreatedDatabase, CreatedRow, Database, DatabaseInput, ListedRow, NewRow, RowChange, SchemaItem};
 use crate::db::{Db, Error, Page, PageContent, PageMeta, PagePatch, Result, SearchHit, Table};
 use crate::export::{Export, ExportEntry};
+use crate::import::{Import, ImportFolder};
 use crate::library::{FileMeta, FilePatch, FileUsage};
 use crate::location::{FolderState, Location};
 use crate::organize::{Tag, Todo};
@@ -416,6 +418,39 @@ pub fn export_reveal(app: AppHandle, export: State<Export>) -> Result<()> {
     app.opener().reveal_item_in_dir(export.dir()?).map_err(|e| Error(e.to_string()))
 }
 
+/// Starts an import from a folder the person chose: lists what it holds, for
+/// `import_read` and `import_attach` to take from.
+#[tauri::command(async)]
+pub fn import_begin(import: State<Import>, dir: String) -> Result<ImportFolder> {
+    import.begin(Path::new(&dir))
+}
+
+/// Starts an import from a Notion export still in its zip: unpacks it into a
+/// folder of its own (zips inside it too, once) and lists what it held.
+#[tauri::command(async)]
+pub fn import_begin_zip(import: State<Import>, path: String) -> Result<ImportFolder> {
+    import.begin_zip(Path::new(&path))
+}
+
+/// Ends the import under way: stops unpacking an export, and removes what was unpacked.
+#[tauri::command(async)]
+pub fn import_end(import: State<Import>) {
+    import.end();
+}
+
+/// The text of files in that folder (nothing for one that can't be read).
+#[tauri::command(async)]
+pub fn import_read(import: State<Import>, paths: Vec<String>) -> Result<Vec<Option<String>>> {
+    import.read(&paths)
+}
+
+/// Copies a file of that folder (a picture a note shows) into the library.
+#[tauri::command(async)]
+pub fn import_attach(db: State<Db>, import: State<Import>, path: String) -> Result<FileMeta> {
+    let from = import.file(&path)?;
+    db.import_path(&from, path.rsplit('/').next().unwrap_or_default())
+}
+
 // ---------------------------------------------------------------- account
 
 /// Starts the one-time listener the browser comes back to after signing in
@@ -549,7 +584,10 @@ pub fn sync_status(app: tauri::AppHandle, db: State<Db>) -> Result<SyncStatus> {
 /// Where the backup from before sync goes: this computer's own app folder.
 fn sync_backup_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf> {
     use tauri::Manager;
-    let dir = app.path().app_local_data_dir().map_err(|e| Error(e.to_string()))?;
+    let dir = match crate::test_app_dir() {
+        Some(dir) => dir,
+        None => app.path().app_local_data_dir().map_err(|e| Error(e.to_string()))?,
+    };
     Ok(dir.join(crate::sync::setup::BACKUP))
 }
 
@@ -698,6 +736,12 @@ pub fn sync_file_done(db: State<Db>, id: String, step: String) -> Result<()> {
 #[tauri::command(async)]
 pub fn list_cards(db: State<Db>) -> Result<Vec<Card>> {
     db.list_cards()
+}
+
+/// How many studied cards come due on each of `days` ("YYYY-MM-DD").
+#[tauri::command(async)]
+pub fn card_schedule(db: State<Db>, days: Vec<String>) -> Result<Vec<usize>> {
+    db.card_schedule(&days)
 }
 
 /// Each page's cards, counted for `today` ("YYYY-MM-DD").
@@ -851,6 +895,8 @@ pub struct DataInfo {
     env_dir: bool,
     /// A chosen folder that wasn't there at start-up.
     missing_dir: Option<String>,
+    /// The cloud drive the notes folder looks to be in ("OneDrive"…), by its path.
+    cloud: Option<&'static str>,
     db_bytes: u64,
     file_bytes: u64,
     /// Live files in the library.
@@ -882,6 +928,7 @@ pub fn data_info(app: AppHandle, db: State<Db>, place: State<Location>) -> Resul
         chosen_dir: place.chosen,
         env_dir: place.from_env,
         missing_dir: place.missing.as_ref().map(|d| d.to_string_lossy().into_owned()),
+        cloud: crate::location::cloud_drive(&db.data_dir),
         db_bytes,
         file_bytes,
         file_count: db.live_count(Table::Files)?,
@@ -930,6 +977,27 @@ pub fn data_folder_reset(db: State<Db>, place: State<Location>) -> Result<()> {
         db.copy_to(&place.default_dir, true)?;
     }
     crate::location::remember(&place.default_dir, None)
+}
+
+/// The automatic backups of the database (backups.rs): the folder, the
+/// backups in it, and whether the last one couldn't be made.
+#[tauri::command(async)]
+pub fn backup_status(backups: State<Backups>) -> crate::backups::Status {
+    backups.status()
+}
+
+/// Opens the backups folder in the system's file manager.
+#[tauri::command(async)]
+pub fn backup_reveal(app: AppHandle, backups: State<Backups>) -> Result<()> {
+    std::fs::create_dir_all(&backups.dir)?;
+    app.opener().open_path(backups.dir.to_string_lossy(), None::<&str>).map_err(|e| Error(e.to_string()))
+}
+
+/// Has a backup take the notes' place at the next start (the notes open now
+/// are set aside then, not deleted). The app restarts after.
+#[tauri::command(async)]
+pub fn backup_restore(db: State<Db>, backups: State<Backups>, name: String) -> Result<()> {
+    crate::backups::request_restore(&backups.dir, &db.data_dir, &name)
 }
 
 #[cfg(test)]
