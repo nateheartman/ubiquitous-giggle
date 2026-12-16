@@ -2,6 +2,7 @@
 
 import { untrack } from 'svelte';
 import { api } from './api';
+import { assistantAvailable } from './assistant/flag';
 import { t } from './i18n';
 import { prefs } from './prefs.svelte';
 import { ui } from './ui.svelte';
@@ -10,10 +11,10 @@ import type { PageMeta, PagePatch } from './types';
 
 const SAVE_DELAY = 400;
 
-/** What fills the main area: a page, a tag's items, a project, an Area, or an app view. */
-export type View = 'page' | 'tag' | 'project' | 'area' | 'home' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy' | 'archives';
+/** What fills the main area: a page, a tag's items, a project, an Area, or an app view (the assistant's page among them). */
+export type View = 'page' | 'tag' | 'project' | 'area' | 'home' | 'calendar' | 'files' | 'cards' | 'friends' | 'galaxy' | 'archives' | 'assistant';
 export type AppView = Exclude<View, 'page' | 'tag' | 'project' | 'area'>;
-export const VIEWS: AppView[] = ['home', 'calendar', 'files', 'cards', 'friends', 'galaxy', 'archives'];
+export const VIEWS: AppView[] = ['home', 'calendar', 'files', 'cards', 'friends', 'galaxy', 'archives', 'assistant'];
 
 /** A place in the app (one step of back/forward history). */
 export interface Entry {
@@ -413,8 +414,11 @@ class Store {
     if (push) this.#push({ view: 'page', id });
   }
 
-  /** Shows Home, Calendar, Files, Flashcards, Archives… */
+  /** Shows Home, Calendar, Files, Flashcards, Archives, the assistant… */
   go(view: AppView, { push = true }: { push?: boolean } = {}) {
+    // The assistant's page exists only while the assistant does: a remembered or restored place
+    // there (the flag was turned off since) shows Home instead of an empty window.
+    if (view === 'assistant' && !assistantAvailable()) view = 'home';
     if (this.view === view) return;
     this.view = view;
     this.currentId = null;
@@ -486,6 +490,7 @@ class Store {
   /** Whether a history entry can still be shown (its page wasn't deleted). */
   #usable(entry: Entry | undefined): entry is Entry {
     if (!entry) return false;
+    if (entry.view === 'assistant') return assistantAvailable();
     if (entry.view !== 'page') return true;
     const p = entry.id ? this.byId.get(entry.id) : undefined;
     return !!p && !p.deletedAt;

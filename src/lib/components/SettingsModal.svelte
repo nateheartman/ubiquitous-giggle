@@ -1,8 +1,11 @@
 <script lang="ts" module>
   import type { SettingsPane } from '../ui.svelte';
 
+  /** The panes: those ui.svelte.ts names, and the assistant's (shown only while the assistant exists). */
+  type Pane = SettingsPane | 'assistant';
+
   /** The pane Settings opens on, within this run: the one it was last on. */
-  let lastPane: SettingsPane = 'general';
+  let lastPane: Pane = 'general';
 </script>
 
 <script lang="ts">
@@ -37,6 +40,8 @@
   import AutomationSettings from '../ui/AutomationSettings.svelte';
   import { meeting } from '../meeting.svelte';
   import { syncAvailable } from '../sync/flag';
+  import { assistantAvailable } from '../assistant/flag';
+  import Face from '../assistant/ui/Face.svelte';
   import Avatar from './Avatar.svelte';
   import { chooseDataFolder, useDefaultDataFolder } from '../data-folder';
   import { SIDEBAR_ITEMS, setShownInSidebar, shownInSidebar, type SidebarItem } from '../sidebar-items';
@@ -54,29 +59,110 @@
 
   let info = $state<DataInfo | null>(null);
 
+  // The assistant's name rules live with its logic, which is only loaded once something needs it.
+  let named = $state.raw<Pick<typeof import('../assistant/assistant.svelte'), 'DEFAULT_NAME' | 'MAX_NAME' | 'cleanName'> | null>(null);
+  if (assistantAvailable()) void import('../assistant/assistant.svelte').then((m) => (named = m));
+  // The plan, likewise: asked of the server when the assistant's page of Settings is opened.
+  let billing = $state.raw<typeof import('../assistant/plan.svelte') | null>(null);
+  $effect(() => {
+    if (pane !== 'assistant' || !assistantAvailable() || !account.signedIn) return;
+    void import('../assistant/plan.svelte').then((m) => {
+      billing = m;
+      void m.refreshPlan(true);
+    });
+  });
+  // ---- deleting the account
+  let deleting = $state(false);
+  /** Asks once in plain words, proves the sign-in with a code from the person's email if it must, then deletes. */
+  async function deleteAccount() {
+    if (deleting) return;
+    // It names the account: someone signed in to the wrong one sees it before it is gone.
+    const who = account.user?.email || account.name;
+    const sure = await ui.confirm({
+      title: who ? t('settings.account.delete.titleFor', { who }) : t('settings.account.delete.title'),
+      message: t('settings.account.delete.message'),
+      confirmLabel: t('settings.account.delete.confirm'),
+      danger: true,
+    });
+    if (!sure) return;
+    deleting = true;
+    try {
+      const sentTo = await account.startDelete();
+      // A wrong code asks again; leaving the box deletes nothing.
+      while (sentTo !== null) {
+        const typed = await ui.prompt({
+          title: t('settings.account.delete.codeTitle'),
+          message: t('settings.account.delete.codeMessage', { email: sentTo }),
+          placeholder: t('settings.account.delete.codePlaceholder'),
+          confirmLabel: t('settings.account.delete.confirm'),
+          icon: 'trash',
+        });
+        if (!typed) return;
+        try {
+          await account.confirmDelete(typed.value);
+          break;
+        } catch (e) {
+          ui.error(e);
+        }
+      }
+      await account.deleteAccount();
+      ui.toast(t('settings.account.delete.done'));
+    } catch (e) {
+      ui.error(e);
+    } finally {
+      deleting = false;
+    }
+  }
+
+  async function toPolar(how: 'upgrade' | 'manage') {
+    // Upgrading starts with a sheet of its own (what Pro is, and the terms), which opens the payment page.
+    if (how === 'upgrade') return billing?.upgrade();
+    const failed = await billing?.manage();
+    if (failed === 'failed' || failed === 'none') ui.error(t('assistant.plan.failed'));
+  }
+  /** Cancelling asks once, in words that say what is kept. */
+  async function cancelPro() {
+    if (!billing) return;
+    const until = billing.plan.until;
+    const sure = await ui.confirm({
+      title: t('assistant.plan.cancelTitle'),
+      message: until ? t('assistant.plan.cancelMessage', { date: fmt.date(until) }) : t('assistant.plan.cancelMessageNoDate'),
+      confirmLabel: t('assistant.plan.cancelConfirm'),
+      cancelLabel: t('assistant.plan.keep'),
+      danger: true,
+      icon: 'x',
+    });
+    if (sure && (await billing.cancel())) ui.error(t('assistant.plan.cancelFailed'));
+  }
+  async function keepPro() {
+    if (await billing?.resume()) ui.error(t('assistant.plan.cancelFailed'));
+  }
+
   // ---- the panes
 
   /**
    * The panes in the list's order; the account is its own row above them.
    * `group` only spaces the list: the app itself, what you study, the machine.
    */
-  const PANES: { id: SettingsPane; label: string; icon: string; group: number }[] = [
+  const PANES: { id: Pane; label: string; icon: string; face?: boolean; group: number }[] = [
     { id: 'general', label: t('settings.general.title'), icon: 'settings', group: 0 },
     { id: 'appearance', label: t('settings.appearance.title'), icon: 'palette', group: 0 },
     { id: 'sidebar', label: t('settings.sidebar.title'), icon: 'sidebar', group: 0 },
+    ...(assistantAvailable() ? [{ id: 'assistant' as const, label: t('assistant.settings.title'), icon: 'callout', face: true, group: 0 }] : []),
     { id: 'calendar', label: t('settings.calendar.title'), icon: 'calendar', group: 1 },
     { id: 'keyboard', label: t('settings.keyboard.title'), icon: 'keyboard', group: 2 },
     ...(meeting.supported ? [{ id: 'meetings' as SettingsPane, label: t('settings.meetings.title'), icon: 'users', group: 1 }] : []),
     { id: 'automations', label: t('settings.automations.title'), icon: 'bolt', group: 1 },
     { id: 'storage', label: t('settings.storage.title'), icon: 'folder', group: 2 },
   ];
-  const ORDER: SettingsPane[] = [...(CLOUD_FEATURES ? (['account'] as SettingsPane[]) : []), ...PANES.map((p) => p.id)];
+  const ORDER: Pane[] = [...(CLOUD_FEATURES ? (['account'] as Pane[]) : []), ...PANES.map((p) => p.id)];
 
-  /** The pane asked for from elsewhere (ShortcutsHelp's "Change Shortcuts", the sidebar's "Customize…"), else where it was last. */
-  let pane = $state<SettingsPane>(CLOUD_FEATURES || (ui.settingsSection ?? lastPane) !== 'account' ? (ui.settingsSection ?? lastPane) : 'general');
+  /** The pane asked for from elsewhere (ShortcutsHelp's "Change Shortcuts", the sidebar's "Customize…"), else where it was last (if it's still there). */
+  const asked: Pane = ui.settingsSection ?? (ORDER.includes(lastPane) ? lastPane : 'general');
+  let pane = $state<Pane>(CLOUD_FEATURES || asked !== 'account' ? asked : 'general');
   const title = $derived(pane === 'account' ? t('settings.account.title') : (PANES.find((p) => p.id === pane)?.label ?? ''));
 
-  function show(next: SettingsPane) {
+  function show(next: Pane) {
     pane = next;
     lastPane = next;
   }
@@ -362,7 +448,7 @@
             onclick={() => show(p.id)}
             onkeydown={onListKey}
           >
-            <span class="lead"><Icon name={p.icon} size={14} stroke={1.9} /></span>
+            <span class="lead">{#if p.face}<Face size={16} />{:else}<Icon name={p.icon} size={14} stroke={1.9} />{/if}</span>
             <span class="label">{p.label}</span>
           </button>
         {/each}
@@ -408,6 +494,19 @@
                 </div>
               {/if}
             </div>
+            {#if account.user}
+              <!-- Leaving for good is here, in the open, and takes everything we hold with it. -->
+              <h3 class="group-title">{t('settings.account.delete.heading')}</h3>
+              <div class="group">
+                <div class="group-row">
+                  <div class="row-label">
+                    {t('settings.account.delete.label')}
+                    <small>{t('settings.account.delete.hint')}</small>
+                  </div>
+                  <button class="btn small raised destructive" disabled={deleting} onclick={() => void deleteAccount()}>{t('settings.account.delete.button')}</button>
+                </div>
+              </div>
+            {/if}
           {:else if pane === 'general'}
             <div class="group">
               <div class="group-row">
@@ -707,6 +806,87 @@
                 <Segmented options={remindEvents} value={prefs.remindEvents} onchange={(v) => (prefs.remindEvents = v)} label={t('settings.reminders.eventReminders')} />
               </div>
             </div>
+          {:else if pane === 'assistant'}
+            <div class="group">
+              <div class="group-row">
+                <div class="row-label">
+                  {t('assistant.settings.use')}
+                  <small>{t('assistant.settings.useHint')}</small>
+                </div>
+                <Switch on={prefs.assistantOn} label={t('assistant.settings.use')} onchange={() => (prefs.assistantOn = !prefs.assistantOn)} />
+              </div>
+              <div class="group-row">
+                <div class="row-label">
+                  {t('assistant.settings.name')}
+                  <small>{t('assistant.settings.nameHint')}</small>
+                </div>
+                <input
+                  class="field name-field"
+                  value={prefs.assistantName}
+                  placeholder={named?.DEFAULT_NAME}
+                  maxlength={named?.MAX_NAME}
+                  spellcheck="false"
+                  aria-label={t('assistant.settings.name')}
+                  onchange={(e) => {
+                    prefs.assistantName = named ? named.cleanName(e.currentTarget.value) : e.currentTarget.value.trim();
+                    e.currentTarget.value = prefs.assistantName;
+                  }}
+                  onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                />
+              </div>
+              <div class="group-row">
+                <div class="row-label">
+                  {t('assistant.settings.shared')}
+                  <small>{t('assistant.settings.sharedHint')}</small>
+                </div>
+                <Switch on={prefs.assistantShared} label={t('assistant.settings.shared')} onchange={() => (prefs.assistantShared = !prefs.assistantShared)} />
+              </div>
+            </div>
+            <p class="group-note">{t('assistant.settings.kept')}</p>
+            {#if billing?.plan.on}
+              {@const plan = billing.plan}
+              <h3 class="group-title">{t('assistant.plan.title')}</h3>
+              <div class="group plan">
+                <div class="group-row">
+                  <div class="row-label">
+                    {plan.pro ? t('assistant.plan.pro') : t('assistant.plan.free')}
+                    <small>
+                      {#if plan.pro && plan.until}
+                        {plan.ending ? t('assistant.plan.ends', { date: fmt.date(plan.until) }) : t('assistant.plan.renews', { date: fmt.date(plan.until) })}
+                      {:else if plan.pro}
+                        {t('assistant.plan.proHint')}
+                      {:else}
+                        {t('assistant.plan.freeHint')}
+                      {/if}
+                    </small>
+                  </div>
+                  {#if plan.pro}
+                    <button class="btn small raised" disabled={plan.busy} onclick={() => void toPolar('manage')}>{t('assistant.plan.manage')}</button>
+                  {:else}
+                    <button class="btn small primary" disabled={plan.busy} onclick={() => void toPolar('upgrade')}>{t('assistant.plan.upgrade')}</button>
+                  {/if}
+                </div>
+                {#if plan.pro}
+                  <!-- Leaving is as easy as joining: one button, here, and it can be taken back. -->
+                  <div class="group-row">
+                    {#if plan.ending}
+                      <div class="row-label">
+                        {t('assistant.plan.keepLabel')}
+                        <small>{t('assistant.plan.keepHint')}</small>
+                      </div>
+                      <button class="btn small raised" disabled={plan.busy} onclick={() => void keepPro()}>{t('assistant.plan.keep')}</button>
+                    {:else}
+                      <div class="row-label">
+                        {t('assistant.plan.cancelLabel')}
+                        <small>{plan.until ? t('assistant.plan.cancelHint', { date: fmt.date(plan.until) }) : t('assistant.plan.cancelHintNoDate')}</small>
+                      </div>
+                      <button class="btn small raised destructive" disabled={plan.busy} onclick={() => void cancelPro()}>{t('assistant.plan.cancel')}</button>
+                    {/if}
+                  </div>
+                {/if}
+              </div>
+              <p class="group-note">{t('assistant.plan.note')}</p>
+            {/if}
           {:else if pane === 'keyboard'}
             <ShortcutsEditor />
           {:else if pane === 'meetings'}
@@ -846,6 +1026,8 @@
       0 0 0 0.5px var(--hairline),
       var(--shadow-sm);
     color: var(--text-2);
+    /* The whites of the assistant's eyes are the tile's colour. */
+    --face-ground: var(--raised);
     transition:
       background-color var(--dur) var(--ease),
       color var(--dur) var(--ease);
@@ -854,6 +1036,7 @@
     background: var(--text);
     box-shadow: none;
     color: var(--bg);
+    --face-ground: var(--text);
   }
   .label {
     min-width: 0;
@@ -1270,6 +1453,11 @@
     font-weight: var(--fw-500);
   }
 
+  /* A button beside a long explanation keeps its own width: the words wrap, the button doesn't squeeze. */
+  .group-row > .btn {
+    flex: none;
+    white-space: nowrap;
+  }
   .account-row {
     display: flex;
     align-items: center;

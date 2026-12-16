@@ -7,6 +7,9 @@
   import TreeItem, { drag, pageDragImage } from './TreeItem.svelte';
   import { prefs } from '../prefs.svelte';
   import { shownInSidebar, sidebarItemMenu, type SidebarItem } from '../sidebar-items';
+  import { assistantAvailable } from '../assistant/flag';
+  import { assistantName, face } from '../assistant/face.svelte';
+  import Face from '../assistant/ui/Face.svelte';
   import { tabs } from '../tabs.svelte';
   import { CLOUD_FEATURES } from '../features';
   import { friends } from '../friends.svelte';
@@ -87,17 +90,19 @@
   });
 
   /** A top item: an app view, or (Tasks) a database. */
-  type NavItem = { key: SidebarItem; label: string; icon: string; view?: AppView; page?: string; shortcut?: ShortcutId };
-  const nav: NavItem[] = [
+  type NavItem = { key: SidebarItem | 'assistant'; face?: boolean; label: string; icon: string; view?: AppView; page?: string; shortcut?: ShortcutId };
+  /** The assistant's row sits right after Home, and exists only while the assistant does. Its label is its name and its icon its face. */
+  const nav: NavItem[] = $derived([
     { key: 'home', view: 'home', label: t('common.views.home'), icon: 'home', shortcut: 'goHome' },
+    ...(assistantAvailable() ? [{ key: 'assistant' as const, view: 'assistant' as const, label: assistantName(), icon: 'callout', face: true }] : []),
     { key: 'tasks', page: ROLE_IDS.tasks, label: t('shell.sidebar.tasks'), icon: 'check-square', shortcut: 'goTasks' },
     { key: 'calendar', view: 'calendar', label: t('common.views.calendar'), icon: 'calendar', shortcut: 'goCalendar' },
     { key: 'files', view: 'files', label: t('common.views.files'), icon: 'files', shortcut: 'goFiles' },
     { key: 'cards', view: 'cards', label: t('common.views.flashcards'), icon: 'cards', shortcut: 'goCards' },
     { key: 'friends', view: 'friends', label: t('common.views.friends'), icon: 'users', shortcut: 'goFriends' },
     { key: 'galaxy', view: 'galaxy', label: t('common.views.galaxy'), icon: 'galaxy', shortcut: 'goGalaxy' },
-  ];
-  const shownNav = $derived(nav.filter((n) => shownInSidebar(n.key) && (CLOUD_FEATURES || n.key !== 'friends')));
+  ]);
+  const shownNav = $derived(nav.filter((n) => (n.key === 'assistant' || shownInSidebar(n.key)) && (CLOUD_FEATURES || n.key !== 'friends')));
   const searchKeys = $derived(shortcuts.combos('search')[0] ? comboKeys(shortcuts.combos('search')[0]).join(' ') : '');
   /** Friend requests and invites to write together, waiting for an answer. */
   const waiting = $derived(friends.incoming.length + cowork.incoming.length);
@@ -254,8 +259,12 @@
   <nav class="views" aria-label={t('shell.sidebar.views')}>
     {#each shownNav as n (n.key)}
       <div class="nav-row" class:active={navActive(n)}>
-        <button class="nav-main" onclick={(e) => goNav(n, e)} onmousedown={(e) => e.button === 1 && e.preventDefault()} onauxclick={(e) => e.button === 1 && (e.preventDefault(), goNav(n, e, true))} oncontextmenu={(e) => sidebarItemMenu(e, n.key)} aria-current={navActive(n) ? 'page' : undefined} data-tip={n.label} data-tip-key={n.shortcut ? shortcuts.label(n.shortcut) : undefined}>
-          <span class="lead tinted"><Icon name={n.icon} /></span>
+        <button class="nav-main" onclick={(e) => goNav(n, e)} onmousedown={(e) => e.button === 1 && e.preventDefault()} onauxclick={(e) => e.button === 1 && (e.preventDefault(), goNav(n, e, true))} oncontextmenu={(e) => n.key !== 'assistant' && sidebarItemMenu(e, n.key)} aria-current={navActive(n) ? 'page' : undefined} data-tip={n.label} data-tip-key={n.shortcut ? shortcuts.label(n.shortcut) : undefined}>
+          {#if n.face}
+            <span class="lead face-lead"><Face mood={face.mood} size={18} /></span>
+          {:else}
+            <span class="lead tinted"><Icon name={n.icon} /></span>
+          {/if}
           <span class="label">{n.label}</span>
         </button>
         {#if counts[n.key]}
@@ -739,6 +748,10 @@
   }
   .tinted {
     color: var(--tint);
+  }
+  /* The assistant's face, drawn in the icons' colour; the whites of its eyes are the sidebar's. */
+  .face-lead {
+    --face-ground: var(--bg-sidebar);
   }
   .tag-list {
     display: flex;

@@ -612,7 +612,7 @@ const WELCOME_HTML: &str = r#"<p>ThoughtNotes is a quiet place to write. Everyth
 <p></p>"#;
 
 /// The schema version this build writes.
-const SCHEMA_VERSION: i64 = 16;
+const SCHEMA_VERSION: i64 = 17;
 
 /// Brings a database up to `target` (SCHEMA_VERSION, except in tests that
 /// build an older file), one version per transaction.
@@ -742,6 +742,14 @@ fn migrate_conn(conn: &mut Connection, files_dir: &Path, target: i64) -> Result<
         // Before any sync trigger exists, so nothing of this is noted or sent.
         crate::sync::records::retire(&tx)?;
         tx.execute_batch("PRAGMA user_version = 16;")?;
+        tx.commit()?;
+    }
+    // Upstream's version 14 (the assistant's saved chats). This fork had
+    // already used 14 to 16, so it comes in here as 17.
+    if version < 17 && target >= 17 {
+        let tx = conn.transaction()?;
+        tx.execute_batch(crate::chats::SCHEMA_V14)?;
+        tx.execute_batch("PRAGMA user_version = 17;")?;
         tx.commit()?;
     }
     Ok(())
@@ -1945,7 +1953,7 @@ mod tests {
         let folder = v15_fixture(&dir);
         let db = Db::open(&dir).unwrap();
         let conn = db.conn();
-        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 16);
+        assert_eq!(conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0)).unwrap(), 17);
         for table in ["attachments", "projects", "assignments", "courses"] {
             let exists: bool = conn
                 .query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", [table], |r| r.get(0))

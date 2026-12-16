@@ -27,8 +27,12 @@ const CLERK_KEY =
   (import.meta.env.VITE_CLERK_KEY as string | undefined) ??
   (import.meta.env.DEV ? 'pk_test_c21pbGluZy1zdW5iaXJkLTM1NzEuY2xlcmsuYWNjb3VudHMuZGV2JA' : 'pk_live_Y2xlcmsudGhvdWdodGRlc2sub3JnJA');
 
-/** Where the client token is kept (see secrets.rs). */
-const KEY = 'thoughtdesk.clerk';
+/**
+ * Where the client token is kept (see secrets.rs). The development instance has a place of its own: a build run
+ * while developing and the installed app share one folder for secrets, and with one name between them each
+ * sign-in in one signed the other out.
+ */
+const KEY = CLERK_KEY.startsWith('pk_test_') ? 'thoughtdesk.clerk.dev' : 'thoughtdesk.clerk';
 let token: string | null | undefined;
 
 async function keptToken(): Promise<string | null> {
@@ -246,6 +250,85 @@ export async function signOut() {
   } finally {
     await keep(null);
   }
+}
+
+/**
+ * How recently (minutes) the sign-in must have been proved to delete the account without asking again. The server
+ * and the database allow ten (server/src/auth.ts); this stays under that, so it can't run out on the way there.
+ */
+const FRESH_MINUTES = 8;
+
+/**
+ * Before deleting the account: whether the sign-in was proved lately. If not, Clerk emails a 6-digit code to the
+ * account's address, and that address is returned (null: nothing more is needed). However someone signed in
+ * (Google, GitHub, a code), their email address can take a code.
+ */
+export async function startCheck(): Promise<string | null> {
+  try {
+    const c = await clerk();
+    const session = c.session;
+    if (!session || !c.user) throw new Error(t('settings.account.delete.signedOut'));
+    // Read from a token made this moment: it is what the server and the database will be shown. (The session
+    // object's own `factorVerificationAge` is as old as the last time it was loaded, and goes on saying "just now".)
+    const age = provedAgo(await session.getToken({ skipCache: true }));
+    if (age !== null && age >= 0 && age < FRESH_MINUTES) return null;
+    const started = await session.startVerification({ level: 'first_factor' });
+    const byEmail = started.supportedFirstFactors?.find((f) => f.strategy === 'email_code');
+    if (!byEmail || !('emailAddressId' in byEmail)) throw new Error(t('settings.account.delete.unavailable'));
+    await session.prepareFirstFactorVerification({ strategy: 'email_code', emailAddressId: byEmail.emailAddressId });
+    return c.user.primaryEmailAddress?.emailAddress ?? ('safeIdentifier' in byEmail ? byEmail.safeIdentifier : '');
+  } catch (e) {
+    throw friendly(e);
+  }
+}
+
+/** The code from that email. Afterwards the next token says the sign-in was just proved. */
+export async function finishCheck(code: string) {
+  try {
+    const session = (await clerk()).session;
+    if (!session) throw new Error(t('settings.account.delete.signedOut'));
+    const done = await session.attemptFirstFactorVerification({ strategy: 'email_code', code });
+    if (done.status !== 'complete') throw new Error(t('social.cloud.codeWrong'));
+    // The one in hand was made before the check, and says so.
+    const age = provedAgo(await session.getToken({ skipCache: true }));
+    if (age === null || age < 0 || age >= FRESH_MINUTES) throw new Error(t('settings.account.delete.unavailable'));
+  } catch (e) {
+    throw friendly(e);
+  }
+}
+
+/**
+ * How many minutes ago a session token says the sign-in was last proved (its `fva` claim, first factor), or null
+ * when it doesn't say. Only read, never trusted: the server and the database check the signed token themselves.
+ */
+export function provedAgo(jwt: string | null): number | null {
+  try {
+    const part = (jwt ?? '').split('.')[1];
+    if (!part) return null;
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as { fva?: unknown };
+    const age = Array.isArray(payload.fva) ? payload.fva[0] : undefined;
+    return typeof age === 'number' ? age : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether Clerk lets this person delete their own sign-in (a setting of ours at Clerk). */
+export async function canDeleteUser(): Promise<boolean> {
+  return (await clerk()).user?.deleteSelfEnabled === true;
+}
+
+/** Deletes the sign-in itself at Clerk, and forgets it here. */
+export async function deleteUser() {
+  try {
+    const c = await clerk();
+    if (!c.user) return;
+    if (!c.user.deleteSelfEnabled) throw new Error(t('settings.account.delete.unavailable'));
+    await c.user.delete();
+  } catch (e) {
+    throw friendly(e);
+  }
+  await keep(null);
 }
 
 /** The first Clerk error code in `e`, if any. */
